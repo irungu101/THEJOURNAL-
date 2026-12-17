@@ -3,12 +3,12 @@ export default {
     const requestUrl = new URL(request.url)
 
     if (requestUrl.pathname.startsWith('/api/')) {
-      const backendOrigin = String(env.BACKEND_ORIGIN || '')
+      const backendOrigin = String(env.BACKEND_ORIGIN || 'https://creator-platform-backend-b9o4.onrender.com')
         .trim()
         .replace(/\/+$/, '')
 
       if (!backendOrigin) {
-        return new Response('BACKEND_ORIGIN is not configured.', { status: 500 })
+        return new Response('BACKEND_ORIGIN is not configured.', { status: 503 })
       }
 
       const targetUrl = `${backendOrigin}${requestUrl.pathname}${requestUrl.search}`
@@ -44,7 +44,11 @@ export default {
       if (setCookies.length > 0) {
         responseHeaders.delete('set-cookie')
         for (const cookie of setCookies) {
-          responseHeaders.append('set-cookie', cookie)
+          // Cookies issued by the backend are scoped to the backend host by
+          // default. Rewrite them to the Worker/frontend host so browser
+          // sessions and CSRF tokens persist through the same-origin proxy.
+          const rewrittenCookie = cookie.replace(/;\s*Domain=[^;]*/i, '')
+          responseHeaders.append('set-cookie', rewrittenCookie)
         }
       }
 

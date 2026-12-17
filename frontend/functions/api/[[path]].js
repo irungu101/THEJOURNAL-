@@ -1,12 +1,12 @@
 export async function onRequest(context) {
   const { request, env } = context
 
-  const backendOrigin = String(env.BACKEND_ORIGIN || '')
+  const backendOrigin = String(env.BACKEND_ORIGIN || 'https://creator-platform-backend-b9o4.onrender.com')
     .trim()
     .replace(/\/+$/, '')
 
   if (!backendOrigin) {
-    return new Response('BACKEND_ORIGIN is not configured.', { status: 500 })
+    return new Response('BACKEND_ORIGIN is not configured.', { status: 503 })
   }
 
   const requestUrl = new URL(request.url)
@@ -43,7 +43,8 @@ export async function onRequest(context) {
   if (setCookies.length > 0) {
     responseHeaders.delete('set-cookie')
     for (const cookie of setCookies) {
-      responseHeaders.append('set-cookie', cookie)
+      const rewrittenCookie = cookie.replace(/;\s*Domain=[^;]*/i, '')
+      responseHeaders.append('set-cookie', rewrittenCookie)
     }
   }
 
