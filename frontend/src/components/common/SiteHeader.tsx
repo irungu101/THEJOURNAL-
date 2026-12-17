@@ -1,0 +1,411 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  LogOut,
+  Menu,
+  Search,
+  UserRound,
+  X,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { ApiError } from '../../features/auth/apiClient'
+import { useAuth } from '../../features/auth/useAuth'
+import type { AuthUser } from '../../features/auth/authTypes'
+
+const navigation = [
+  { label: 'Home', to: '/' },
+  { label: 'Articles', to: '/articles' },
+  { label: 'Events', to: '/events' },
+  { label: 'Products', to: '/products' },
+  { label: 'About', to: '/about' },
+  { label: 'Community', to: '/community' },
+  { label: 'Offers', to: '/offers' },
+  { label: 'Membership', to: '/membership' },
+]
+
+function accountRoleLabel(user: AuthUser): string {
+  if (user.isPlatformOwner) return 'Platform owner'
+  if (user.isPrimaryOwner) return 'Publication owner'
+  if (user.isPublicationManager) return 'Publication manager'
+  return 'Reader account'
+}
+
+function SiteHeader() {
+  const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null)
+  const [searchOpenPath, setSearchOpenPath] = useState<string | null>(null)
+  const [accountOpenUserId, setAccountOpenUserId] = useState<number | null>(null)
+  const [scrolled, setScrolled] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchToggleRef = useRef<HTMLButtonElement>(null)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const mobileNavRef = useRef<HTMLElement>(null)
+  const accountToggleRef = useRef<HTMLButtonElement>(null)
+  const navigate = useNavigate()
+  const { authError, isLoading, logout, retrySession, user } = useAuth()
+  const { pathname } = useLocation()
+  const [logoutError, setLogoutError] = useState('')
+  const isReaderProtectedRoute = [
+    '/account',
+    '/membership/payment/return',
+  ].includes(pathname)
+  const menuOpen = menuOpenPath === pathname
+  const searchOpen = searchOpenPath === pathname
+  const accountOpen = Boolean(user && accountOpenUserId === user.id)
+
+  function closeOverlays() {
+    setMenuOpenPath(null)
+    setSearchOpenPath(null)
+    setAccountOpenUserId(null)
+  }
+
+  function closeMenu() {
+    setMenuOpenPath(null)
+  }
+
+  function closeSearch() {
+    setSearchOpenPath(null)
+  }
+
+  function closeAccount() {
+    setAccountOpenUserId(null)
+  }
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus()
+  }, [searchOpen])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const firstLink = mobileNavRef.current?.querySelector<HTMLElement>(
+      'a[href], button:not([disabled])',
+    )
+    firstLink?.focus()
+  }, [menuOpen])
+
+  useEffect(() => {
+    if (!menuOpen && !searchOpen && !accountOpen) return
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (accountOpen) {
+        closeAccount()
+        accountToggleRef.current?.focus()
+        return
+      }
+      if (searchOpen) {
+        closeSearch()
+        searchToggleRef.current?.focus()
+        return
+      }
+      closeMenu()
+      menuToggleRef.current?.focus()
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      const target = event.target as Node
+      if (accountOpen && !accountMenuRef.current?.contains(target)) {
+        closeAccount()
+      }
+      if (menuOpen && !headerRef.current?.contains(target)) {
+        closeMenu()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('mousedown', handlePointerDown)
+    }
+  }, [accountOpen, menuOpen, searchOpen])
+
+  useEffect(() => {
+    function updateScrolledState() {
+      setScrolled(window.scrollY > 16)
+    }
+
+    updateScrolledState()
+    window.addEventListener('scroll', updateScrolledState, { passive: true })
+    return () => window.removeEventListener('scroll', updateScrolledState)
+  }, [])
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const query = String(formData.get('search') ?? '').trim()
+    closeSearch()
+    navigate(query ? `/articles?search=${encodeURIComponent(query)}` : '/articles')
+  }
+
+  async function handleLogout() {
+    setLogoutError('')
+    try {
+      await logout(() => {
+        closeOverlays()
+        navigate('/', { replace: true })
+      })
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setLogoutError(error.message)
+      } else {
+        throw error
+      }
+    }
+  }
+
+  const roleLabel = user ? accountRoleLabel(user) : ''
+
+  return (
+    <header className="site-header" data-scrolled={scrolled} ref={headerRef}>
+      <div className="header-inner">
+        <Link className="wordmark" to="/" aria-label="The Journal home">
+          <span className="wordmark-mark" aria-hidden="true">
+            J
+          </span>
+          <span className="wordmark-copy">
+            <span className="wordmark-name">The Journal</span>
+            <span className="wordmark-caption">A space for the in-between</span>
+          </span>
+        </Link>
+
+        <nav className="desktop-nav" aria-label="Main navigation">
+          {navigation.map((item) => (
+            <NavLink
+              className="nav-link"
+              end={item.to === '/'}
+              key={item.to}
+              onClick={closeOverlays}
+              to={item.to}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="header-actions">
+          <button
+            className="search-toggle"
+            type="button"
+            aria-label={searchOpen ? 'Close search' : 'Search articles'}
+            aria-expanded={searchOpen}
+            aria-controls={searchOpen ? 'header-search-panel' : undefined}
+            onClick={() => {
+              setMenuOpenPath(null)
+              setAccountOpenUserId(null)
+              setSearchOpenPath((open) => (open === pathname ? null : pathname))
+            }}
+            ref={searchToggleRef}
+          >
+            {searchOpen ? (
+              <X size={19} aria-hidden="true" />
+            ) : (
+              <Search size={19} aria-hidden="true" />
+            )}
+            <span className="search-label">Search</span>
+          </button>
+          {isLoading || (!user && authError) ? (
+            <span
+              aria-hidden="true"
+              className="login-link login-link-pending"
+            />
+          ) : user ? (
+            <div className="account-menu-wrap" ref={accountMenuRef}>
+              <button
+                aria-controls="header-account-menu"
+                aria-expanded={accountOpen}
+                className="account-toggle"
+                onClick={() => {
+                  setMenuOpenPath(null)
+                  setSearchOpenPath(null)
+                  setAccountOpenUserId((open) =>
+                    user && open === user.id ? null : (user?.id ?? null),
+                  )
+                }}
+                ref={accountToggleRef}
+                type="button"
+              >
+                <UserRound aria-hidden="true" size={16} />
+                <span className="account-toggle-label">Account</span>
+                <ChevronDown aria-hidden="true" size={14} />
+              </button>
+              {accountOpen && (
+                <div
+                  aria-label="Account menu"
+                  className="account-menu"
+                  id="header-account-menu"
+                >
+                  <div className="account-menu-identity">
+                    <strong>{user.displayName.trim() || user.email}</strong>
+                    <span>{user.email}</span>
+                    <small>{roleLabel}</small>
+                  </div>
+                  {user.isPublicationManager && (
+                    <Link onClick={closeOverlays} to="/studio">
+                      Studio
+                    </Link>
+                  )}
+                  <Link onClick={closeOverlays} to="/account">
+                    Reader account
+                  </Link>
+                  <button
+                    onClick={() => {
+                      void handleLogout()
+                    }}
+                    type="button"
+                  >
+                    <LogOut aria-hidden="true" size={15} />
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link className="login-link" onClick={closeOverlays} to="/login">
+              Log in
+            </Link>
+          )}
+          <Link
+            className="button button-primary header-join"
+            onClick={closeOverlays}
+            to="/membership"
+          >
+            Become a member <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => {
+              setSearchOpenPath(null)
+              setAccountOpenUserId(null)
+              setMenuOpenPath((open) => (open === pathname ? null : pathname))
+            }}
+            ref={menuToggleRef}
+          >
+            {menuOpen ? (
+              <X size={22} aria-hidden="true" />
+            ) : (
+              <Menu size={22} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {(authError || logoutError) && (
+        <p className="header-auth-error" role="alert">
+          {logoutError || authError}
+          {authError && !logoutError && !user && !isReaderProtectedRoute && (
+            <button
+              className="header-auth-retry"
+              onClick={() => void retrySession()}
+              type="button"
+            >
+              Try again
+            </button>
+          )}
+        </p>
+      )}
+
+      {searchOpen && (
+        <div className="header-search" id="header-search-panel">
+          <form onSubmit={submitSearch} role="search">
+            <label className="sr-only" htmlFor="header-search-input">
+              Search the writing
+            </label>
+            <input
+              id="header-search-input"
+              name="search"
+              placeholder="What are you thinking about?"
+              ref={searchInputRef}
+              type="search"
+            />
+            <button className="button button-primary" type="submit">
+              Search
+            </button>
+          </form>
+        </div>
+      )}
+
+      {menuOpen && (
+      <nav
+        aria-label="Mobile navigation"
+        className="mobile-nav"
+        data-open="true"
+        id="mobile-navigation"
+        ref={mobileNavRef}
+      >
+        <span className="mobile-nav-heading">Explore the journal</span>
+        {navigation.map((item) => (
+          <NavLink
+            end={item.to === '/'}
+            key={item.to}
+            onClick={closeOverlays}
+            to={item.to}
+          >
+            {item.label}
+          </NavLink>
+        ))}
+        {isLoading || (!user && authError) ? (
+          <span aria-hidden="true" className="mobile-nav-placeholder" />
+        ) : user ? (
+          <>
+            <div className="mobile-nav-account">
+              <span>{roleLabel}</span>
+              <strong>{user.displayName.trim() || user.email}</strong>
+              <small>{user.email}</small>
+            </div>
+            {user.isPublicationManager && (
+              <Link
+                className="button button-mobile"
+                onClick={closeOverlays}
+                to="/studio"
+              >
+                Creator Studio
+              </Link>
+            )}
+            <Link
+              className="button button-mobile"
+              onClick={closeOverlays}
+              to="/account"
+            >
+              Reader account
+            </Link>
+            <button
+              className="button button-mobile mobile-nav-signout"
+              onClick={() => {
+                void handleLogout()
+              }}
+              type="button"
+            >
+              Log out
+            </button>
+          </>
+        ) : (
+          <Link
+            className="button button-mobile"
+            onClick={closeOverlays}
+            to="/login"
+          >
+            Log in
+          </Link>
+        )}
+        <Link
+          className="button button-mobile button-mobile-primary"
+          onClick={closeOverlays}
+          to="/membership"
+        >
+          Become a member <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      </nav>
+      )}
+    </header>
+  )
+}
+
+export default SiteHeader

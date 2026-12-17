@@ -1,0 +1,24 @@
+# Folders
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+dist/
+frontend/dist/
+build/
+.next/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.git/
+
+# Lockfiles
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bun.lockb
+poetry.lock
+Pipfile.lock
+uv.lock

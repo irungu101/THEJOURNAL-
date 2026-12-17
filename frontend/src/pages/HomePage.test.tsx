@@ -1,0 +1,179 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import HomePage from './HomePage'
+
+const mocks = vi.hoisted(() => ({
+  useArticles: vi.fn(),
+  usePublicPromotions: vi.fn(),
+  refetch: vi.fn(),
+}))
+
+vi.mock('../features/articles/articleQueries', () => ({
+  useArticles: mocks.useArticles,
+}))
+
+vi.mock('../features/promotions/promotionQueries', () => ({
+  usePublicPromotions: mocks.usePublicPromotions,
+}))
+
+vi.mock('../components/common/FeaturedArticle', () => ({
+  default: ({ article }: { article: { slug: string; title: string } }) => (
+    <div data-testid="featured-article">{article.title}</div>
+  ),
+}))
+
+vi.mock('../components/common/ArticleCard', () => ({
+  default: ({ article }: { article: { slug: string; title: string } }) => (
+    <div data-testid="article-card">{article.title}</div>
+  ),
+}))
+
+vi.mock('../components/common/NewsletterForm', () => ({
+  default: () => <div data-testid="newsletter-form" />,
+}))
+
+function apiArticle(
+  id: number,
+  slug: string,
+  title: string,
+  isFeatured = false,
+) {
+  return {
+    id,
+    slug,
+    title,
+    subtitle: `Subtitle for ${title}`,
+    author: { id: 1, email: 'creator@example.com', display_name: 'Creator', role: 'CREATOR' },
+    category: { id: 1, name: 'Culture', slug: 'culture', description: '' },
+    tags: [],
+    status: 'PUBLISHED',
+    access_type: 'FREE',
+    published_at: '2026-12-01T10:00:00Z',
+    updated_at: '2026-12-01T10:00:00Z',
+    is_featured: isFeatured,
+    reading_time_minutes: 5,
+  }
+}
+
+function renderHomePage() {
+  return render(
+    <MemoryRouter>
+      <HomePage />
+    </MemoryRouter>,
+  )
+}
+
+describe('HomePage', () => {
+  beforeEach(() => {
+    mocks.useArticles.mockReset()
+    mocks.usePublicPromotions.mockReset()
+    mocks.refetch.mockReset()
+    mocks.usePublicPromotions.mockReturnValue({
+      data: { results: [] },
+      isError: false,
+    })
+  })
+
+  it('shows a loading state while articles are loading', () => {
+    mocks.useArticles.mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isLoading: true,
+      isError: false,
+      isFetching: true,
+      refetch: mocks.refetch,
+    })
+
+    renderHomePage()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Loading the latest writing',
+    )
+  })
+
+  it('renders the featured article and remaining articles from the API', () => {
+    mocks.useArticles.mockReturnValue({
+      data: {
+        results: [
+          apiArticle(1, 'lead-story', 'Lead Story', true),
+          apiArticle(2, 'second-story', 'Second Story'),
+        ],
+      },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+
+    renderHomePage()
+
+    expect(screen.getByTestId('featured-article')).toHaveTextContent(
+      'Lead Story',
+    )
+    expect(screen.getAllByTestId('article-card')).toHaveLength(1)
+    expect(screen.getByTestId('article-card')).toHaveTextContent('Second Story')
+    expect(screen.queryByText(/fictional sample story/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/sample selection/i)).not.toBeInTheDocument()
+  })
+
+  it('uses the first article as the lead when none is featured', () => {
+    mocks.useArticles.mockReturnValue({
+      data: {
+        results: [
+          apiArticle(1, 'first-story', 'First Story'),
+          apiArticle(2, 'second-story', 'Second Story'),
+        ],
+      },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+
+    renderHomePage()
+
+    expect(screen.getByTestId('featured-article')).toHaveTextContent(
+      'First Story',
+    )
+    expect(screen.getByTestId('article-card')).toHaveTextContent('Second Story')
+  })
+
+  it('shows an error state and retries the article request', () => {
+    mocks.useArticles.mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isLoading: false,
+      isError: true,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+
+    renderHomePage()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The writing could not be loaded right now.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(mocks.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('shows an empty state when no articles are published', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+
+    renderHomePage()
+
+    expect(screen.getByText(/No stories have been published yet/)).toBeInTheDocument()
+    expect(screen.queryByTestId('featured-article')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('article-card')).not.toBeInTheDocument()
+  })
+})

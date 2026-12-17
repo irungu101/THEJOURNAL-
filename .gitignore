@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Django local artifacts
+*.sqlite3
+/backend/media/
+/backend/staticfiles/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+
+# Local temporary and editor files
+.tmp*/
+.freebuff/
+.vscode/
+

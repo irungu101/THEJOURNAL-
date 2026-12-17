@@ -1,0 +1,318 @@
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Article, ArticleComment, Category, Tag
+from .permissions import (
+    CanAccessArticleContent,
+    CanAccessArticleDiscussion,
+    IsArticleAuthorOrAdmin,
+    IsCreatorOrAdmin,
+    IsReaderOrReadOnly,
+)
+from .serializers import (
+    ArticleCreateSerializer,
+    ArticleCommentSerializer,
+    CommunityDiscussionSerializer,
+    ArticleDetailSerializer,
+    ArticleListSerializer,
+    ArticleManageDetailSerializer,
+    ArticleManageListSerializer,
+    ArticleUpdateSerializer,
+    CategorySerializer,
+    TagSerializer,
+)
+from apps.accounts.permissions import is_publication_manager
+
+
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+
+class CategoryListView(ListAPIView):
+    serializer_class = CategorySerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return Category.objects.filter(is_active=True).annotate(
+            public_article_count=Count(
+                "articles",
+                filter=Q(
+                    articles__status=Article.Status.PUBLISHED,
+                    articles__published_at__lte=timezone.now(),
+                ),
+                distinct=True,
+            )
+        )
+
+
+class CategoryDetailView(RetrieveAPIView):
+    serializer_class = CategorySerializer
+    permission_classes = [AllowAny]
+    lookup_field = "slug"
+    lookup_url_kwarg = "slug"
+
+    def get_queryset(self):
+        return Category.objects.filter(is_active=True).annotate(
+            public_article_count=Count(
+                "articles",
+                filter=Q(
+                    articles__status=Article.Status.PUBLISHED,
+                    articles__published_at__lte=timezone.now(),
+                ),
+                distinct=True,
+            )
+        )
+
+
+class ArticleListView(ListAPIView):
+    serializer_class = ArticleListSerializer
+    permission_classes = [AllowAny]
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        queryset = Article.objects.publicly_accessible()
+
+        category_slug = self.request.query_params.get("category")
+        if category_slug:
+            queryset = queryset.filter(category__slug=category_slug)
+
+        featured = self.request.query_params.get("featured", "").strip().lower()
+        if featured:
+            if featured in ("true", "1"):
+                queryset = queryset.filter(is_featured=True)
+            elif featured in ("false", "0"):
+                queryset = queryset.filter(is_featured=False)
+            else:
+                raise serializers.ValidationError(
+                    {"featured": "Choose true or false."}
+                )
+
+        tag_slug = self.request.query_params.get("tag")
+        if tag_slug:
+            queryset = queryset.filter(tags__slug=tag_slug)
+
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search)
+                | Q(subtitle__icontains=search)
+                | Q(content__icontains=search)
+            )
+
+        ordering = self.request.query_params.get("ordering", "-published_at")
+        valid_orderings = ["-published_at", "published_at", "-created_at", "created_at", "title"]
+        if ordering in valid_orderings:
+            queryset = queryset.order_by(ordering)
+
+        return queryset.select_related("author", "category").prefetch_related("tags")
+
+
+class ArticleDetailView(RetrieveAPIView):
+    serializer_class = ArticleDetailSerializer
+    permission_classes = [CanAccessArticleContent]
+    lookup_field = "slug"
+    lookup_url_kwarg = "slug"
+
+    def get_queryset(self):
+        user = self.request.user if self.request.user.is_authenticated else None
+        queryset = (
+            Article.objects.for_creator(user)
+            if user and is_publication_manager(user)
+            else Article.objects.publicly_accessible()
+        )
+        return queryset.select_related(
+            "author",
+            "category",
+            "required_membership_plan",
+        ).prefetch_related("tags")
+
+
+class ArticleCommentListCreateView(ListCreateAPIView):
+    serializer_class = ArticleCommentSerializer
+    permission_classes = (IsReaderOrReadOnly, CanAccessArticleDiscussion)
+    pagination_class = None
+
+    def get_article(self):
+        if not hasattr(self, "_article"):
+            self._article = get_object_or_404(
+                Article.objects.publicly_accessible(),
+                slug=self.kwargs["slug"],
+            )
+            self.check_object_permissions(self.request, self._article)
+        return self._article
+
+    def get_queryset(self):
+        article = self.get_article()
+        return (
+            ArticleComment.objects.filter(
+                article=article,
+                status=ArticleComment.Status.PUBLISHED,
+            )
+            .filter(
+                Q(parent__isnull=True)
+                | Q(
+                    parent__article=article,
+                    parent__status=ArticleComment.Status.PUBLISHED,
+                )
+            )
+            .select_related("author", "parent")
+            .order_by("-created_at", "-pk")
+        )
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["article"] = self.get_article()
+        return context
+
+    def perform_create(self, serializer):
+        article = self.get_article()
+        serializer.save(
+            article=article,
+            author=self.request.user,
+            author_name=self.request.user.display_name or "Reader",
+            status=ArticleComment.Status.PUBLISHED,
+        )
+
+
+class CommunityDiscussionListView(ListAPIView):
+    serializer_class = CommunityDiscussionSerializer
+    permission_classes = [AllowAny]
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        return (
+            ArticleComment.objects.filter(
+                status=ArticleComment.Status.PUBLISHED,
+                parent__isnull=True,
+                article__status=Article.Status.PUBLISHED,
+                article__published_at__lte=timezone.now(),
+                article__access_type=Article.AccessType.FREE,
+            )
+            .annotate(
+                reply_count=Count(
+                    "replies",
+                    filter=Q(replies__status=ArticleComment.Status.PUBLISHED),
+                    distinct=True,
+                )
+            )
+            .select_related("article", "article__category", "author")
+            .order_by("-created_at", "-pk")
+        )
+
+
+class TagListView(ListAPIView):
+    serializer_class = TagSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return Tag.objects.all()
+
+
+class CreatorArticleListCreateView(APIView):
+    permission_classes = [IsCreatorOrAdmin]
+
+    def get(self, request):
+        queryset = Article.objects.for_creator(request.user)
+
+        search = request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(title__icontains=search)
+
+        status_filter = request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+
+        category_slug = request.query_params.get("category")
+        if category_slug:
+            queryset = queryset.filter(category__slug=category_slug)
+
+        ordering = request.query_params.get("ordering", "-updated_at")
+        valid_orderings = ["-updated_at", "updated_at", "-created_at", "created_at", "-published_at", "title"]
+        if ordering in valid_orderings:
+            queryset = queryset.order_by(ordering)
+
+        queryset = queryset.select_related("category").prefetch_related("tags")
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        serializer = ArticleManageListSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+    def post(self, request):
+        serializer = ArticleCreateSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        article = serializer.save()
+        response_serializer = ArticleManageDetailSerializer(
+            article,
+            context={"request": request},
+        )
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CreatorArticleDetailView(APIView):
+    permission_classes = [IsCreatorOrAdmin, IsArticleAuthorOrAdmin]
+
+    def get_object(self, pk):
+        try:
+            return (
+                Article.objects.for_creator(self.request.user)
+                .select_related("author", "category", "required_membership_plan")
+                .prefetch_related("tags")
+                .get(pk=pk)
+            )
+        except Article.DoesNotExist:
+            return None
+
+    def get(self, request, pk):
+        article = self.get_object(pk)
+        if not article:
+            return Response(
+                {"detail": "Article not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        serializer = ArticleManageDetailSerializer(
+            article,
+            context={"request": request},
+        )
+        return Response(serializer.data)
+
+    def patch(self, request, pk):
+        article = self.get_object(pk)
+        if not article:
+            return Response(
+                {"detail": "Article not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        serializer = ArticleUpdateSerializer(
+            article,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        article = serializer.save()
+        response_serializer = ArticleManageDetailSerializer(
+            article,
+            context={"request": request},
+        )
+        return Response(response_serializer.data)
+
+    def delete(self, request, pk):
+        article = self.get_object(pk)
+        if not article:
+            return Response(
+                {"detail": "Article not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        article.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

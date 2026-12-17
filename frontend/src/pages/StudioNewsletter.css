@@ -1,0 +1,228 @@
+.studio-newsletter-page {
+  max-width: 1100px;
+}
+
+.studio-newsletter-notice {
+  display: grid;
+  gap: 0.3rem;
+  margin: 1.2rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e8dcb9;
+  border-radius: 0.55rem;
+  background: #fffaf0;
+  color: #755414;
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.studio-newsletter-success {
+  color: #295e39;
+  font-size: 0.75rem;
+}
+
+.studio-newsletter-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.5fr);
+  gap: 1rem;
+  margin-top: 1.3rem;
+}
+
+.studio-newsletter-list-heading,
+.studio-newsletter-editor > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.9rem;
+}
+
+.studio-newsletter-list-heading h2,
+.studio-newsletter-editor h2 {
+  margin: 0.35rem 0 0;
+  color: var(--color-plum);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.studio-newsletter-list-heading select {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #dcd3df;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.studio-newsletter-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-newsletter-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  border: 1px solid #e8e1e9;
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+.studio-newsletter-list li.is-selected {
+  border-color: #bca8c6;
+  background: #fbf8fc;
+}
+
+.studio-newsletter-list li > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 0.22rem;
+}
+
+.studio-newsletter-list strong {
+  color: var(--color-ink);
+  font-size: 0.72rem;
+}
+
+.studio-newsletter-list span,
+.studio-newsletter-list small {
+  color: var(--color-muted);
+  font-size: 0.64rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-newsletter-list-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.studio-newsletter-list-actions button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid #e6dfe8;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--color-purple);
+  cursor: pointer;
+}
+
+.studio-newsletter-editor {
+  padding: 1rem;
+  border: 1px solid #e8e1e9;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.studio-newsletter-editor form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.studio-newsletter-editor form > label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-ink-soft);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.studio-newsletter-editor form > label span {
+  display: inline;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.studio-newsletter-editor input,
+.studio-newsletter-editor textarea {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #dcd3df;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.studio-newsletter-editor textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.studio-newsletter-preview {
+  margin-top: 1rem;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+}
+
+.studio-newsletter-preview summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.studio-newsletter-preview article {
+  margin-top: 0.7rem;
+  padding: 0.8rem;
+  border: 1px solid #e8e1e9;
+  border-radius: 0.45rem;
+  background: #fcfafc;
+}
+
+.studio-newsletter-preview h3 {
+  margin: 0 0 0.45rem;
+}
+
+.studio-newsletter-preview pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.6;
+}
+
+.studio-newsletter-page > section {
+  margin-top: 1.6rem;
+  padding: 1rem;
+  border: 1px solid #e8e1e9;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.studio-newsletter-add-form {
+  display: grid;
+  max-width: 32rem;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  color: var(--color-ink-soft);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.studio-newsletter-add-form input {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #dcd3df;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+@media (max-width: 760px) {
+  .studio-newsletter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-newsletter-list-heading {
+    flex-wrap: wrap;
+  }
+}

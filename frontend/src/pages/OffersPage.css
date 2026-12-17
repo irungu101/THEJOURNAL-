@@ -1,0 +1,131 @@
+.offers-page {
+  width: min(100% - 3rem, 1120px);
+  margin: 0 auto;
+  padding: clamp(3rem, 8vw, 6rem) 0;
+}
+
+.offers-intro {
+  max-width: 760px;
+  margin-bottom: 2.5rem;
+}
+
+.offers-intro h1 {
+  margin: 0.55rem 0 0.8rem;
+  color: var(--color-plum);
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+}
+
+.offers-intro p {
+  max-width: 630px;
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.98rem;
+  line-height: 1.75;
+}
+
+.offers-list {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.offers-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.offers-pagination button {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dcd4df;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--color-plum);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.offers-pagination button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.offers-state {
+  display: grid;
+  min-height: 14rem;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  border: 1px solid #e8e1e9;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: var(--color-ink-soft);
+  text-align: center;
+}
+
+.offers-state h2 {
+  margin: 0;
+  color: var(--color-plum);
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 500;
+}
+
+.offers-state p {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.65;
+}
+
+.offers-state.is-error {
+  color: #812c2c;
+}
+
+.offers-retry {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dcd4df;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--color-plum);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.offers-spin {
+  animation: offers-spin 1s linear infinite;
+}
+
+@keyframes offers-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 480px) {
+  .offers-page {
+    width: min(100% - 2rem, 1120px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offers-spin {
+    animation: none;
+  }
+}

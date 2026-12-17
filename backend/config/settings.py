@@ -1,0 +1,328 @@
+import os
+from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def get_bool_setting(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} must be a boolean value.")
+
+
+def parse_database_url(database_url: str) -> dict[str, object]:
+    try:
+        parsed = urlsplit(database_url)
+        port = parsed.port
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            "DATABASE_URL must be a valid PostgreSQL connection URI."
+        ) from exc
+
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ImproperlyConfigured(
+            "DATABASE_URL must use the postgresql:// scheme."
+        )
+    if not parsed.hostname or not parsed.username:
+        raise ImproperlyConfigured(
+            "DATABASE_URL must include a database user and host."
+        )
+    if parsed.fragment or not parsed.path.strip("/"):
+        raise ImproperlyConfigured(
+            "DATABASE_URL must include a database name and no fragment."
+        )
+
+    database_name = unquote(parsed.path.lstrip("/"))
+    if "/" in database_name:
+        raise ImproperlyConfigured(
+            "DATABASE_URL must contain one database name."
+        )
+
+    options = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    sslmode = options.get("sslmode", "require").lower()
+    if sslmode not in {"require", "verify-ca", "verify-full"}:
+        raise ImproperlyConfigured(
+            "DATABASE_URL must enable PostgreSQL TLS with sslmode=require "
+            "or a stricter mode."
+        )
+    options["sslmode"] = sslmode
+    options.setdefault("connect_timeout", "5")
+
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": database_name,
+        "USER": unquote(parsed.username),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname,
+        "PORT": port or 5432,
+        "OPTIONS": options,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
+    }
+
+
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY or SECRET_KEY == "replace-with-a-secret-key":
+    raise ImproperlyConfigured(
+        "Set SECRET_KEY in backend/.env before starting Django."
+    )
+
+DEBUG = get_bool_setting("DEBUG", False)
+
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    if host.strip()
+]
+if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        "ALLOWED_HOSTS must contain explicit hostnames and cannot use '*'."
+    )
+
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    (
+        "django.core.mail.backends.console.EmailBackend"
+        if DEBUG
+        else "django.core.mail.backends.smtp.EmailBackend"
+    ),
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = get_bool_setting("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = get_bool_setting("EMAIL_USE_SSL", False)
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured(
+        "EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled."
+    )
+if EMAIL_PORT < 1 or EMAIL_PORT > 65535:
+    raise ImproperlyConfigured("EMAIL_PORT must be between 1 and 65535.")
+DEFAULT_FROM_EMAIL = os.getenv(
+    "EMAIL_FROM_ADDRESS",
+    "noreply@creator-platform.local",
+).strip()
+ACCOUNT_INVITATION_TIMEOUT = int(
+    os.getenv("ACCOUNT_INVITATION_TIMEOUT", str(24 * 60 * 60))
+)
+PASSWORD_RESET_TIMEOUT = int(
+    os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60))
+)
+if ACCOUNT_INVITATION_TIMEOUT <= 0 or PASSWORD_RESET_TIMEOUT <= 0:
+    raise ImproperlyConfigured("Account action token timeouts must be positive.")
+PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "").strip()
+PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
+PAYSTACK_BASE_URL = os.getenv(
+    "PAYSTACK_BASE_URL",
+    "https://api.paystack.co",
+).strip()
+frontend_origin = urlsplit(FRONTEND_URL)
+if (
+    frontend_origin.scheme not in {"http", "https"}
+    or not frontend_origin.netloc
+    or frontend_origin.username
+    or frontend_origin.password
+    or frontend_origin.path
+    or frontend_origin.query
+    or frontend_origin.fragment
+    or (not DEBUG and frontend_origin.scheme != "https")
+):
+    raise ImproperlyConfigured(
+        "FRONTEND_URL must be an HTTP(S) origin without a path or credentials "
+        "and must use HTTPS in production."
+    )
+
+PAYSTACK_CALLBACK_URL = os.getenv("PAYSTACK_CALLBACK_URL", "").strip() or (
+    f"{FRONTEND_URL}/membership/payment/return"
+)
+
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    "http://127.0.0.1:8000/api/v1/auth/google/callback/",
+).strip()
+try:
+    frontend_port = frontend_origin.port
+    callback_origin = urlsplit(PAYSTACK_CALLBACK_URL)
+    callback_port = callback_origin.port
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        "PAYSTACK_CALLBACK_URL must be a valid frontend payment-return URL."
+    ) from exc
+
+if (
+    callback_origin.scheme != frontend_origin.scheme
+    or callback_origin.netloc.casefold() != frontend_origin.netloc.casefold()
+    or callback_origin.username
+    or callback_origin.password
+    or callback_origin.path != "/membership/payment/return"
+    or callback_origin.query
+    or callback_origin.fragment
+    or callback_port != frontend_port
+):
+    raise ImproperlyConfigured(
+        "PAYSTACK_CALLBACK_URL must be the configured frontend payment-return route."
+    )
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if not DATABASE_URL or DATABASE_URL == "postgresql://USER@HOST/DATABASE?sslmode=require":
+    raise ImproperlyConfigured(
+        "Set DATABASE_URL in backend/.env to the Supabase PostgreSQL "
+        "Session Pooler URI before starting Django."
+    )
+
+DATABASES = {"default": parse_database_url(DATABASE_URL)}
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "corsheaders",
+    "rest_framework",
+    "apps.accounts.apps.AccountsConfig",
+    "apps.core.apps.CoreConfig",
+    "apps.articles.apps.ArticlesConfig",
+    "apps.events.apps.EventsConfig",
+    "apps.memberships.apps.MembershipsConfig",
+    "apps.products.apps.ProductsConfig",
+    "apps.promotions.apps.PromotionsConfig",
+    "apps.studio.apps.StudioConfig",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+AUTH_USER_MODEL = "accounts.User"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+]
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "account_login": "10/hour",
+        "account_registration": "10/hour",
+        "account_sensitive": "10/hour",
+        "account_invitation_redeem": "10/hour",
+        "account_password_reset_request": "5/hour",
+        "account_password_reset_confirm": "10/hour",
+        "newsletter_subscribe": "5/hour",
+        "newsletter_action": "10/hour",
+    },
+}
+
+RATE_LIMIT_CACHE_BACKEND = os.getenv(
+    "RATE_LIMIT_CACHE_BACKEND",
+    (
+        "django.core.cache.backends.locmem.LocMemCache"
+        if DEBUG
+        else "django.core.cache.backends.db.DatabaseCache"
+    ),
+).strip()
+RATE_LIMIT_CACHE_LOCATION = os.getenv(
+    "RATE_LIMIT_CACHE_LOCATION",
+    "creator_platform_throttle_cache",
+).strip()
+CACHES = {
+    "default": {
+        "BACKEND": RATE_LIMIT_CACHE_BACKEND,
+        "LOCATION": RATE_LIMIT_CACHE_LOCATION,
+        "TIMEOUT": 3600,
+    }
+}
+
+FRONTEND_ORIGINS = [FRONTEND_URL]
+if DEBUG and frontend_origin.hostname in {"localhost", "127.0.0.1"}:
+    loopback_alias = (
+        "127.0.0.1" if frontend_origin.hostname == "localhost" else "localhost"
+    )
+    port_suffix = f":{frontend_port}" if frontend_port else ""
+    FRONTEND_ORIGINS.append(
+        f"{frontend_origin.scheme}://{loopback_alias}{port_suffix}"
+    )
+
+CORS_ALLOWED_ORIGINS = FRONTEND_ORIGINS
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r"^/api/.*$"
+CSRF_TRUSTED_ORIGINS = FRONTEND_ORIGINS
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"

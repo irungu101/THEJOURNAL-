@@ -1,0 +1,170 @@
+from django.urls import path
+
+from .views import (
+    StudioCommunityCommentListView,
+    StudioCommunityCommentModerateView,
+    StudioDashboardView,
+    StudioNewsletterDraftDetailView,
+    StudioNewsletterDraftListCreateView,
+    StudioReaderDetailView,
+    StudioReaderEntitlementListView,
+    StudioReaderListView,
+    StudioReaderMembershipListView,
+    StudioReaderPurchaseListView,
+    StudioReaderTransactionListView,
+)
+from apps.events.views import (
+    StudioEventDetailView,
+    StudioEventListCreateView,
+    StudioEventSettlementView,
+    StudioEventTicketDetailView,
+    StudioEventTicketListCreateView,
+    StudioTicketOrderListView,
+)
+from apps.products.views import (
+    StudioProductDetailView,
+    StudioProductListCreateView,
+    StudioProductOrderDetailView,
+    StudioProductOrderListView,
+)
+from .finance_views import StudioFinancialSummaryView
+from .newsletter_views import (
+    StudioNewsletterCampaignListView,
+    StudioNewsletterCampaignSendView,
+    StudioNewsletterSubscriberCreateView,
+    StudioNewsletterSubscriberExportView,
+    StudioNewsletterSubscriberListView,
+    StudioNewsletterSubscriberRemoveView,
+)
+
+app_name = "studio"
+
+urlpatterns = [
+    path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
+    path(
+        "events/",
+        StudioEventListCreateView.as_view(),
+        name="event-list-create",
+    ),
+    path(
+        "events/<int:pk>/",
+        StudioEventDetailView.as_view(),
+        name="event-detail",
+    ),
+    path(
+        "events/<int:event_id>/tickets/",
+        StudioEventTicketListCreateView.as_view(),
+        name="event-ticket-list-create",
+    ),
+    path(
+        "events/<int:event_id>/tickets/<int:pk>/",
+        StudioEventTicketDetailView.as_view(),
+        name="event-ticket-detail",
+    ),
+        path(
+        "events/<int:event_id>/settlement/",
+        StudioEventSettlementView.as_view(),
+        name="event-settlement",
+    ),
+    path(
+        "ticket-orders/",
+        StudioTicketOrderListView.as_view(),
+        name="ticket-order-list",
+    ),
+    path(
+        "product-orders/",
+        StudioProductOrderListView.as_view(),
+        name="product-order-list",
+    ),
+    path(
+        "product-orders/<int:pk>/",
+        StudioProductOrderDetailView.as_view(),
+        name="product-order-detail",
+    ),
+    path(
+        "financial-summary/",
+        StudioFinancialSummaryView.as_view(),
+        name="financial-summary",
+    ),
+    path("products/",
+        StudioProductListCreateView.as_view(),
+        name="product-list-create",
+    ),
+    path(
+        "products/<int:pk>/",
+        StudioProductDetailView.as_view(),
+        name="product-detail",
+    ),
+    path(
+        "community/comments/",
+        StudioCommunityCommentListView.as_view(),
+        name="community-comments",
+    ),
+    path(
+        "community/comments/<int:pk>/moderate/",
+        StudioCommunityCommentModerateView.as_view(),
+        name="community-comment-moderate",
+    ),
+    path(
+        "newsletter/drafts/",
+        StudioNewsletterDraftListCreateView.as_view(),
+        name="newsletter-drafts",
+    ),
+    path(
+        "newsletter/drafts/<int:pk>/",
+        StudioNewsletterDraftDetailView.as_view(),
+        name="newsletter-draft-detail",
+    ),
+    path(
+        "newsletter/drafts/<int:draft_id>/send/",
+        StudioNewsletterCampaignSendView.as_view(),
+        name="newsletter-campaign-send",
+    ),
+    path(
+        "newsletter/campaigns/",
+        StudioNewsletterCampaignListView.as_view(),
+        name="newsletter-campaign-list",
+    ),
+    path(
+        "newsletter/subscribers/",
+        StudioNewsletterSubscriberListView.as_view(),
+        name="newsletter-subscriber-list",
+    ),
+    path(
+        "newsletter/subscribers/add/",
+        StudioNewsletterSubscriberCreateView.as_view(),
+        name="newsletter-subscriber-create",
+    ),
+    path(
+        "newsletter/subscribers/export/",
+        StudioNewsletterSubscriberExportView.as_view(),
+        name="newsletter-subscriber-export",
+    ),
+    path(
+        "newsletter/subscribers/<int:pk>/remove/",
+        StudioNewsletterSubscriberRemoveView.as_view(),
+        name="newsletter-subscriber-remove",
+    ),
+    path("readers/", StudioReaderListView.as_view(), name="reader-list"),
+    path("readers/<int:pk>/", StudioReaderDetailView.as_view(), name="reader-detail"),
+    path(
+        "readers/<int:reader_id>/memberships/",
+        StudioReaderMembershipListView.as_view(),
+        name="reader-memberships",
+    ),
+    path(
+        "readers/<int:reader_id>/purchases/",
+        StudioReaderPurchaseListView.as_view(),
+        name="reader-purchases",
+    ),
+    path(
+        "readers/<int:reader_id>/transactions/",
+        StudioReaderTransactionListView.as_view(),
+        name="reader-transactions",
+    ),
+    path(
+        "readers/<int:reader_id>/entitlements/",
+        StudioReaderEntitlementListView.as_view(),
+        name="reader-entitlements",
+    ),
+]

@@ -1,0 +1,176 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Outlet, Route, Routes, Link } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+import QalaDeskWidget from './QalaDeskWidget'
+
+const scriptId = 'qaladesk-widget-script'
+const widgetIds = [
+  'QALADESK-bubble',
+  'QALADESK-pulse',
+  'QALADESK-pulse2',
+  'QALADESK-dot',
+  'QALADESK-tip',
+  'QALADESK-iframe-container',
+]
+
+function PublicLayout() {
+  return (
+    <>
+      <QalaDeskWidget />
+      <Link to="/studio">Open Studio</Link>
+      <Outlet />
+    </>
+  )
+}
+
+function TestRoutes() {
+  return (
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route
+            element={<Link to="/articles">Open article</Link>}
+            path="/"
+          />
+          <Route element={<p>Public article</p>} path="/articles" />
+        </Route>
+        <Route
+          element={<Link to="/">Visit publication</Link>}
+          path="/studio"
+        />
+        <Route
+          element={<Link to="/articles">Go to public content</Link>}
+          path="/account"
+        />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+function addWidgetElements() {
+  for (const id of widgetIds) {
+    const element = document.createElement('div')
+    element.id = id
+    if (id === 'QALADESK-bubble') element.style.display = 'flex'
+    document.body.appendChild(element)
+  }
+}
+
+afterEach(() => {
+  cleanup()
+  document.getElementById(scriptId)?.remove()
+  for (const id of widgetIds) document.getElementById(id)?.remove()
+  document.getElementById('mobile-navigation')?.remove()
+  document.body.style.overflow = ''
+})
+
+describe('QalaDeskWidget', () => {
+  it('loads once on public routes and stays hidden in Studio and the mobile menu', async () => {
+    const user = userEvent.setup()
+    const mobileNavigation = document.createElement('nav')
+    mobileNavigation.id = 'mobile-navigation'
+    mobileNavigation.dataset.open = 'false'
+    document.body.appendChild(mobileNavigation)
+
+    render(<TestRoutes />)
+    const script = await waitFor(() => {
+      const element = document.getElementById(scriptId)
+      expect(element).not.toBeNull()
+      return element as HTMLScriptElement
+    })
+    expect(script.src).toBe('https://www.qaladesk.com/widget.js')
+    expect(script.dataset.botId).toBe('e7d09018-6cef-4dd4-96aa-9cada2cbeba4')
+    addWidgetElements()
+
+    mobileNavigation.dataset.open = 'true'
+    await waitFor(() => {
+      expect(document.getElementById('QALADESK-bubble')).toHaveStyle({
+        display: 'none',
+      })
+    })
+    mobileNavigation.dataset.open = 'false'
+    await waitFor(() => {
+      expect(document.getElementById('QALADESK-bubble')).toHaveStyle({
+        display: 'flex',
+      })
+    })
+
+    await user.click(screen.getByRole('link', { name: 'Open article' }))
+    expect(screen.getByText('Public article')).toBeInTheDocument()
+    expect(document.querySelectorAll(`#${scriptId}`)).toHaveLength(1)
+
+    await user.click(screen.getByRole('link', { name: 'Open Studio' }))
+    expect(document.querySelectorAll(`#${scriptId}`)).toHaveLength(1)
+    expect(document.getElementById('QALADESK-bubble')).toHaveStyle({
+      display: 'none',
+    })
+
+    await user.click(screen.getByRole('link', { name: 'Visit publication' }))
+    expect(document.querySelectorAll(`#${scriptId}`)).toHaveLength(1)
+    expect(document.getElementById('QALADESK-bubble')).toHaveStyle({
+      display: 'flex',
+    })
+    await user.click(screen.getByRole('link', { name: 'Open article' }))
+    expect(document.querySelectorAll(`#${scriptId}`)).toHaveLength(1)
+  })
+
+  it('does not load the widget on an initial Studio visit', async () => {
+    render(
+      <MemoryRouter initialEntries={['/studio']}>
+        <Routes>
+          <Route
+            element={<Link to="/">Visit publication</Link>}
+            path="/studio"
+          />
+          <Route
+            element={(
+              <>
+                <QalaDeskWidget />
+                <p>Public home</p>
+              </>
+            )}
+            path="/"
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(document.getElementById(scriptId)).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: 'Visit publication' }))
+    await waitFor(() => {
+      expect(document.getElementById(scriptId)).not.toBeNull()
+    })
+  })
+
+  it('does not load the widget during reader authentication or account workflows', async () => {
+    render(
+      <MemoryRouter initialEntries={['/account']}>
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route
+              element={(
+                <>
+                  <p>Reader account</p>
+                  <Link to="/articles">Go to public content</Link>
+                </>
+              )}
+              path="/account"
+            />
+            <Route
+              element={<p>Public articles</p>}
+              path="/articles"
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(document.getElementById(scriptId)).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: 'Go to public content' }))
+    await waitFor(() => {
+      expect(document.getElementById(scriptId)).not.toBeNull()
+    })
+  })
+})

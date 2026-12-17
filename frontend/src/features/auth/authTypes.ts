@@ -1,0 +1,43 @@
+export interface ReaderProfile {
+  id: number
+  displayName: string
+  email: string
+  role: 'READER' | 'CREATOR' | 'ADMIN'
+  createdAt: string
+  isPlatformOwner: boolean
+  isPublicationManager: boolean
+  isPrimaryOwner: boolean
+}
+
+export type AuthUser = ReaderProfile
+
+export interface LoginCredentials {
+  email: string
+  password: string
+  rememberMe: boolean
+}
+
+export interface RegistrationDetails {
+  displayName: string
+  email: string
+  password: string
+  passwordConfirmation: string
+  termsAccepted: boolean
+}
+
+export interface AuthApi {
+  login(credentials: LoginCredentials): Promise<ReaderProfile>
+  register(details: RegistrationDetails): Promise<ReaderProfile>
+  logout(): Promise<void>
+  getCurrentUser(): Promise<ReaderProfile | null>
+}
+
+export interface AuthContextValue {
+  user: AuthUser | null
+  isLoading: boolean
+  authError: string | null
+  login: (credentials: LoginCredentials) => Promise<void>
+  register: (details: RegistrationDetails) => Promise<void>
+  logout: (onSuccess?: () => void) => Promise<void>
+  retrySession: () => Promise<void>
+}
