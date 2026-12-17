@@ -2,6 +2,7 @@ services:
   - type: web
     name: creator-platform-backend
     env: python
+    plan: free
     buildCommand: pip install -r backend/requirements.txt && cd backend && python manage.py collectstatic --noinput
     startCommand: cd backend && gunicorn config.wsgi:application
     envVars:
