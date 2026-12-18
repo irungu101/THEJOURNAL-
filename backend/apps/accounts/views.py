@@ -38,6 +38,7 @@ from .permissions import (
     IsPublicationManager,
     IsPublicationOwnerOrSuperuser,
 )
+from .services import enforce_session_limit
 from .serializers import (
     LoginSerializer,
     RegistrationSerializer,
@@ -138,6 +139,7 @@ class RegistrationView(APIView):
             )
 
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        enforce_session_limit(user, request.session.session_key)
         return Response(
             {"user": UserProfileSerializer(user).data},
             status=status.HTTP_201_CREATED,
@@ -173,6 +175,7 @@ class LoginView(APIView):
             )
 
         login(request, user)
+        enforce_session_limit(user, request.session.session_key)
         if not serializer.validated_data["remember_me"]:
             request.session.set_expiry(0)
         return Response({"user": UserProfileSerializer(user).data})
@@ -185,6 +188,47 @@ class LogoutView(APIView):
     def post(self, request):
         logout(request)
         return Response({"detail": "You have been logged out."})
+
+
+class PossibleSharingView(APIView):
+    permission_classes = [IsPublicationOwnerOrSuperuser]
+
+    def get(self, request):
+        from django.contrib.sessions.models import Session
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        counts = {}
+        for session in Session.objects.filter(expire_date__gt=timezone.now()):
+            try:
+                data = session.get_decoded()
+            except Exception:
+                continue
+            user_id = data.get("_auth_user_id")
+            if user_id is None:
+                continue
+            counts[user_id] = counts.get(user_id, 0) + 1
+        suspicious = [
+            {"user_id": int(user_id), "session_count": count}
+            for user_id, count in counts.items()
+            if count >= 2
+        ]
+        users = User.objects.filter(id__in=[item["user_id"] for item in suspicious])
+        user_map = {user.id: user for user in users}
+        result = []
+        for item in suspicious:
+            user = user_map.get(item["user_id"])
+            if user is None:
+                continue
+            result.append(
+                {
+                    "user_id": user.id,
+                    "email": user.email,
+                    "display_name": user.display_name,
+                    "session_count": item["session_count"],
+                }
+            )
+        return Response({"results": result})
 
 
 class CurrentUserView(APIView):
@@ -839,4 +883,5 @@ class GoogleOAuthCallbackView(APIView):
             )
 
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        enforce_session_limit(user, request.session.session_key)
         return HttpResponseRedirect(f"{frontend}{next_path}")

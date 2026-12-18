@@ -218,3 +218,19 @@ def transfer_primary_ownership(target, initiated_by):
 @transaction.atomic
 def recover_primary_ownership(target, recovered_by):
     return _transfer_primary_ownership(target, recovered_by, recovery=True)
+
+
+def enforce_session_limit(user, session_key, limit=2):
+    from django.contrib.sessions.models import Session
+    from django.core.cache import cache
+
+    if not session_key:
+        return
+    cache_key = f"creator_platform:active_sessions:{user.pk}"
+    active_keys = list(cache.get(cache_key, []))
+    if session_key not in active_keys:
+        active_keys.append(session_key)
+    while len(active_keys) > limit:
+        oldest = active_keys.pop(0)
+        Session.objects.filter(session_key=oldest).delete()
+    cache.set(cache_key, active_keys, timeout=None)

@@ -123,6 +123,29 @@ class ArticleDetailView(RetrieveAPIView):
     lookup_field = "slug"
     lookup_url_kwarg = "slug"
 
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        user = request.user
+        if (
+            user.is_authenticated
+            and getattr(instance, "access_type", None) != Article.AccessType.FREE
+        ):
+            from django.core.cache import cache
+
+            hour_bucket = timezone.now().replace(
+                minute=0, second=0, microsecond=0
+            ).timestamp()
+            cache_key = f"paid_article_fetch:{user.pk}:{int(hour_bucket)}"
+            count = cache.get(cache_key, 0)
+            if count >= 60:
+                return Response(
+                    {"detail": "You are reading too quickly. Please slow down."},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            cache.set(cache_key, count + 1, timeout=3600)
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+
     def get_queryset(self):
         user = self.request.user if self.request.user.is_authenticated else None
         queryset = (
