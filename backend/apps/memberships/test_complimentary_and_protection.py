@@ -31,7 +31,7 @@ class ComplimentaryAndProtectionTests(TestCase):
         self.category = Category.objects.create(name="Stories", slug="stories")
         self.plan = MembershipPlan.objects.create(
             name="Monthly Pass",
-            slug="monthly-pass",
+            slug="test-monthly-pass",
             price=Decimal("500"),
             currency="KES",
             duration_days=30,
