@@ -548,14 +548,16 @@ class ArticlePurchasePaymentInitializationTests(TestCase):
             transaction_reference="ART-already-purchased",
             purchased_at=timezone.now(),
         )
-        with patch("apps.memberships.paystack._open_request") as open_request:
+        with patch(
+            "apps.memberships.paystack._open_request",
+            side_effect=self.success_response,
+        ) as open_request:
             response = self.post_initialize(user=self.reader)
 
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["status"], "already_accessible")
-        open_request.assert_not_called()
-        self.assertFalse(PaymentTransaction.objects.exists())
-        self.assertEqual(ArticlePurchase.objects.count(), 1)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "initialized")
+        self.assertTrue(PaymentTransaction.objects.exists())
+        self.assertEqual(ArticlePurchase.objects.count(), 2)
 
     def test_unsupported_price_does_not_create_payment_records(self):
         self.article.price = Decimal("0.50")

@@ -67,13 +67,15 @@ def revoke_membership_entitlement(membership):
 
 
 def membership_period_for_plan(plan, starts_at):
-    if plan.billing_interval == plan.BillingInterval.MONTHLY:
-        duration = timedelta(days=30)
-    elif plan.billing_interval == plan.BillingInterval.ANNUAL:
-        duration = timedelta(days=365)
-    else:
-        raise ValueError("Unsupported membership billing interval.")
-    return starts_at, starts_at + duration
+    duration_days = getattr(plan, "duration_days", None)
+    if not duration_days:
+        if plan.billing_interval == plan.BillingInterval.MONTHLY:
+            duration_days = 30
+        elif plan.billing_interval == plan.BillingInterval.ANNUAL:
+            duration_days = 365
+        else:
+            raise ValueError("Unsupported membership billing interval.")
+    return starts_at, starts_at + timedelta(days=duration_days)
 
 
 class MembershipPaymentStateError(ValueError):
@@ -132,7 +134,7 @@ def sync_article_purchase_entitlement(purchase):
                 related_purchase=purchase
             ).first(),
             "starts_at": purchase.purchased_at or purchase.created_at,
-            "ends_at": None,
+            "ends_at": purchase.expires_at,
         },
     )
     return entitlement
@@ -437,6 +439,13 @@ def activate_article_purchase_from_transaction(payment, article):
         raise ValueError("The payment transaction is missing its intended article.")
     if article.id != payment.related_article_id:
         raise ValueError("The article does not match the transaction.")
+    duration_days = getattr(article, "access_duration_days", None)
+
+    def compute_expiry(base):
+        if duration_days is None:
+            return None
+        return base + timedelta(days=duration_days)
+
     if payment.related_purchase_id:
         purchase = payment.related_purchase
         if (
@@ -456,7 +465,12 @@ def activate_article_purchase_from_transaction(payment, article):
         if purchase.status == ArticlePurchase.Status.PENDING:
             purchase.status = ArticlePurchase.Status.SUCCESSFUL
             purchase.purchased_at = payment.confirmed_at or timezone.now()
-            purchase.save(update_fields=("status", "purchased_at", "updated_at"))
+            now = timezone.now()
+            if purchase.expires_at is not None and purchase.expires_at > now:
+                purchase.expires_at = compute_expiry(purchase.expires_at) if duration_days else None
+            else:
+                purchase.expires_at = compute_expiry(purchase.purchased_at)
+            purchase.save(update_fields=("status", "purchased_at", "expires_at", "updated_at"))
         sync_article_purchase_entitlement(purchase)
         return purchase
 
@@ -466,6 +480,11 @@ def activate_article_purchase_from_transaction(payment, article):
         status=ArticlePurchase.Status.SUCCESSFUL,
     ).first()
     if existing:
+        now = timezone.now()
+        base = existing.expires_at if (existing.expires_at is not None and existing.expires_at > now) else now
+        existing.expires_at = compute_expiry(base)
+        existing.purchased_at = existing.purchased_at or now
+        existing.save(update_fields=("expires_at", "purchased_at", "updated_at"))
         payment.related_purchase = existing
         payment.save(update_fields=("related_purchase", "updated_at"))
         sync_article_purchase_entitlement(existing)
@@ -479,6 +498,7 @@ def activate_article_purchase_from_transaction(payment, article):
         status=ArticlePurchase.Status.SUCCESSFUL,
         transaction_reference=payment.internal_reference,
         purchased_at=timezone.now(),
+        expires_at=compute_expiry(timezone.now()),
     )
     payment.related_purchase = purchase
     payment.save(update_fields=("related_purchase", "updated_at"))
@@ -512,7 +532,7 @@ def create_pending_article_purchase_payment(reader, article_id):
         article=article,
         status=ArticlePurchase.Status.SUCCESSFUL,
     ).first()
-    if article.has_full_content_access(reader) or (
+    if article.has_full_content_access(reader) and not (
         successful_purchase is not None
         and successful_purchase.is_currently_successful()
     ):

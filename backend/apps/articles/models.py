@@ -85,6 +85,7 @@ class Article(models.Model):
 
     class AccessType(models.TextChoices):
         FREE = "FREE", "Free"
+        PAID = "PAID", "Paid"
         REGISTERED = "REGISTERED", "Registered readers only"
         METERED_PREVIEW = "METERED_PREVIEW", "Free preview then paid"
         ONE_TIME_PURCHASE = "ONE_TIME_PURCHASE", "One-time purchase"
@@ -131,6 +132,11 @@ class Article(models.Model):
         blank=True,
     )
     currency = models.CharField(max_length=3, default="USD")
+    access_duration_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Null means lifetime access.",
+    )
 
     seo_title = models.CharField(max_length=255, blank=True)
     seo_description = models.TextField(blank=True)
@@ -228,15 +234,8 @@ class Article(models.Model):
         if self.access_type == Article.AccessType.FREE:
             return True
 
-        # For locked content types, allow access to everyone (preview will be shown)
-        # but full content is controlled by get_visible_content
-        if self.access_type in (
-            Article.AccessType.REGISTERED,
-            Article.AccessType.METERED_PREVIEW,
-            Article.AccessType.ONE_TIME_PURCHASE,
-            Article.AccessType.MEMBERS_ONLY,
-            Article.AccessType.MEMBER_OR_PURCHASE,
-        ):
+        # Non-free content is previewed unless the reader is entitled.
+        if self.access_type != Article.AccessType.FREE:
             return True
 
         return False
@@ -264,12 +263,7 @@ class Article(models.Model):
         ):
             return True
 
-        if self.access_type in (
-            Article.AccessType.METERED_PREVIEW,
-            Article.AccessType.ONE_TIME_PURCHASE,
-            Article.AccessType.MEMBERS_ONLY,
-            Article.AccessType.MEMBER_OR_PURCHASE,
-        ):
+        if self.access_type != Article.AccessType.FREE:
             from apps.memberships.models import Entitlement
 
             entitlements = Entitlement.objects.filter(
@@ -281,12 +275,8 @@ class Article(models.Model):
                 "source_purchase",
             )
 
-            if self.access_type in (
-                Article.AccessType.METERED_PREVIEW,
-                Article.AccessType.ONE_TIME_PURCHASE,
-                Article.AccessType.MEMBER_OR_PURCHASE,
-            ):
-                for entitlement in entitlements:
+            # Paid articles can be unlocked by a successful purchase.
+            for entitlement in entitlements:
                     if (
                         entitlement.source_purchase_id
                         and entitlement.source_purchase.is_currently_successful()
@@ -295,12 +285,8 @@ class Article(models.Model):
                     ):
                         return True
 
-            if self.access_type in (
-                Article.AccessType.METERED_PREVIEW,
-                Article.AccessType.MEMBERS_ONLY,
-                Article.AccessType.MEMBER_OR_PURCHASE,
-            ):
-                for entitlement in entitlements:
+            # Paid articles can be unlocked by an active membership pass.
+            for entitlement in entitlements:
                     membership = entitlement.source_membership
                     if (
                         membership
@@ -348,12 +334,7 @@ class Article(models.Model):
             return []
 
         # For other locked types, no entitlement system yet - preview only
-        if self.access_type in (
-            Article.AccessType.METERED_PREVIEW,
-            Article.AccessType.ONE_TIME_PURCHASE,
-            Article.AccessType.MEMBERS_ONLY,
-            Article.AccessType.MEMBER_OR_PURCHASE,
-        ):
+        if self.access_type != Article.AccessType.FREE:
             if self.preview_boundary:
                 preview_content = []
                 for block in self.content:

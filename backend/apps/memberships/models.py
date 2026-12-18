@@ -16,6 +16,7 @@ class MembershipPlan(models.Model):
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     currency = models.CharField(max_length=3, default="KES")
+    duration_days = models.PositiveIntegerField(default=30)
     billing_interval = models.CharField(
         max_length=10,
         choices=BillingInterval.choices,
@@ -62,6 +63,20 @@ class Membership(models.Model):
         on_delete=models.PROTECT,
         related_name="memberships",
     )
+    plan_name = models.CharField(max_length=150, blank=True)
+    price_paid = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    duration_days = models.PositiveIntegerField(null=True, blank=True)
+    paystack_reference = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        unique=True,
+    )
     status = models.CharField(
         max_length=10,
         choices=Status.choices,
@@ -85,6 +100,24 @@ class Membership(models.Model):
         if self.period_end is None:
             return False
         return self.period_start is None or self.period_start <= at <= self.period_end
+
+    @property
+    def starts_at(self):
+        return self.period_start or self.start_date
+
+    @starts_at.setter
+    def starts_at(self, value):
+        self.period_start = value
+        if value is not None and self.start_date is None:
+            self.start_date = value
+
+    @property
+    def expires_at(self):
+        return self.period_end
+
+    @expires_at.setter
+    def expires_at(self, value):
+        self.period_end = value
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -130,6 +163,7 @@ class ArticlePurchase(models.Model):
     )
     transaction_reference = models.CharField(max_length=255, unique=True)
     purchased_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -143,11 +177,25 @@ class ArticlePurchase(models.Model):
             )
         ]
 
+    @property
+    def amount_paid(self):
+        return self.amount
+
+    def is_active_at(self, at=None):
+        at = at or timezone.now()
+        if self.status != self.Status.SUCCESSFUL:
+            return False
+        if self.expires_at is not None and self.expires_at <= at:
+            return False
+        return True
+
     def __str__(self):
         return f"{self.reader} purchased {self.article}"
 
     def is_currently_successful(self):
         if self.status != self.Status.SUCCESSFUL:
+            return False
+        if self.expires_at is not None and self.expires_at <= timezone.now():
             return False
         return not self.payment_transactions.filter(
             status__in=(
@@ -363,3 +411,6 @@ class Entitlement(models.Model):
             if not purchase.is_currently_successful():
                 return False
         return True
+
+# Compatibility alias for the pass-based membership purchase model.
+MembershipPurchase = Membership

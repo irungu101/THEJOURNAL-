@@ -370,7 +370,7 @@ class MembershipFoundationTests(TestCase):
 
         membership = self.create_successful_membership()
         self.assertTrue(metered.has_full_content_access(self.reader))
-        self.assertFalse(purchase.has_full_content_access(self.reader))
+        self.assertTrue(purchase.has_full_content_access(self.reader))
         self.assertTrue(members.has_full_content_access(self.reader))
         self.assertTrue(member_purchase.has_full_content_access(self.reader))
 
