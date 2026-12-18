@@ -24,6 +24,7 @@ from apps.memberships.models import (
 )
 from apps.promotions.models import Promotion
 
+from apps.memberships.serializers import ArticlePurchaseSerializer
 from .serializers import (
     NewsletterDraftSerializer,
     StudioCommunityCommentModerationSerializer,
@@ -78,6 +79,7 @@ class StudioDashboardView(APIView):
     def get(self, request):
         now = timezone.now()
         period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         active_memberships = Membership.objects.filter(
             status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
             period_end__isnull=False,
@@ -101,8 +103,30 @@ class StudioDashboardView(APIView):
             .order_by("-created_at", "-pk")[:5]
         )
 
+        from apps.community.models import MessageReport
+        from apps.events.models import Event
+
+        summary = {
+            "scheduled_articles": Article.objects.filter(
+                status=Article.Status.SCHEDULED,
+            ).count(),
+            "pending_payments": PaymentTransaction.objects.filter(
+                status=PaymentTransaction.Status.PENDING,
+            ).count(),
+            "open_community_reports": MessageReport.objects.filter(
+                status=MessageReport.Status.OPEN
+            ).count(),
+            "upcoming_events": Event.objects.filter(
+                start_at__gte=now,
+            ).exclude(status="CANCELLED").count(),
+            "new_readers_this_month": User.objects.filter(
+                role=User.Role.READER, created_at__gte=period_start
+            ).count(),
+        }
+
         return Response(
             {
+                "summary_extra": summary,
                 "generated_at": now,
                 "financial_period": {
                     "start": period_start,
@@ -121,6 +145,26 @@ class StudioDashboardView(APIView):
                     ).count(),
                     "promotions": Promotion.objects.count(),
                     "eligible_promotions": Promotion.objects.eligible(now).count(),
+                    "scheduled_articles": Article.objects.filter(
+                        status=Article.Status.SCHEDULED,
+                    ).count(),
+                    "pending_payments": PaymentTransaction.objects.filter(
+                        status=PaymentTransaction.Status.PENDING,
+                    ).count(),
+                    "open_community_reports": 0,
+                    "upcoming_events": 0,
+                },
+                "today_revenue": {
+                    "memberships": _successful_revenue(
+                        PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
+                        today_start,
+                        now,
+                    ),
+                    "article_purchases": _successful_revenue(
+                        PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
+                        today_start,
+                        now,
+                    ),
                 },
                 "revenue": {
                     "memberships": _successful_revenue(
@@ -186,6 +230,22 @@ class StudioReaderListView(ListAPIView):
             )
         if status_filter:
             queryset = queryset.filter(is_active=status_filter == "active")
+        type_filter = self.request.query_params.get("type", "").strip().lower()
+        if type_filter not in ("", "reader", "member"):
+            raise serializers.ValidationError(
+                {"type": "Choose reader or member."}
+            )
+        if type_filter:
+            now = timezone.now()
+            active_reader_ids = Membership.objects.filter(
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+                period_start__lte=now,
+            ).values("reader_id")
+            if type_filter == "member":
+                queryset = queryset.filter(pk__in=active_reader_ids)
+            else:
+                queryset = queryset.exclude(pk__in=active_reader_ids)
         return queryset.order_by("-created_at", "-pk")
 
 
@@ -198,6 +258,191 @@ class StudioReaderDetailView(APIView):
             pk=pk,
         )
         return Response(StudioReaderSerializer(reader).data)
+
+    def patch(self, request, pk):
+        reader = get_object_or_404(
+            User.objects.filter(role=User.Role.READER),
+            pk=pk,
+        )
+        if "owner_note" not in request.data:
+            return Response({"owner_note": "Send an owner_note value."}, status=400)
+        note = str(request.data.get("owner_note") or "").strip()
+        if len(note) > 2000:
+            return Response({"owner_note": "Keep the note under 2000 characters."}, status=400)
+        reader.owner_note = note
+        reader.save(update_fields=("owner_note", "updated_at"))
+        return Response(StudioReaderSerializer(reader).data)
+
+
+class StudioComplimentaryMembershipView(APIView):
+    """Owner-only complimentary pass grant. Never touches Paystack or revenue."""
+
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, reader_id):
+        from datetime import timedelta
+        from apps.memberships.models import MembershipPlan
+        from apps.memberships.services import sync_membership_entitlement
+
+        reader = get_object_or_404(
+            User.objects.filter(role=User.Role.READER), pk=reader_id
+        )
+        plans = MembershipPlan.objects.filter(is_active=True).order_by("price")
+        plan_id = request.data.get("plan_id")
+        if plan_id:
+            plan = plans.filter(pk=plan_id).first()
+            if plan is None:
+                return Response({"plan_id": "Choose an active plan."}, status=400)
+        else:
+            plan = plans.first()
+        if plan is None:
+            return Response(
+                {"detail": "Create an active membership plan first."}, status=400
+            )
+        raw_days = request.data.get("duration_days")
+        if raw_days in (None, ""):
+            days = int(plan.duration_days or 30)
+        else:
+            try:
+                days = int(raw_days)
+            except (TypeError, ValueError):
+                return Response({"duration_days": "Enter a whole number of days."}, status=400)
+            if days < 1 or days > 3650:
+                return Response({"duration_days": "Choose between 1 and 3650 days."}, status=400)
+        now = timezone.now()
+        active = (
+            Membership.objects.filter(
+                reader=reader,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+            )
+            .order_by("-period_end")
+            .first()
+        )
+        start = active.period_end if active is not None else now
+        membership = Membership.objects.create(
+            reader=reader,
+            plan=plan,
+            plan_name=plan.name,
+            price_paid=0,
+            duration_days=days,
+            status=Membership.Status.ACTIVE,
+            start_date=start,
+            period_start=start,
+            period_end=start + timedelta(days=days),
+            is_complimentary=True,
+            granted_by=request.user,
+            granted_at=now,
+        )
+        sync_membership_entitlement(membership)
+        return Response(
+            StudioReaderMembershipSerializer(membership).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StudioComplimentaryArticleView(APIView):
+    """Owner-only complimentary article access. Never touches Paystack or revenue."""
+
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, reader_id):
+        from datetime import timedelta
+        from uuid import uuid4
+        from apps.memberships.services import sync_article_purchase_entitlement
+
+        reader = get_object_or_404(
+            User.objects.filter(role=User.Role.READER), pk=reader_id
+        )
+        article_id = request.data.get("article_id")
+        article = Article.objects.filter(pk=article_id).first()
+        if article is None:
+            return Response({"article_id": "Choose an article."}, status=400)
+        raw_days = request.data.get("duration_days")
+        days = None
+        if raw_days not in (None, "", 0, "0"):
+            try:
+                days = int(raw_days)
+            except (TypeError, ValueError):
+                return Response({"duration_days": "Enter a whole number of days."}, status=400)
+            if days < 1 or days > 3650:
+                return Response({"duration_days": "Choose between 1 and 3650 days."}, status=400)
+        now = timezone.now()
+        existing = ArticlePurchase.objects.filter(
+            reader=reader,
+            article=article,
+            status=ArticlePurchase.Status.SUCCESSFUL,
+        ).first()
+        if existing is not None:
+            if existing.is_active_at(now) and days and existing.expires_at is not None:
+                existing.expires_at = existing.expires_at + timedelta(days=days)
+                existing.save(update_fields=("expires_at", "updated_at"))
+                sync_article_purchase_entitlement(existing)
+            return Response(ArticlePurchaseSerializer(existing).data)
+        purchase = ArticlePurchase.objects.create(
+            reader=reader,
+            article=article,
+            amount=0,
+            currency="KES",
+            status=ArticlePurchase.Status.SUCCESSFUL,
+            transaction_reference=f"COMP-ART-{uuid4().hex[:16].upper()}",
+            purchased_at=now,
+            expires_at=(now + timedelta(days=days)) if days else None,
+            is_complimentary=True,
+            granted_by=request.user,
+            granted_at=now,
+        )
+        sync_article_purchase_entitlement(purchase)
+        return Response(
+            ArticlePurchaseSerializer(purchase).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StudioComplimentaryRevokeView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, reader_id):
+        from apps.memberships.models import MembershipPlan  # noqa: F401
+        from apps.memberships.services import (
+            sync_article_purchase_entitlement,
+            sync_membership_entitlement,
+        )
+
+        reader = get_object_or_404(
+            User.objects.filter(role=User.Role.READER), pk=reader_id
+        )
+        now = timezone.now()
+        membership_id = request.data.get("membership_id")
+        purchase_id = request.data.get("purchase_id")
+        if membership_id:
+            membership = Membership.objects.filter(
+                pk=membership_id, reader=reader, is_complimentary=True
+            ).first()
+            if membership is None:
+                return Response(
+                    {"detail": "Complimentary membership not found."}, status=404
+                )
+            membership.status = Membership.Status.EXPIRED
+            membership.period_end = min(membership.period_end or now, now)
+            membership.save(update_fields=("status", "period_end", "updated_at"))
+            sync_membership_entitlement(membership)
+            return Response({"revoked": True, "membership_id": membership.id})
+        if purchase_id:
+            purchase = ArticlePurchase.objects.filter(
+                pk=purchase_id, reader=reader, is_complimentary=True
+            ).first()
+            if purchase is None:
+                return Response(
+                    {"detail": "Complimentary article access not found."}, status=404
+                )
+            purchase.status = ArticlePurchase.Status.REVOKED
+            purchase.save(update_fields=("status", "updated_at"))
+            sync_article_purchase_entitlement(purchase)
+            return Response({"revoked": True, "purchase_id": purchase.id})
+        return Response(
+            {"detail": "Provide membership_id or purchase_id."}, status=400
+        )
 
 
 class StudioReaderHistoryListView(ListAPIView):

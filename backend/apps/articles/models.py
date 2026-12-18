@@ -229,6 +229,15 @@ class Article(models.Model):
                 user.role == User.Role.CREATOR and self.author_id == user.id
             ):
                 return True
+            if user:
+                from apps.memberships.models import ArticlePurchase
+
+                if ArticlePurchase.objects.filter(
+                    reader=user,
+                    article=self,
+                    status=ArticlePurchase.Status.SUCCESSFUL,
+                ).exists():
+                    return True
             return False
 
         if self.access_type == Article.AccessType.FREE:

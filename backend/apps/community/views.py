@@ -1,3 +1,4 @@
+from django.db import models
 from django.db.models import Count
 from datetime import timedelta
 from django.utils import timezone
@@ -101,6 +102,7 @@ class CommunityMessageListView(APIView):
 
     def get(self, request, slug):
         user = request.user
+        ensure_channels()
         if slug.startswith("direct-"):
             owner_id = slug.split("-", 1)[1]
             if str(user.id) != owner_id and not is_publication_manager(user):
@@ -118,23 +120,46 @@ class CommunityMessageListView(APIView):
         after = request.query_params.get("after")
         before = request.query_params.get("before")
         queryset = channel.messages.select_related("author", "reply_to").prefetch_related("reactions")
+        has_more = False
+        pinned = []
         if after:
-            queryset = queryset.filter(id__gt=after)
+            try:
+                after_id = int(after)
+            except (TypeError, ValueError):
+                return Response({"detail": "Invalid cursor."}, status=400)
+            messages = list(queryset.filter(id__gt=after_id).order_by("id")[:100])
         elif before:
-            queryset = queryset.filter(id__lt=before).order_by("-id")[:50]
-            queryset = list(reversed(queryset))
+            try:
+                before_id = int(before)
+            except (TypeError, ValueError):
+                return Response({"detail": "Invalid cursor."}, status=400)
+            older = list(queryset.filter(id__lt=before_id).order_by("-id")[:51])
+            has_more = len(older) > 50
+            messages = list(reversed(older[:50]))
         else:
-            queryset = queryset.order_by("-id")[:50]
-            queryset = list(reversed(queryset))
+            latest = list(queryset.order_by("-id")[:51])
+            has_more = len(latest) > 50
+            messages = list(reversed(latest[:50]))
+            pinned = list(
+                channel.messages.filter(pinned=True, deleted_at__isnull=True)
+                .select_related("author", "reply_to")
+                .prefetch_related("reactions")
+                .order_by("-id")[:10]
+            )
 
-        if after:
-            queryset = list(queryset.order_by("id"))
-
-        serializer = CommunityMessageSerializer(queryset, many=True)
-        return Response({"results": serializer.data, "count": len(serializer.data)})
+        context = {"request": request}
+        return Response(
+            {
+                "results": CommunityMessageSerializer(messages, many=True, context=context).data,
+                "pinned": CommunityMessageSerializer(pinned, many=True, context=context).data,
+                "count": len(messages),
+                "has_more": has_more,
+            }
+        )
 
     def post(self, request, slug):
         user = request.user
+        ensure_channels()
         state = get_or_create_state(user)
         if is_publication_manager(user):
             pass
@@ -151,6 +176,8 @@ class CommunityMessageListView(APIView):
             if str(user.id) != owner_id and not is_publication_manager(user):
                 return Response({"detail": "You cannot post here."}, status=403)
             channel = CommunityChannel.objects.filter(slug=slug).first()
+            if channel is None and str(user.id) == owner_id:
+                channel = get_direct_channel(user)
             if channel is None:
                 return Response({"detail": "Conversation not found."}, status=404)
         else:
@@ -203,7 +230,10 @@ class CommunityMessageListView(APIView):
             reply_to=reply_to,
             direct_thread_user=user if channel.kind == CommunityChannel.Kind.DIRECT else None,
         )
-        return Response(CommunityMessageSerializer(message).data, status=status.HTTP_201_CREATED)
+        return Response(
+            CommunityMessageSerializer(message, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class CommunityReadView(APIView):
@@ -310,8 +340,13 @@ class CommunityModerationView(APIView):
             message.save(update_fields=["pinned"])
             return Response({"unpinned": True})
         if action == "mute" and user_id:
+            try:
+                minutes = int(request.data.get("minutes", 60))
+            except (TypeError, ValueError):
+                return Response({"detail": "Enter a valid number of minutes."}, status=400)
+            if minutes < 1 or minutes > 525600:
+                return Response({"detail": "Mute duration must be between 1 minute and 1 year."}, status=400)
             state = get_or_create_state_for_user_id(user_id)
-            minutes = int(request.data.get("minutes", 60))
             state.muted_until = timezone.now() + timedelta(minutes=minutes)
             state.save(update_fields=["muted_until", "updated_at"])
             return Response({"muted": True})
@@ -344,21 +379,33 @@ class CommunityOwnerInboxView(APIView):
         if not is_publication_manager(request.user):
             return Response({"detail": "Owner access required."}, status=403)
         threads = CommunityChannel.objects.filter(kind=CommunityChannel.Kind.DIRECT).order_by("-created_at")
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
         data = []
         for channel in threads:
             last_message = channel.messages.order_by("-id").first()
             read_state = CommunityChannelReadState.objects.filter(user=request.user, channel=channel).first()
             last_read = read_state.last_read_message_id if read_state else 0
-            unread = channel.messages.filter(id__gt=last_read, deleted_at__isnull=True).count()
+            unread = channel.messages.filter(id__gt=last_read, deleted_at__isnull=True).exclude(author=request.user).count()
+            member_id = channel.slug.replace("direct-", "")
+            member = User.objects.filter(pk=member_id).first() if member_id.isdigit() else None
             data.append(
                 {
                     "channel_slug": channel.slug,
-                    "member_email": channel.slug.replace("direct-", ""),
-                    "last_message": last_message.body if last_message else "",
+                    "member_email": member.email if member else member_id,
+                    "member_name": (member.display_name or member.email) if member else member_id,
+                    "last_message": (
+                        "message removed"
+                        if last_message and last_message.deleted_at
+                        else (last_message.body if last_message else "")
+                    ),
+                    "last_message_id": last_message.id if last_message else 0,
+                    "last_message_at": last_message.created_at if last_message else channel.created_at,
                     "unread_count": unread,
                 }
             )
-        data.sort(key=lambda item: item["unread_count"], reverse=True)
+        data.sort(key=lambda item: item["last_message_id"], reverse=True)
         return Response({"results": data})
 
 
@@ -439,10 +486,99 @@ class CommunityStatsView(APIView):
     def get(self, request):
         if not is_publication_manager(request.user):
             return Response({"detail": "Owner access required."}, status=403)
+        from apps.memberships.models import Membership
+
         week_ago = timezone.now() - timedelta(days=7)
+        now = timezone.now()
+        active_members = Membership.objects.filter(
+            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+            period_end__gt=now,
+        ).filter(
+            models.Q(period_start__isnull=True) | models.Q(period_start__lte=now)
+        ).values("reader_id").distinct().count()
         return Response(
             {
-                "active_members": CommunityMembershipState.objects.filter(removed=False).count(),
-                                "messages_this_week": CommunityMessage.objects.filter(created_at__gte=week_ago).count(),
+                "active_members": active_members,
+                "messages_this_week": CommunityMessage.objects.filter(
+                    created_at__gte=week_ago, deleted_at__isnull=True
+                ).count(),
+                "reports_open": MessageReport.objects.filter(
+                    status=MessageReport.Status.OPEN
+                ).count(),
+                "new_members_this_week": Membership.objects.filter(
+                    created_at__gte=week_ago,
+                    status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                ).values("reader_id").distinct().count(),
             }
         )
+
+
+class CommunityStatusView(APIView):
+    """Membership and community state for the signed-in reader."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.memberships.models import Membership
+
+        user = request.user
+        manager = is_publication_manager(user)
+        now = timezone.now()
+        membership = (
+            Membership.objects.filter(
+                reader=user,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+            )
+            .filter(models.Q(period_start__isnull=True) | models.Q(period_start__lte=now))
+            .order_by("-period_end")
+            .first()
+        )
+        state = CommunityMembershipState.objects.filter(user=user).first()
+        member = manager or membership is not None
+        lock_reason = ""
+        if not member:
+            has_any_pass = Membership.objects.filter(
+                reader=user,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__lte=now,
+            ).exists()
+            lock_reason = "expired" if has_any_pass else "no_pass"
+        elif state and state.removed and not manager:
+            lock_reason = "removed"
+        elif state and state.is_muted(now) and not manager:
+            lock_reason = "muted"
+        return Response(
+            {
+                "is_member": member,
+                "is_manager": manager,
+                "lock_reason": lock_reason,
+                "pass_expires_at": membership.period_end if membership else None,
+                "pass_is_complimentary": bool(membership.is_complimentary) if membership else False,
+                "guidelines_accepted": bool(state and state.guidelines_accepted_at),
+                "muted": bool(state and state.is_muted(now)),
+                "muted_until": state.muted_until if state and state.is_muted(now) else None,
+                "removed": bool(state and state.removed),
+            }
+        )
+
+
+class CommunityMessageDeleteView(APIView):
+    """Members may delete only their own messages; owners may delete any."""
+
+    permission_classes = [IsCommunityMember]
+
+    def post(self, request, message_id):
+        message = CommunityMessage.objects.filter(pk=message_id).first()
+        if message is None or message.deleted_at is not None:
+            return Response({"detail": "Message not found."}, status=404)
+        if not is_channel_allowed(request.user, message.channel):
+            return Response({"detail": "Access denied."}, status=403)
+        if message.author_id != request.user.id and not is_publication_manager(request.user):
+            return Response(
+                {"detail": "You can only delete your own messages."},
+                status=403,
+            )
+        message.deleted_at = timezone.now()
+        message.save(update_fields=["deleted_at"])
+        return Response({"deleted": True})

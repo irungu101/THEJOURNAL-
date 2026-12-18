@@ -87,6 +87,15 @@ class Membership(models.Model):
     period_start = models.DateTimeField(null=True, blank=True)
     period_end = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    is_complimentary = models.BooleanField(default=False, db_index=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="granted_memberships",
+    )
+    granted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -142,6 +151,7 @@ class ArticlePurchase(models.Model):
         SUCCESSFUL = "SUCCESSFUL", "Successful"
         FAILED = "FAILED", "Failed"
         REFUNDED = "REFUNDED", "Refunded"
+        REVOKED = "REVOKED", "Revoked"
 
     reader = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -164,6 +174,15 @@ class ArticlePurchase(models.Model):
     transaction_reference = models.CharField(max_length=255, unique=True)
     purchased_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    is_complimentary = models.BooleanField(default=False, db_index=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="granted_article_purchases",
+    )
+    granted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

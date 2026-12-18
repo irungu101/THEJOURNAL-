@@ -72,6 +72,8 @@ class MembershipSerializer(serializers.ModelSerializer):
             "period_end",
             "cancelled_at",
             "is_currently_active",
+            "is_complimentary",
+            "granted_at",
             "created_at",
             "updated_at",
         )
@@ -115,6 +117,9 @@ class ArticlePurchaseSerializer(serializers.ModelSerializer):
             "status",
             "transaction_reference",
             "purchased_at",
+            "expires_at",
+            "is_complimentary",
+            "granted_at",
             "created_at",
             "updated_at",
         )

@@ -3,6 +3,9 @@ from django.urls import path
 from .views import (
     StudioCommunityCommentListView,
     StudioCommunityCommentModerateView,
+    StudioComplimentaryArticleView,
+    StudioComplimentaryMembershipView,
+    StudioComplimentaryRevokeView,
     StudioDashboardView,
     StudioNewsletterDraftDetailView,
     StudioNewsletterDraftListCreateView,
@@ -160,5 +163,20 @@ urlpatterns = [
         "readers/<int:reader_id>/entitlements/",
         StudioReaderEntitlementListView.as_view(),
         name="reader-entitlements",
+    ),
+    path(
+        "readers/<int:reader_id>/complimentary/membership/",
+        StudioComplimentaryMembershipView.as_view(),
+        name="reader-complimentary-membership",
+    ),
+    path(
+        "readers/<int:reader_id>/complimentary/article/",
+        StudioComplimentaryArticleView.as_view(),
+        name="reader-complimentary-article",
+    ),
+    path(
+        "readers/<int:reader_id>/complimentary/revoke/",
+        StudioComplimentaryRevokeView.as_view(),
+        name="reader-complimentary-revoke",
     ),
 ]

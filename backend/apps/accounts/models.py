@@ -57,6 +57,7 @@ class User(AbstractUser):
         default=Role.READER,
         db_index=True,
     )
+    owner_note = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

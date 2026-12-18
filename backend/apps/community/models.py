@@ -173,7 +173,7 @@ def has_active_membership(user):
     return Membership.objects.filter(
         reader=user,
         status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+        period_end__gt=now,
     ).filter(
-        period_start__lte=now,
-                period_end__gt=now,
+        models.Q(period_start__isnull=True) | models.Q(period_start__lte=now)
     ).exists()

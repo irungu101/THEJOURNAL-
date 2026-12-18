@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.accounts.serializers import UserProfileSerializer
+from apps.accounts.permissions import is_publication_manager
 from .models import (
     CommunityChannel,
     CommunityMessage,
@@ -19,9 +19,11 @@ class CommunityChannelSerializer(serializers.ModelSerializer):
 
 class CommunityMessageSerializer(serializers.ModelSerializer):
     author = serializers.SerializerMethodField()
+    body = serializers.SerializerMethodField()
     reply_to_body = serializers.SerializerMethodField()
     reactions = serializers.SerializerMethodField()
     is_pinned = serializers.BooleanField(source="pinned", read_only=True)
+    is_own = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityMessage
@@ -36,9 +38,15 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
             "is_pinned",
             "deleted_at",
             "reactions",
+            "is_own",
             "created_at",
         )
         read_only_fields = fields
+
+    def get_body(self, obj):
+        if obj.deleted_at is not None:
+            return "message removed"
+        return obj.body
 
     def get_author(self, obj):
         if obj.author is None:
@@ -47,8 +55,14 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
             "id": obj.author.id,
             "email": obj.author.email,
             "display_name": obj.author.display_name or obj.author.email,
-            "is_creator": bool(getattr(obj.author, "role", "") == "CREATOR"),
+            "is_creator": is_publication_manager(obj.author),
         }
+
+    def get_is_own(self, obj):
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated or obj.author_id is None:
+            return False
+        return obj.author_id == request.user.id
 
     def get_reply_to_body(self, obj):
         if obj.reply_to is None:
@@ -58,11 +72,22 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
         return obj.reply_to.body[:120]
 
     def get_reactions(self, obj):
+        request = self.context.get("request")
+        user_id = (
+            request.user.id
+            if request and request.user.is_authenticated
+            else None
+        )
         grouped = {}
         for reaction in obj.reactions.all():
-            grouped.setdefault(reaction.emoji, 0)
-            grouped[reaction.emoji] += 1
-        return [{"emoji": emoji, "count": count} for emoji, count in grouped.items()]
+            entry = grouped.setdefault(
+                reaction.emoji,
+                {"emoji": reaction.emoji, "count": 0, "reacted": False},
+            )
+            entry["count"] += 1
+            if user_id is not None and reaction.user_id == user_id:
+                entry["reacted"] = True
+        return list(grouped.values())
 
 
 class CommunityMessageCreateSerializer(serializers.Serializer):

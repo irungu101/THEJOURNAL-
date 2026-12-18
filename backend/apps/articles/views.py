@@ -103,10 +103,12 @@ class ArticleListView(ListAPIView):
 
         search = self.request.query_params.get("search")
         if search:
+            # Only public metadata and free article bodies are searchable. Paid
+            # bodies must never be discoverable through a search oracle.
             queryset = queryset.filter(
                 Q(title__icontains=search)
                 | Q(subtitle__icontains=search)
-                | Q(content__icontains=search)
+                | (Q(access_type=Article.AccessType.FREE) & Q(content__icontains=search))
             )
 
         ordering = self.request.query_params.get("ordering", "-published_at")
@@ -148,11 +150,19 @@ class ArticleDetailView(RetrieveAPIView):
 
     def get_queryset(self):
         user = self.request.user if self.request.user.is_authenticated else None
-        queryset = (
-            Article.objects.for_creator(user)
-            if user and is_publication_manager(user)
-            else Article.objects.publicly_accessible()
-        )
+        if user and is_publication_manager(user):
+            queryset = Article.objects.for_creator(user)
+        elif user is not None:
+            # Archived articles stay readable for readers who bought them.
+            queryset = Article.objects.filter(
+                Q(status=Article.Status.PUBLISHED, published_at__lte=timezone.now())
+                | Q(
+                    purchases__reader=user,
+                    purchases__status="SUCCESSFUL",
+                )
+            ).distinct()
+        else:
+            queryset = Article.objects.publicly_accessible()
         return queryset.select_related(
             "author",
             "category",
@@ -336,6 +346,16 @@ class CreatorArticleDetailView(APIView):
             return Response(
                 {"detail": "Article not found."},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+        if article.purchases.exists():
+            # Never hard-delete an article that readers paid for. Archive it so
+            # purchase history and buyer access remain intact.
+            article.status = Article.Status.ARCHIVED
+            article.published_at = None
+            article.save(update_fields=("status", "published_at", "updated_at"))
+            return Response(
+                {"status": "archived", "detail": "This article has buyers, so it was archived instead of deleted."},
+                status=status.HTTP_200_OK,
             )
         article.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

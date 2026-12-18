@@ -14,10 +14,59 @@ User = get_user_model()
 
 
 class StudioReaderSerializer(serializers.ModelSerializer):
+    account_type = serializers.SerializerMethodField()
+    pass_expires_at = serializers.SerializerMethodField()
+    articles_bought = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ("id", "email", "display_name", "created_at", "is_active")
+        fields = (
+            "id",
+            "email",
+            "display_name",
+            "created_at",
+            "is_active",
+            "owner_note",
+            "account_type",
+            "pass_expires_at",
+            "articles_bought",
+        )
         read_only_fields = fields
+
+    def _active_membership(self, user):
+        from django.db.models import Q
+        from django.utils import timezone
+
+        from apps.memberships.models import Membership
+
+        now = timezone.now()
+        return (
+            Membership.objects.filter(
+                reader=user,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+            )
+            .filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
+            .order_by("-period_end")
+            .first()
+        )
+
+    def get_account_type(self, user):
+        active = getattr(user, "_studio_active_membership", None)
+        if active is None:
+            active = self._active_membership(user)
+        return "Member" if active is not None else "Reader"
+
+    def get_pass_expires_at(self, user):
+        active = getattr(user, "_studio_active_membership", None)
+        if active is None:
+            active = self._active_membership(user)
+        return active.period_end if active is not None else None
+
+    def get_articles_bought(self, user):
+        return ArticlePurchase.objects.filter(
+            reader=user, status=ArticlePurchase.Status.SUCCESSFUL
+        ).count()
 
 
 class StudioReaderMembershipSerializer(serializers.ModelSerializer):
@@ -42,6 +91,8 @@ class StudioReaderMembershipSerializer(serializers.ModelSerializer):
             "period_end",
             "cancelled_at",
             "is_currently_active",
+            "is_complimentary",
+            "granted_at",
             "created_at",
             "updated_at",
         )
@@ -65,6 +116,9 @@ class StudioReaderPurchaseSerializer(serializers.ModelSerializer):
             "currency",
             "status",
             "purchased_at",
+            "expires_at",
+            "is_complimentary",
+            "granted_at",
             "created_at",
         )
         read_only_fields = fields

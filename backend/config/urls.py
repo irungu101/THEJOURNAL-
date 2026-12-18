@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path, re_path
 
-from apps.core.views import FrontendAppView
+from apps.core.views import FrontendAppView, RobotsTxtView, SitemapView
 
 
 def health(request):
@@ -29,6 +29,8 @@ def health(request):
 urlpatterns = [
     path("health", health, name="health"),
     path("health/", health),
+    path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
+    path("robots.txt", RobotsTxtView.as_view(), name="robots"),
     path("admin/", admin.site.urls),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/newsletter/", include("apps.studio.newsletter_urls")),
@@ -42,7 +44,7 @@ urlpatterns = [
     path("api/v1/", include("apps.articles.urls")),
     path("api/", include("apps.core.urls")),
     re_path(
-        r"^(?!api/|admin/|static/|assets/|health).*$",
+        r"^(?!api/|admin/|static/|assets/|health|sitemap\.xml|robots\.txt).*$",
         FrontendAppView.as_view(),
         name="frontend-app",
     ),
