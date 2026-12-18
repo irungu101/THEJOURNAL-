@@ -157,8 +157,6 @@ def complete_newsletter_action(raw_token, purpose):
     return subscriber
 
 
-@transaction.atomic
-def _create_campaign(draft_id, actor):
     try:
         draft = NewsletterDraft.objects.select_for_update().get(pk=draft_id)
     except NewsletterDraft.DoesNotExist as exc:

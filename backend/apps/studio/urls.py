@@ -30,7 +30,6 @@ from apps.products.views import (
 from .finance_views import StudioFinancialSummaryView
 from .newsletter_views import (
     StudioNewsletterCampaignListView,
-    StudioNewsletterCampaignSendView,
     StudioNewsletterSubscriberCreateView,
     StudioNewsletterSubscriberExportView,
     StudioNewsletterSubscriberListView,
@@ -114,11 +113,6 @@ urlpatterns = [
         "newsletter/drafts/<int:pk>/",
         StudioNewsletterDraftDetailView.as_view(),
         name="newsletter-draft-detail",
-    ),
-    path(
-        "newsletter/drafts/<int:draft_id>/send/",
-        StudioNewsletterCampaignSendView.as_view(),
-        name="newsletter-campaign-send",
     ),
     path(
         "newsletter/campaigns/",

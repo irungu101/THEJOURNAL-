@@ -27,7 +27,6 @@ from .newsletter import (
     NewsletterCampaignError,
     complete_newsletter_action,
     request_newsletter_subscription,
-    send_newsletter_campaign,
 )
 from .serializers import (
     NewsletterActionTokenSerializer,
@@ -235,28 +234,3 @@ class StudioNewsletterCampaignListView(ListAPIView):
     pagination_class = StudioPagination
     queryset = NewsletterCampaign.objects.select_related("draft").all()
 
-
-class StudioNewsletterCampaignSendView(APIView):
-    permission_classes = (IsPublicationManager,)
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "account_sensitive"
-
-    def post(self, request, draft_id):
-        if request.data:
-            return Response(
-                {"detail": "Campaign sending does not accept a request body."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        try:
-            campaign = send_newsletter_campaign(draft_id, request.user)
-        except NewsletterCampaignError as exc:
-            status_code = (
-                status.HTTP_404_NOT_FOUND
-                if str(exc) == "Newsletter draft was not found."
-                else status.HTTP_409_CONFLICT
-            )
-            return Response({"detail": str(exc)}, status=status_code)
-        return Response(
-            NewsletterCampaignSerializer(campaign).data,
-            status=status.HTTP_201_CREATED,
-        )
