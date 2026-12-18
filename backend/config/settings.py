@@ -210,6 +210,7 @@ INSTALLED_APPS = [
     "apps.products.apps.ProductsConfig",
     "apps.promotions.apps.PromotionsConfig",
     "apps.studio.apps.StudioConfig",
+    "apps.community.apps.CommunityConfig",
 ]
 
 MIDDLEWARE = [
