@@ -3,7 +3,7 @@ services:
     name: creator-platform-backend
     env: python
     plan: free
-    buildCommand: pip install -r backend/requirements.txt && cd backend && python manage.py createcachetable creator_platform_throttle_cache && python manage.py collectstatic --noinput
+    buildCommand: cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt && python manage.py createcachetable creator_platform_throttle_cache && python manage.py collectstatic --noinput
     startCommand: cd backend && gunicorn config.wsgi:application
     envVars:
       - key: DJANGO_SETTINGS_MODULE

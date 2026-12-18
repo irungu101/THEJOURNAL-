@@ -1,4 +1,4 @@
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+const apiBaseUrl = '/api/v1'
 
 let unauthorizedHandler: (() => void) | null = null
 
