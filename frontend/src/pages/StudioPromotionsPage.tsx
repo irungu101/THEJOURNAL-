@@ -104,6 +104,7 @@ function PromotionForm({
   const [status, setStatus] = useState<PromotionStatus>(
     initialPromotion?.status ?? 'DRAFT',
   )
+  const [minimumStart] = useState(() => toLocalDateTime(new Date().toISOString()))
   const [startAt, setStartAt] = useState(toLocalDateTime(initialPromotion?.startAt ?? null))
   const [endAt, setEndAt] = useState(toLocalDateTime(initialPromotion?.endAt ?? null))
   const [isFeatured, setIsFeatured] = useState(initialPromotion?.isFeatured ?? false)
@@ -132,9 +133,32 @@ function PromotionForm({
       }
     }
 
-    if (startAt && endAt && new Date(endAt) <= new Date(startAt)) {
-      setFieldErrors({ end_at: 'The end date must be later than the start date.' })
-      return
+    if (startAt) {
+      const startDate = new Date(startAt)
+      if (Number.isNaN(startDate.getTime()) || startDate.getTime() <= Date.now()) {
+        setFieldErrors({ start_at: 'Start date and time must be in the future.' })
+        return
+      }
+    }
+    if (startAt && endAt) {
+      const startDate = new Date(startAt)
+      const endDate = new Date(endAt)
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+        setFieldErrors({ end_at: 'Choose a valid end date and time.' })
+        return
+      }
+      if (endDate.getTime() <= startDate.getTime()) {
+        setFieldErrors({
+          end_at: 'The end date and time must be later than the start date and time.',
+        })
+        return
+      }
+      if (endDate.getTime() - startDate.getTime() < 60 * 60 * 1000) {
+        setFieldErrors({
+          end_at: 'End must be at least one hour after the start.',
+        })
+        return
+      }
     }
 
     const requiresConfirmation = initialPromotion
@@ -384,7 +408,19 @@ function PromotionForm({
           <label className="studio-promotion-field">
             <span>Start date <small>Optional</small></span>
             <input
-              onChange={(event) => setStartAt(event.target.value)}
+              min={minimumStart}
+              onChange={(event) => {
+                const next = event.target.value
+                setStartAt(next)
+                if (endAt && next) {
+                  const minEnd = new Date(
+                    new Date(next).getTime() + 60 * 60 * 1000,
+                  )
+                  if (new Date(endAt).getTime() < minEnd.getTime()) {
+                    setEndAt('')
+                  }
+                }
+              }}
               type="datetime-local"
               value={startAt}
             />
@@ -393,6 +429,15 @@ function PromotionForm({
           <label className="studio-promotion-field">
             <span>End date <small>Optional</small></span>
             <input
+              min={
+                startAt
+                  ? toLocalDateTime(
+                      new Date(
+                        new Date(startAt).getTime() + 60 * 60 * 1000,
+                      ).toISOString(),
+                    )
+                  : minimumStart
+              }
               onChange={(event) => setEndAt(event.target.value)}
               type="datetime-local"
               value={endAt}

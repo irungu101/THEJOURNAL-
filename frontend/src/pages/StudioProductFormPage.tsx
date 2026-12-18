@@ -267,11 +267,23 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
         navigate(`/studio/products/${created.id}/edit`, { replace: true })
       }
     } catch (error) {
-      setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : 'The product could not be saved.',
-      )
+      if (error instanceof ApiError) {
+        setSubmitError(error.message)
+        if (Object.keys(error.fieldErrors).length > 0) {
+          const mappedErrors: Record<string, string> = {}
+          for (const [key, value] of Object.entries(
+            error.fieldErrors,
+          )) {
+            const camelKey = key.replace(/_([a-z])/g, (_, letter) =>
+              letter.toUpperCase(),
+            )
+            mappedErrors[camelKey] = value
+          }
+          setErrors((current) => ({ ...current, ...mappedErrors }))
+        }
+      } else {
+        setSubmitError('The product could not be saved.')
+      }
     } finally {
       setIsSaving(false)
     }
@@ -291,11 +303,23 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       await updateProduct.mutateAsync({ id: product.id, payload })
       setSuccessMessage(successMessageText)
     } catch (error) {
-      setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : 'The product could not be updated.',
-      )
+      if (error instanceof ApiError) {
+        setSubmitError(error.message)
+        if (Object.keys(error.fieldErrors).length > 0) {
+          const mappedErrors: Record<string, string> = {}
+          for (const [key, value] of Object.entries(
+            error.fieldErrors,
+          )) {
+            const camelKey = key.replace(/_([a-z])/g, (_, letter) =>
+              letter.toUpperCase(),
+            )
+            mappedErrors[camelKey] = value
+          }
+          setErrors((current) => ({ ...current, ...mappedErrors }))
+        }
+      } else {
+        setSubmitError('The product could not be updated.')
+      }
     } finally {
       setIsUpdating(false)
     }

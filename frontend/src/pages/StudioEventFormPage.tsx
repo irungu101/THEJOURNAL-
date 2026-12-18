@@ -579,6 +579,9 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isChangingStatus, setIsChangingStatus] = useState(false)
+  const [minimumStart] = useState(() =>
+    toDateTimeLocal(new Date().toISOString()),
+  )
 
   const title = event ? 'Edit event' : 'Create event'
   const status = event?.status
@@ -608,12 +611,23 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     const nextErrors: Record<string, string> = {}
     if (!values.title.trim()) nextErrors.title = 'Enter an event title.'
     if (!values.startAt) nextErrors.startAt = 'Choose a start date and time.'
+    else {
+      const start = new Date(values.startAt)
+      if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) {
+        nextErrors.startAt = 'Start date and time must be in the future.'
+      }
+    }
     if (!values.endAt) nextErrors.endAt = 'Choose an end date and time.'
     if (values.startAt && values.endAt) {
       const start = new Date(values.startAt)
       const end = new Date(values.endAt)
-      if (end <= start) {
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        nextErrors.endAt = 'Choose a valid end date and time.'
+      } else if (end.getTime() <= start.getTime()) {
         nextErrors.endAt = 'The end must be after the start.'
+      } else if (end.getTime() - start.getTime() < 60 * 60 * 1000) {
+        nextErrors.endAt =
+          'End must be at least one hour after the start.'
       }
     }
     if (values.deliveryMode === 'IN_PERSON' && !values.venue.trim()) {
@@ -672,11 +686,23 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
         navigate(`/studio/events/${created.id}/edit`, { replace: true })
       }
     } catch (error) {
-      setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : 'The event could not be saved.',
-      )
+      if (error instanceof ApiError) {
+        setSubmitError(error.message)
+        if (Object.keys(error.fieldErrors).length > 0) {
+          const mappedErrors: Record<string, string> = {}
+          for (const [key, value] of Object.entries(
+            error.fieldErrors,
+          )) {
+            const camelKey = key.replace(/_([a-z])/g, (_, letter) =>
+              letter.toUpperCase(),
+            )
+            mappedErrors[camelKey] = value
+          }
+          setErrors((current) => ({ ...current, ...mappedErrors }))
+        }
+      } else {
+        setSubmitError('The event could not be saved.')
+      }
     } finally {
       setIsSaving(false)
     }
@@ -1008,7 +1034,19 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
               <span>Start date and time</span>
               <input
                 aria-invalid={Boolean(errors.startAt)}
-                onChange={(event) => setValue('startAt', event.target.value)}
+                min={minimumStart}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setValue('startAt', next)
+                  if (values.endAt && next) {
+                    const minEnd = new Date(
+                      new Date(next).getTime() + 60 * 60 * 1000,
+                    )
+                    if (new Date(values.endAt).getTime() < minEnd.getTime()) {
+                      setValue('endAt', '')
+                    }
+                  }
+                }}
                 required
                 type="datetime-local"
                 value={values.startAt}
@@ -1023,6 +1061,16 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
               <span>End date and time</span>
               <input
                 aria-invalid={Boolean(errors.endAt)}
+                min={
+                  values.startAt
+                    ? toDateTimeLocal(
+                        new Date(
+                          new Date(values.startAt).getTime() +
+                            60 * 60 * 1000,
+                        ).toISOString(),
+                      )
+                    : minimumStart
+                }
                 onChange={(event) => setValue('endAt', event.target.value)}
                 required
                 type="datetime-local"

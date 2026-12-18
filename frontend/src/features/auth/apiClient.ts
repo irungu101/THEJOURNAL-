@@ -39,11 +39,14 @@ function getErrorDetails(
 
   const detail = body.detail ?? body.non_field_errors
   const message = Array.isArray(detail) ? detail[0] : detail
+  const firstFieldError = Object.values(fieldErrors)[0]
   return {
     message:
       typeof message === 'string'
         ? message
-        : 'The request could not be completed.',
+        : typeof firstFieldError === 'string'
+          ? firstFieldError
+          : 'Please correct the highlighted fields and try again.',
     fieldErrors,
   }
 }

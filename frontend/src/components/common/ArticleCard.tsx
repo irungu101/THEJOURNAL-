@@ -51,10 +51,11 @@ function ArticleCard({ article, featured = false }: ArticleCardProps) {
             {article.readingTime} min read
           </span>
           <Link
+            className="article-card-read-link"
             to={`/articles/${article.slug}`}
             aria-label={`Read ${article.title}`}
           >
-            <ArrowUpRight size={14} aria-hidden="true" />
+            Read article <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </div>
         <ArticleParticipation slug={article.slug} />
