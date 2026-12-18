@@ -7,10 +7,8 @@ import {
   CreditCard,
   FileText,
   Gift,
-  Mail,
   Menu,
   MessageCircle,
-  Settings,
   Users,
   X,
 } from 'lucide-react'
@@ -25,7 +23,6 @@ interface StudioNavigationItem {
   label: string
   path: string
   icon: LucideIcon
-  isComingSoon?: boolean
 }
 
 const navigation: StudioNavigationItem[] = [
@@ -40,7 +37,6 @@ const navigation: StudioNavigationItem[] = [
     path: '/studio/community',
     icon: MessageCircle,
   },
-  { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
   {
     label: 'Events',
     path: '/studio/events',
@@ -51,24 +47,6 @@ const navigation: StudioNavigationItem[] = [
     label: 'Promotions',
     path: '/studio/promotions',
     icon: Gift,
-  },
-  {
-    label: 'Sponsorships',
-    path: '/studio/sponsorships',
-    icon: Users,
-    isComingSoon: true,
-  },
-  {
-    label: 'Analytics',
-    path: '/studio/analytics',
-    icon: ChartNoAxesColumnIncreasing,
-    isComingSoon: true,
-  },
-  {
-    label: 'Publication Settings',
-    path: '/studio/settings',
-    icon: Settings,
-    isComingSoon: true,
   },
 ]
 
@@ -121,7 +99,7 @@ function StudioLayout() {
         </Link>
 
         <nav aria-label="Studio sections" className="studio-navigation">
-          {navigation.map(({ icon: Icon, isComingSoon, label, path }) => (
+          {navigation.map(({ icon: Icon, label, path }) => (
             <NavLink
               className={({ isActive }) =>
                 `studio-nav-link${isActive ? ' is-active' : ''}`
@@ -133,9 +111,6 @@ function StudioLayout() {
             >
               <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
               <span>{label}</span>
-              {isComingSoon && (
-                <span className="studio-nav-soon">Soon</span>
-              )}
             </NavLink>
           ))}
         </nav>

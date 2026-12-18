@@ -51,7 +51,7 @@ function ArticleAccessPanel({
     case 'ONE_TIME_PURCHASE':
       title = 'This article requires individual access'
       description =
-        'Purchase access to this article through the publication’s secure checkout.'
+        'Buy one-time access through the publication’s secure checkout. You get the full article in your reader account. No subscription is needed.'
       break
     case 'MEMBERS_ONLY':
       title = 'For members'
@@ -61,7 +61,7 @@ function ArticleAccessPanel({
     case 'MEMBER_OR_PURCHASE':
       title = 'Choose how to continue'
       description =
-        'A qualifying publication membership or individual article purchase can provide access.'
+        'Become a qualifying member for ongoing access, or buy one-time access to this article. The server confirms your access after payment.'
       break
   }
 
@@ -142,7 +142,9 @@ function ArticleAccessPanel({
         )}
         {!user && accessType !== 'REGISTERED' && (
           <Link
-            className="button button-outline"
+            className={
+              supportsArticlePurchase ? 'button button-primary' : 'button button-outline'
+            }
             to={getAuthPath('/login', returnTo)}
           >
             Log in to check your access

@@ -30,7 +30,7 @@ function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {
       <span className="eyebrow">Payment confirmed</span>
       <h1>Your order is confirmed.</h1>
       <p>
-        {order.productName} · {order.quantity} ×{' '}
+        {order.productName} · Quantity {order.quantity} · Total{' '}
         {formatAmount(order.amount, order.currency)}
       </p>
       {order.productType === 'DIGITAL' && order.digitalDeliveryUrl && (
@@ -65,7 +65,7 @@ function EventReturnContent({ data }: { data?: EventTicketVerification }) {
       <span className="eyebrow">Payment confirmed</span>
       <h1>Your tickets are issued.</h1>
       <p>
-        {order.eventTitle} · {order.ticketTypeName} · {order.quantity} ×{' '}
+        {order.eventTitle} · {order.ticketTypeName} · Quantity {order.quantity} · Total{' '}
         {formatAmount(order.amount, order.currency)}
       </p>
       <ul>

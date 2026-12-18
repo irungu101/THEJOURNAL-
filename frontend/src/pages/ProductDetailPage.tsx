@@ -13,6 +13,7 @@ import type {
   ProductCheckoutInitialization,
   ProductType,
 } from '../features/products/productTypes'
+import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
@@ -131,7 +132,16 @@ function ProductDetailPage() {
         return
       }
       if (result.authorizationUrl) {
-        window.location.assign(result.authorizationUrl)
+        const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(
+          result.authorizationUrl,
+        )
+        if (!authorizationUrl) {
+          setCheckoutError(
+            'Checkout could not be opened safely. Please try again later.',
+          )
+          return
+        }
+        checkoutNavigation.redirectToPaystack(authorizationUrl)
         return
       }
       setCheckoutError('Checkout could not be started. Please try again.')
@@ -190,6 +200,18 @@ function ProductDetailPage() {
       {product.fullDescription && (
         <p className="public-product-detail-description">
           {product.fullDescription}
+        </p>
+      )}
+      {product.productType === 'DIGITAL' && (
+        <p className="public-product-note">
+          Digital product. After verified payment, your download link appears
+          in your reader account and on the confirmation screen.
+        </p>
+      )}
+      {product.productType === 'PHYSICAL' && (
+        <p className="public-product-note">
+          Physical product. The publication arranges delivery using the address
+          you provide at checkout.
         </p>
       )}
 
@@ -333,10 +355,12 @@ function ProductDetailPage() {
                 {checkoutError}
               </p>
             )}
-            <p className="public-product-meta">
-              Delivery information is stored only to fulfil physical orders.
-              Shipping and tracking are managed manually by the publication.
-            </p>
+            {isPhysical && (
+              <p className="public-product-meta">
+                Delivery information is stored only to fulfil physical orders.
+                Shipping and tracking are managed manually by the publication.
+              </p>
+            )}
             <button
               className="button button-primary"
               disabled={checkout.isPending}

@@ -61,7 +61,15 @@ export default {
 
     const assetResponse = await env.ASSETS.fetch(request)
     if (assetResponse.status === 404) {
-      return env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request))
+      // Request the root URL instead of /index.html. Cloudflare Static Assets
+      // redirects /index.html to / (307), which would turn every SPA route
+      // into a redirect back to the homepage.
+      return env.ASSETS.fetch(
+        new Request(new URL('/', request.url), {
+          headers: request.headers,
+          method: 'GET',
+        }),
+      )
     }
 
     return assetResponse

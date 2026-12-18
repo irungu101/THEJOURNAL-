@@ -71,9 +71,12 @@ function QalaDeskWidget() {
   const { pathname } = useLocation()
   const isPrivateWorkflow = [
     '/account',
+    '/article-payment/return',
+    '/event-payment/return',
     '/forgot-password',
     '/login',
     '/membership/payment/return',
+    '/product-payment/return',
     '/register',
   ].includes(pathname)
 

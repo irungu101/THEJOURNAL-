@@ -9,6 +9,7 @@ import {
   useInitializeEventTicketCheckout,
   usePublicEvent,
 } from '../features/events/eventQueries'
+import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import './StudioEvents.css'
 
 function formatEventDate(value: string | null, timezone: string) {
@@ -50,14 +51,13 @@ function EventDetailPage() {
   const checkout = useInitializeEventTicketCheckout()
   const [ticketTypeId, setTicketTypeId] = useState('')
   const [quantity, setQuantity] = useState('1')
-  const [holderName, setHolderName] = useState(
-    user?.role === 'READER' ? user.displayName : '',
-  )
-  const [holderEmail, setHolderEmail] = useState(
-    user?.role === 'READER' ? user.email : '',
-  )
+  const [holderNameDraft, setHolderNameDraft] = useState<string | null>(null)
+  const [holderEmailDraft, setHolderEmailDraft] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState('')
   const [freeOrderId, setFreeOrderId] = useState<number | null>(null)
+  const readerDefaults = user?.role === 'READER' ? user : null
+  const holderName = holderNameDraft ?? readerDefaults?.displayName ?? ''
+  const holderEmail = holderEmailDraft ?? readerDefaults?.email ?? ''
 
   if (eventQuery.isLoading) {
     return (
@@ -125,7 +125,16 @@ function EventDetailPage() {
         return
       }
       if (result.authorizationUrl) {
-        window.location.assign(result.authorizationUrl)
+        const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(
+          result.authorizationUrl,
+        )
+        if (!authorizationUrl) {
+          setCheckoutError(
+            'Checkout could not be opened safely. Please try again later.',
+          )
+          return
+        }
+        checkoutNavigation.redirectToPaystack(authorizationUrl)
         return
       }
       setCheckoutError('Checkout could not be started. Please try again.')
@@ -265,7 +274,7 @@ function EventDetailPage() {
             <label>
               Ticket holder name
               <input
-                onChange={(changeEvent) => setHolderName(changeEvent.target.value)}
+                onChange={(changeEvent) => setHolderNameDraft(changeEvent.target.value)}
                 required
                 type="text"
                 value={holderName}
@@ -274,7 +283,7 @@ function EventDetailPage() {
             <label>
               Ticket holder email
               <input
-                onChange={(changeEvent) => setHolderEmail(changeEvent.target.value)}
+                onChange={(changeEvent) => setHolderEmailDraft(changeEvent.target.value)}
                 required
                 type="email"
                 value={holderEmail}

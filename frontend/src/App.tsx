@@ -40,7 +40,6 @@ import OffersPage from './pages/OffersPage'
 import StudioDashboardPage from './pages/StudioDashboardPage'
 import StudioReadersPage, { StudioReaderDetailRoute } from './pages/StudioReadersPage'
 import StudioCommunityPage from './pages/StudioCommunityPage'
-import StudioNewsletterPage from './pages/StudioNewsletterPage'
 
 function App() {
   return (
@@ -72,7 +71,10 @@ function App() {
                 path="readers/:readerId"
               />
               <Route element={<StudioCommunityPage />} path="community" />
-              <Route element={<StudioNewsletterPage />} path="newsletter" />
+              <Route
+                element={<StudioSectionPage section="coming-soon" />}
+                path="newsletter"
+              />
               <Route element={<StudioEventsPage />} path="events" />
               <Route element={<StudioEventFormPage />} path="events/new" />
               <Route

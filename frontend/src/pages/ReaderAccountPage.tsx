@@ -23,30 +23,6 @@ import { useReaderProductOrders } from '../features/products/productQueries'
 import { useReaderTicketOrders } from '../features/events/eventQueries'
 import './MembershipExperience.css'
 
-const placeholderSections = [
-  {
-    id: 'library',
-    title: 'Reading library',
-    description:
-      'A saved reading library is not available yet. Articles remain available from the publication.',
-  },
-  {
-    id: 'bookmarks',
-    title: 'Bookmarks',
-    description: 'Bookmarking is not available yet.',
-  },
-  {
-    id: 'history',
-    title: 'Reading history',
-    description: 'Reading activity is not collected in this account.',
-  },
-  {
-    id: 'settings',
-    title: 'Account settings',
-    description: 'Profile editing is not available yet.',
-  },
-]
-
 function errorMessage(error: unknown) {
   return error instanceof ApiError
     ? error.message
@@ -312,11 +288,6 @@ function ReaderAccountPage() {
           <a href="#payments">
             Payments <ArrowRight size={14} aria-hidden="true" />
           </a>
-          {placeholderSections.map((section) => (
-            <a href={`#${section.id}`} key={section.id}>
-              {section.title} <ArrowRight size={14} aria-hidden="true" />
-            </a>
-          ))}
         </nav>
 
         <div className="reader-account-sections">
@@ -669,13 +640,6 @@ function ReaderAccountPage() {
               )}
           </section>
 
-          {placeholderSections.map((section) => (
-            <section id={section.id} key={section.id}>
-              <span className="eyebrow">Reader account</span>
-              <h2>{section.title}</h2>
-              <p>{section.description}</p>
-            </section>
-          ))}
         </div>
 
         <Link className="text-link reader-account-return" to="/articles">

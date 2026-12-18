@@ -115,8 +115,7 @@ function ArticlesPage() {
           <h1>The writing</h1>
           <p>
             Independent, opinion-led writing on politics, culture, social life,
-            and the questions we carry between them. These stories demonstrate
-            the journal’s editorial direction.
+            and the questions we carry between them.
           </p>
         </div>
       </section>

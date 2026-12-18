@@ -50,7 +50,10 @@ function SiteHeader() {
   const [logoutError, setLogoutError] = useState('')
   const isReaderProtectedRoute = [
     '/account',
+    '/article-payment/return',
+    '/event-payment/return',
     '/membership/payment/return',
+    '/product-payment/return',
   ].includes(pathname)
   const menuOpen = menuOpenPath === pathname
   const searchOpen = searchOpenPath === pathname

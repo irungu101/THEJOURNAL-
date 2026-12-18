@@ -33,10 +33,11 @@ function SiteFooter() {
             </nav>
           </div>
           <div className="footer-column">
-            <h2>Keep in touch</h2>
+            <h2>More from The Journal</h2>
             <nav className="footer-links" aria-label="More information">
-              <Link to="/#newsletter">The newsletter</Link>
               <Link to={user ? '/account' : '/login'}>Reader account</Link>
+              <Link to="/events">Events</Link>
+              <Link to="/products">Products</Link>
             </nav>
           </div>
         </div>
