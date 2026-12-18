@@ -624,6 +624,63 @@
   }
 }
 
+
+/* Task 63: spacious, responsive article editor layout */
+.studio-article-form-page {
+  max-width: min(100%, 1280px);
+}
+
+.studio-article-form {
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 0.9fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.studio-editor-panel {
+  min-width: 0;
+  padding: 1.25rem;
+  gap: 1rem;
+}
+
+.studio-editor-sidebar {
+  gap: 1.25rem;
+}
+
+.studio-form-field input,
+.studio-form-field select,
+.studio-form-field textarea {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+}
+
+.studio-article-form-actions {
+  gap: 1rem;
+}
+
+.studio-article-form-actions > div {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1080px) {
+  .studio-article-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-editor-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-article-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .studio-article-form-actions > div {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .studio-spin {
     animation: none;
