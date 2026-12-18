@@ -15,11 +15,20 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path, re_path
 
 from apps.core.views import FrontendAppView
 
+
+def health(request):
+    """Lightweight health check for Render and uptime monitors (no DB access)."""
+    return HttpResponse("ok")
+
+
 urlpatterns = [
+    path("health", health, name="health"),
+    path("health/", health),
     path("admin/", admin.site.urls),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/newsletter/", include("apps.studio.newsletter_urls")),
@@ -32,7 +41,7 @@ urlpatterns = [
     path("api/v1/", include("apps.articles.urls")),
     path("api/", include("apps.core.urls")),
     re_path(
-        r"^(?!api/|admin/|static/|assets/).*$",
+        r"^(?!api/|admin/|static/|assets/|health).*$",
         FrontendAppView.as_view(),
         name="frontend-app",
     ),
