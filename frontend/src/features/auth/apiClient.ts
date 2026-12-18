@@ -51,25 +51,67 @@ function getErrorDetails(
   }
 }
 
+function announceWaking(active: boolean): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('api-waking', { detail: active }))
+  }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${apiBaseUrl}${path}`, {
-      ...options,
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        ...options.headers,
-      },
-    })
-  } catch {
-    throw new ApiError(
-      'The reader service could not be reached. Please try again.',
-      0,
-    )
+  const method = (options.method ?? 'GET').toUpperCase()
+  const retryDelays = method === 'GET' ? [0, 400, 1200] : [0]
+  let response: Response | undefined
+  let lastError: unknown
+
+  for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
+    if (retryDelays[attempt] > 0) {
+      announceWaking(true)
+      await wait(retryDelays[attempt])
+    }
+    const slowTimer = setTimeout(() => announceWaking(true), 4500)
+    try {
+      response = await fetch(`${apiBaseUrl}${path}`, {
+        ...options,
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...options.headers,
+        },
+      })
+      clearTimeout(slowTimer)
+      break
+    } catch (error) {
+      clearTimeout(slowTimer)
+      lastError = error
+      if (
+        options.signal?.aborted ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        announceWaking(false)
+        throw new ApiError('The request was cancelled.', 0)
+      }
+      if (attempt === retryDelays.length - 1) {
+        announceWaking(false)
+        throw new ApiError(
+          'The reader service could not be reached. Please check your connection and try again.',
+          0,
+        )
+      }
+    }
+  }
+
+  announceWaking(false)
+  if (!response) {
+    throw lastError instanceof Error
+      ? lastError
+      : new ApiError('The reader service could not be reached. Please try again.', 0)
   }
 
   let payload: unknown

@@ -12,6 +12,7 @@ import type { FormEvent } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../features/auth/apiClient'
 import { useAuth } from '../../features/auth/useAuth'
+import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
 
 const navigation = [
@@ -46,6 +47,7 @@ function SiteHeader() {
   const accountToggleRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const { authError, isLoading, logout, retrySession, user } = useAuth()
+  const [communityUnread, setCommunityUnread] = useState(0)
   const { pathname } = useLocation()
   const [logoutError, setLogoutError] = useState('')
   const isReaderProtectedRoute = [
@@ -136,6 +138,27 @@ function SiteHeader() {
     return () => window.removeEventListener('scroll', updateScrolledState)
   }, [])
 
+  useEffect(() => {
+    let active = true
+    if (!user || user.role !== 'READER' || import.meta.env.MODE === 'test') {
+      setCommunityUnread(0)
+      return
+    }
+    communityApi
+      .getChannels()
+      .then((channels) => {
+        if (active) {
+          setCommunityUnread(channels.reduce((sum, channel) => sum + channel.unreadCount, 0))
+        }
+      })
+      .catch(() => {
+        if (active) setCommunityUnread(0)
+      })
+    return () => {
+      active = false
+    }
+  }, [user, pathname])
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -185,6 +208,11 @@ function SiteHeader() {
               to={item.to}
             >
               {item.label}
+              {item.to === '/community' && communityUnread > 0 && (
+                <span aria-hidden="true" className="nav-unread-badge">
+                  {communityUnread > 99 ? '99+' : communityUnread}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -352,6 +380,11 @@ function SiteHeader() {
             to={item.to}
           >
             {item.label}
+            {item.to === '/community' && communityUnread > 0 && (
+              <span aria-hidden="true" className="nav-unread-badge">
+                {communityUnread > 99 ? '99+' : communityUnread}
+              </span>
+            )}
           </NavLink>
         ))}
         {isLoading || (!user && authError) ? (

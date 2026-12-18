@@ -6,11 +6,16 @@ export interface StudioReader {
   displayName: string
   createdAt: string
   isActive: boolean
+  ownerNote: string
+  accountType: 'Reader' | 'Member'
+  passExpiresAt: string | null
+  articlesBought: number
 }
 
 export interface StudioReaderFilters {
   search?: string
   status?: StudioReaderStatus
+  type?: '' | 'reader' | 'member'
   page?: number
   pageSize?: number
 }
@@ -33,6 +38,8 @@ export interface StudioReaderMembership {
   periodEnd: string | null
   cancelledAt: string | null
   isCurrentlyActive: boolean
+  isComplimentary: boolean
+  grantedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -45,6 +52,9 @@ export interface StudioReaderPurchase {
   currency: string
   status: string
   purchasedAt: string | null
+  expiresAt: string | null
+  isComplimentary: boolean
+  grantedAt: string | null
   createdAt: string
 }
 
@@ -98,6 +108,17 @@ export interface StudioDashboard {
   revenue: {
     memberships: StudioRevenueLine[]
     articlePurchases: StudioRevenueLine[]
+  }
+  todayRevenue?: {
+    memberships: StudioRevenueLine[]
+    articlePurchases: StudioRevenueLine[]
+  }
+  summaryExtra?: {
+    scheduledArticles: number
+    pendingPayments: number
+    openCommunityReports: number
+    upcomingEvents: number
+    newReadersThisMonth: number
   }
   recentReaders: StudioReader[]
   recentTransactions: Array<{

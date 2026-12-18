@@ -32,6 +32,7 @@ const navigation: StudioNavigationItem[] = [
   { label: 'Transactions', path: '/studio/transactions', icon: CreditCard },
   { label: 'Finances', path: '/studio/finance', icon: ChartNoAxesColumnIncreasing },
   { label: 'Readers', path: '/studio/readers', icon: Users },
+  { label: 'Demo checklist', path: '/studio/demo', icon: BookOpen },
   {
     label: 'Community',
     path: '/studio/community',

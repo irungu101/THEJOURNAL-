@@ -1,8 +1,10 @@
-import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, ArrowRight, Gift, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ApiError } from '../features/auth/apiClient'
+import { ApiError, getJson } from '../features/auth/apiClient'
+import { useCreatorPlans } from '../features/memberships/membershipQueries'
+import { studioApi } from '../features/studio/studioApi'
 import {
   formatMembershipAmount,
   formatMembershipDate,
@@ -73,10 +75,12 @@ function StudioReadersPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StudioReaderStatus>('')
+  const [type, setType] = useState<'' | 'reader' | 'member'>('')
   const [page, setPage] = useState(1)
   const readersQuery = useStudioReaders({
     search,
     status,
+    type: type || undefined,
     page,
     pageSize,
   })
@@ -129,6 +133,21 @@ function StudioReadersPage() {
             <option value="inactive">Inactive</option>
           </select>
         </label>
+        <label className="studio-reader-status-filter" htmlFor="studio-reader-type">
+          Account type
+          <select
+            id="studio-reader-type"
+            onChange={(event) => {
+              setType(event.target.value as '' | 'reader' | 'member')
+              setPage(1)
+            }}
+            value={type}
+          >
+            <option value="">All accounts</option>
+            <option value="member">Members</option>
+            <option value="reader">Readers</option>
+          </select>
+        </label>
       </div>
 
       {readersQuery.isPending && (
@@ -160,7 +179,9 @@ function StudioReadersPage() {
                   <tr>
                     <th scope="col">Reader</th>
                     <th scope="col">Joined</th>
-                    <th scope="col">Account</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Pass expiry</th>
+                    <th scope="col">Articles bought</th>
                     <th scope="col"><span className="sr-only">Details</span></th>
                   </tr>
                 </thead>
@@ -170,10 +191,12 @@ function StudioReadersPage() {
                       <td><ReaderIdentity reader={reader} /></td>
                       <td>{formatMembershipDate(reader.createdAt)}</td>
                       <td>
-                        <span className={`studio-membership-status is-${reader.isActive ? 'active' : 'inactive'}`}>
-                          {reader.isActive ? 'Active' : 'Inactive'}
+                        <span className={`studio-membership-status is-${reader.accountType === 'Member' ? 'active' : 'inactive'}`}>
+                          {reader.accountType}
                         </span>
                       </td>
+                      <td>{reader.passExpiresAt ? formatMembershipDate(reader.passExpiresAt) : '—'}</td>
+                      <td>{reader.articlesBought}</td>
                       <td>
                         <Link
                           aria-label={`View ${reader.displayName || reader.email}`}
@@ -215,6 +238,11 @@ const historyTabs = [
 
 type ReaderHistoryTab = (typeof historyTabs)[number]['key']
 
+interface ArticleOption {
+  id: number
+  title: string
+}
+
 function StudioReaderDetailPage({ readerId }: { readerId: number }) {
   const [tab, setTab] = useState<ReaderHistoryTab>('memberships')
   const [page, setPage] = useState(1)
@@ -223,12 +251,113 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
   const purchases = useStudioReaderPurchases(readerId, page, tab === 'purchases')
   const transactions = useStudioReaderTransactions(readerId, page, tab === 'transactions')
   const entitlements = useStudioReaderEntitlements(readerId, page, tab === 'entitlements')
+  const plansQuery = useCreatorPlans(true)
+  const [articleOptions, setArticleOptions] = useState<ArticleOption[]>([])
+  const [articlesLoaded, setArticlesLoaded] = useState(false)
+  const [planId, setPlanId] = useState('')
+  const [durationDays, setDurationDays] = useState('')
+  const [articleId, setArticleId] = useState('')
+  const [articleDays, setArticleDays] = useState('')
+  const [note, setNote] = useState('')
+  const [noteLoaded, setNoteLoaded] = useState(false)
+  const [giftError, setGiftError] = useState('')
+  const [giftNotice, setGiftNotice] = useState('')
+  const [giftBusy, setGiftBusy] = useState(false)
   const queries = { memberships, purchases, transactions, entitlements }
   const activeQuery = queries[tab]
+
+  useEffect(() => {
+    if (!noteLoaded && readerQuery.data) {
+      setNoteLoaded(true)
+      setNote(readerQuery.data.ownerNote || '')
+    }
+  }, [noteLoaded, readerQuery.data])
+
+  useEffect(() => {
+    if (articlesLoaded) return
+    setArticlesLoaded(true)
+    void getJson<{ results: Array<{ id: number; title: string }> }>(
+      '/creator/articles/?page_size=100',
+    )
+      .then((data) =>
+        setArticleOptions(data.results.map((item) => ({ id: item.id, title: item.title }))),
+      )
+      .catch(() => setArticleOptions([]))
+  }, [articlesLoaded])
 
   function selectTab(nextTab: ReaderHistoryTab) {
     setTab(nextTab)
     setPage(1)
+  }
+
+  async function refreshAccess() {
+    await Promise.all([readerQuery.refetch(), memberships.refetch(), purchases.refetch()])
+  }
+
+  async function saveNote() {
+    setGiftError('')
+    try {
+      await studioApi.updateReaderNote(readerId, note)
+      setGiftNotice('Private note saved.')
+      await readerQuery.refetch()
+    } catch (noteError) {
+      setGiftError(errorText(noteError))
+    }
+  }
+
+  async function grantPass() {
+    setGiftError('')
+    setGiftNotice('')
+    setGiftBusy(true)
+    try {
+      const payload: { plan_id?: number; duration_days?: number } = {}
+      if (planId) payload.plan_id = Number(planId)
+      if (durationDays.trim()) payload.duration_days = Number(durationDays)
+      await studioApi.grantComplimentaryMembership(readerId, payload)
+      setGiftNotice('Complimentary pass granted. No payment is recorded.')
+      setDurationDays('')
+      await refreshAccess()
+    } catch (grantError) {
+      setGiftError(errorText(grantError))
+    } finally {
+      setGiftBusy(false)
+    }
+  }
+
+  async function grantArticle() {
+    if (!articleId) {
+      setGiftError('Choose an article to grant.')
+      return
+    }
+    setGiftError('')
+    setGiftNotice('')
+    setGiftBusy(true)
+    try {
+      const payload: { article_id: number; duration_days?: number } = {
+        article_id: Number(articleId),
+      }
+      if (articleDays.trim()) payload.duration_days = Number(articleDays)
+      await studioApi.grantComplimentaryArticle(readerId, payload)
+      setGiftNotice('Complimentary article access granted. No payment is recorded.')
+      setArticleDays('')
+      await refreshAccess()
+    } catch (grantError) {
+      setGiftError(errorText(grantError))
+    } finally {
+      setGiftBusy(false)
+    }
+  }
+
+  async function revokeAccess(payload: { membership_id?: number; purchase_id?: number }) {
+    if (!window.confirm('Revoke this complimentary access?')) return
+    setGiftError('')
+    try {
+      await studioApi.revokeComplimentary(readerId, payload)
+      setGiftNotice('Complimentary access revoked.')
+      await refreshAccess()
+    } catch (revokeError) {
+      setGiftError(errorText(revokeError))
+    }
   }
 
   return (
@@ -257,6 +386,94 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
           </small>
         </div>
       )}
+
+      <section className="studio-complimentary" aria-labelledby="studio-complimentary-title">
+        <h2 id="studio-complimentary-title">
+          <Gift aria-hidden="true" size={16} /> Complimentary access (demo)
+        </h2>
+        <p>Grant free access for demos. These grants never go through Paystack and never count toward earnings.</p>
+        {giftNotice && <p className="studio-membership-notice" role="status">{giftNotice}</p>}
+        {giftError && <p className="studio-membership-error" role="alert">{giftError}</p>}
+        <div className="studio-complimentary-grid">
+          <div className="studio-complimentary-card">
+            <h3>Membership pass</h3>
+            <label>
+              Plan
+              <select onChange={(event) => setPlanId(event.target.value)} value={planId}>
+                <option value="">Default active plan</option>
+                {(plansQuery.data ?? []).filter((plan) => plan.isActive).map((plan) => (
+                  <option key={plan.id} value={plan.id}>{plan.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Days (optional)
+              <input
+                inputMode="numeric"
+                min={1}
+                onChange={(event) => setDurationDays(event.target.value)}
+                placeholder="Plan default"
+                type="number"
+                value={durationDays}
+              />
+            </label>
+            <button
+              className="studio-membership-primary"
+              disabled={giftBusy}
+              onClick={() => void grantPass()}
+              type="button"
+            >
+              Grant complimentary pass
+            </button>
+          </div>
+          <div className="studio-complimentary-card">
+            <h3>Single article</h3>
+            <label>
+              Article
+              <select onChange={(event) => setArticleId(event.target.value)} value={articleId}>
+                <option value="">Choose an article</option>
+                {articleOptions.map((article) => (
+                  <option key={article.id} value={article.id}>{article.title}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Days (blank = lifetime)
+              <input
+                inputMode="numeric"
+                min={1}
+                onChange={(event) => setArticleDays(event.target.value)}
+                placeholder="Lifetime"
+                type="number"
+                value={articleDays}
+              />
+            </label>
+            <button
+              className="studio-membership-primary"
+              disabled={giftBusy}
+              onClick={() => void grantArticle()}
+              type="button"
+            >
+              Grant article access
+            </button>
+          </div>
+          <div className="studio-complimentary-card">
+            <h3>Private owner note</h3>
+            <label>
+              <span className="sr-only">Private owner note</span>
+              <textarea
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Only owners can see this note"
+                rows={4}
+                value={note}
+              />
+            </label>
+            <button className="studio-membership-secondary" onClick={() => void saveNote()} type="button">
+              Save note
+            </button>
+          </div>
+        </div>
+      </section>
 
       <nav aria-label="Reader history categories" className="studio-reader-tabs">
         {historyTabs.map(({ key, label }) => (
@@ -293,11 +510,23 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
             <article className="studio-reader-history-card" key={item.id}>
               <div>
                 <strong>{item.planName}</strong>
+                {item.isComplimentary && <span className="community-creator-badge">Complimentary</span>}
                 <small>{item.billingInterval} · Added {formatMembershipDate(item.createdAt)}</small>
                 <small>Period: {formatMembershipDate(item.periodStart)} – {formatMembershipDate(item.periodEnd)}</small>
               </div>
-              <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
-                {membershipStatusLabel(item.status)}
+              <span className="studio-reader-history-value">
+                <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
+                  {membershipStatusLabel(item.status)}
+                </span>
+                {item.isComplimentary && (
+                  <button
+                    className="studio-membership-secondary"
+                    onClick={() => void revokeAccess({ membership_id: item.id })}
+                    type="button"
+                  >
+                    Revoke
+                  </button>
+                )}
               </span>
             </article>
           )) : <p className="studio-reader-state">No membership history is recorded.</p>}
@@ -311,13 +540,23 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
             <article className="studio-reader-history-card" key={item.id}>
               <div>
                 <strong>{item.articleTitle}</strong>
-                <small>Purchase date: {formatMembershipDate(item.purchasedAt)}</small>
+                {item.isComplimentary && <span className="community-creator-badge">Complimentary</span>}
+                <small>Purchase date: {formatMembershipDate(item.purchasedAt)} · {item.expiresAt ? `Expires ${formatMembershipDate(item.expiresAt)}` : 'Lifetime'}</small>
               </div>
               <span className="studio-reader-history-value">
-                <strong>{formatMembershipAmount(item.amount, item.currency)}</strong>
+                <strong>{item.isComplimentary ? 'Complimentary' : formatMembershipAmount(item.amount, item.currency)}</strong>
                 <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
                   {membershipStatusLabel(item.status)}
                 </span>
+                {item.isComplimentary && item.status === 'SUCCESSFUL' && (
+                  <button
+                    className="studio-membership-secondary"
+                    onClick={() => void revokeAccess({ purchase_id: item.id })}
+                    type="button"
+                  >
+                    Revoke
+                  </button>
+                )}
               </span>
             </article>
           )) : <p className="studio-reader-state">No article purchases are recorded.</p>}

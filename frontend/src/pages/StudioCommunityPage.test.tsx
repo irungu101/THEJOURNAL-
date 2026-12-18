@@ -52,7 +52,7 @@ describe('StudioCommunityPage', () => {
     expect(
       await screen.findByRole('link', { name: 'A Story Title' }),
     ).toHaveAttribute('href', '/articles/a-story-slug')
-    expect(screen.getByText(/comment submission is open/i)).toBeInTheDocument()
+    expect(screen.getByText(/Article comment moderation/i)).toBeInTheDocument()
     expect(screen.queryByText(/not enabled yet/i)).not.toBeInTheDocument()
   })
 })

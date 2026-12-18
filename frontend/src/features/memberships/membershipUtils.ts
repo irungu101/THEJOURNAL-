@@ -11,14 +11,19 @@ export function formatMembershipDate(value: string | null | undefined) {
 
 export function formatMembershipAmount(value: string, currency: string) {
   const amount = Number(value)
-  if (!Number.isFinite(amount)) return `${value} ${currency}`
+  if (!Number.isFinite(amount)) return `${currency} ${value}`
+  const code = (currency || 'KES').toUpperCase()
+  if (code === 'KES') {
+    return `KES ${Math.round(amount).toLocaleString('en-KE')}`
+  }
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency,
+      currency: code,
+      maximumFractionDigits: 2,
     }).format(amount)
   } catch {
-    return `${value} ${currency}`
+    return `${code} ${amount}`
   }
 }
 

@@ -34,7 +34,9 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
     <article className="reader-record-card">
       <div className="reader-record-heading">
         <div>
-          <span className="eyebrow">Membership</span>
+          <span className="eyebrow">
+            {membership.isComplimentary ? 'Complimentary pass' : 'Membership pass'}
+          </span>
           <h3>{membership.plan.name}</h3>
         </div>
         <span
@@ -56,13 +58,11 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
           </dd>
         </div>
         <div>
-          <dt>Current period</dt>
+          <dt>{membership.isCurrentlyActive ? 'Expires' : 'Period'}</dt>
           <dd>
-            {membership.periodStart
-              ? formatMembershipDate(membership.periodStart)
-              : 'Not started'}
-            {' – '}
-            {formatMembershipDate(membership.periodEnd)}
+            {membership.isCurrentlyActive
+              ? formatMembershipDate(membership.periodEnd)
+              : `${membership.periodStart ? formatMembershipDate(membership.periodStart) : 'Not started'} – ${formatMembershipDate(membership.periodEnd)}`}
           </dd>
         </div>
         <div>
@@ -165,6 +165,20 @@ function PurchaseCard({ purchase }: { purchase: ReaderArticlePurchase }) {
           <dt>Purchase date</dt>
           <dd>{formatMembershipDate(purchase.purchasedAt || purchase.createdAt)}</dd>
         </div>
+        <div>
+          <dt>Access period</dt>
+          <dd>
+            {purchase.expiresAt
+              ? `Until ${formatMembershipDate(purchase.expiresAt)}`
+              : 'Lifetime'}
+          </dd>
+        </div>
+        {purchase.isComplimentary && (
+          <div>
+            <dt>Source</dt>
+            <dd>Complimentary access from the publication</dd>
+          </div>
+        )}
         <div>
           <dt>Reference</dt>
           <dd>
@@ -274,7 +288,7 @@ function ReaderAccountPage() {
 
         <nav aria-label="Account sections" className="reader-account-nav">
           <a href="#memberships">
-            Memberships <ArrowRight size={14} aria-hidden="true" />
+            My pass <ArrowRight size={14} aria-hidden="true" />
           </a>
           <a href="#purchases">
             Purchases <ArrowRight size={14} aria-hidden="true" />
@@ -294,7 +308,7 @@ function ReaderAccountPage() {
           <section aria-labelledby="reader-memberships-title" id="memberships">
             <span className="eyebrow">Reader account</span>
             <div className="reader-section-heading">
-              <h2 id="reader-memberships-title">Memberships</h2>
+              <h2 id="reader-memberships-title">My pass</h2>
               <Link className="text-link" to="/membership">
                 View plans <ArrowRight size={14} aria-hidden="true" />
               </Link>

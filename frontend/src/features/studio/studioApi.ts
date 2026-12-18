@@ -25,6 +25,10 @@ interface ReaderResponse {
   display_name: string
   created_at: string
   is_active: boolean
+  owner_note?: string
+  account_type?: 'Reader' | 'Member'
+  pass_expires_at?: string | null
+  articles_bought?: number
 }
 
 interface PageResponse<T> {
@@ -45,6 +49,8 @@ interface ReaderMembershipResponse {
   period_end: string | null
   cancelled_at: string | null
   is_currently_active: boolean
+  is_complimentary?: boolean
+  granted_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -57,6 +63,9 @@ interface ReaderPurchaseResponse {
   currency: string
   status: string
   purchased_at: string | null
+  expires_at?: string | null
+  is_complimentary?: boolean
+  granted_at?: string | null
   created_at: string
 }
 
@@ -112,6 +121,17 @@ interface DashboardResponse {
       amount: string
       successful_transactions: number
     }>
+  }
+  today_revenue?: {
+    memberships: Array<{ currency: string; amount: string; successful_transactions: number }>
+    article_purchases: Array<{ currency: string; amount: string; successful_transactions: number }>
+  }
+  summary_extra?: {
+    scheduled_articles: number
+    pending_payments: number
+    open_community_reports: number
+    upcoming_events: number
+    new_readers_this_month: number
   }
   recent_readers: ReaderResponse[]
   recent_transactions: Array<{
@@ -193,6 +213,10 @@ function mapReader(reader: ReaderResponse): StudioReader {
     displayName: reader.display_name,
     createdAt: reader.created_at,
     isActive: reader.is_active,
+    ownerNote: reader.owner_note ?? '',
+    accountType: reader.account_type ?? 'Reader',
+    passExpiresAt: reader.pass_expires_at ?? null,
+    articlesBought: reader.articles_bought ?? 0,
   }
 }
 
@@ -316,6 +340,21 @@ export const studioApi = {
         memberships: mapRevenue(response.revenue.memberships),
         articlePurchases: mapRevenue(response.revenue.article_purchases),
       },
+      ...(response.today_revenue && {
+        todayRevenue: {
+          memberships: mapRevenue(response.today_revenue.memberships),
+          articlePurchases: mapRevenue(response.today_revenue.article_purchases),
+        },
+      }),
+      ...(response.summary_extra && {
+        summaryExtra: {
+          scheduledArticles: response.summary_extra.scheduled_articles,
+          pendingPayments: response.summary_extra.pending_payments,
+          openCommunityReports: response.summary_extra.open_community_reports,
+          upcomingEvents: response.summary_extra.upcoming_events,
+          newReadersThisMonth: response.summary_extra.new_readers_this_month,
+        },
+      }),
       recentReaders: response.recent_readers.map(mapReader),
       recentTransactions: response.recent_transactions.map((item) => ({
         id: item.id,
@@ -345,6 +384,7 @@ export const studioApi = {
       `/studio/readers/${buildQuery({
         search: filters.search,
         status: filters.status,
+        type: filters.type,
         page: filters.page,
         page_size: filters.pageSize,
       })}`,
@@ -375,6 +415,8 @@ export const studioApi = {
       periodEnd: membership.period_end,
       cancelledAt: membership.cancelled_at,
       isCurrentlyActive: membership.is_currently_active,
+      isComplimentary: Boolean(membership.is_complimentary),
+      grantedAt: membership.granted_at ?? null,
       createdAt: membership.created_at,
       updatedAt: membership.updated_at,
     }))
@@ -395,6 +437,9 @@ export const studioApi = {
       currency: purchase.currency,
       status: purchase.status,
       purchasedAt: purchase.purchased_at,
+      expiresAt: purchase.expires_at ?? null,
+      isComplimentary: Boolean(purchase.is_complimentary),
+      grantedAt: purchase.granted_at ?? null,
       createdAt: purchase.created_at,
     }))
   },
@@ -438,6 +483,69 @@ export const studioApi = {
       createdAt: entitlement.created_at,
       isActiveAt: entitlement.is_active_at,
     }))
+  },
+
+  async updateReaderNote(id: number, ownerNote: string): Promise<StudioReader> {
+    const response = await patchJson<ReaderResponse>(`/studio/readers/${id}/`, {
+      owner_note: ownerNote,
+    })
+    return mapReader(response)
+  },
+
+  async grantComplimentaryMembership(
+    id: number,
+    payload: { plan_id?: number; duration_days?: number },
+  ): Promise<StudioReaderMembership> {
+    const response = await postJson<ReaderMembershipResponse>(
+      `/studio/readers/${id}/complimentary/membership/`,
+      payload,
+    )
+    return {
+      id: response.id,
+      planName: response.plan_name,
+      planSlug: response.plan_slug,
+      billingInterval: response.billing_interval,
+      status: response.status,
+      startDate: response.start_date,
+      periodStart: response.period_start,
+      periodEnd: response.period_end,
+      cancelledAt: response.cancelled_at,
+      isCurrentlyActive: response.is_currently_active,
+      isComplimentary: Boolean(response.is_complimentary),
+      grantedAt: response.granted_at ?? null,
+      createdAt: response.created_at,
+      updatedAt: response.updated_at,
+    }
+  },
+
+  async grantComplimentaryArticle(
+    id: number,
+    payload: { article_id: number; duration_days?: number },
+  ): Promise<StudioReaderPurchase> {
+    const response = await postJson<ReaderPurchaseResponse>(
+      `/studio/readers/${id}/complimentary/article/`,
+      payload,
+    )
+    return {
+      id: response.id,
+      articleTitle: response.article_title,
+      articleSlug: response.article_slug,
+      amount: response.amount,
+      currency: response.currency,
+      status: response.status,
+      purchasedAt: response.purchased_at,
+      expiresAt: response.expires_at ?? null,
+      isComplimentary: Boolean(response.is_complimentary),
+      grantedAt: response.granted_at ?? null,
+      createdAt: response.created_at,
+    }
+  },
+
+  async revokeComplimentary(
+    id: number,
+    payload: { membership_id?: number; purchase_id?: number },
+  ): Promise<void> {
+    await postJson(`/studio/readers/${id}/complimentary/revoke/`, payload)
   },
 
   async getCommunityComments(

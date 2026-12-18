@@ -43,6 +43,7 @@ interface PlanFormValues {
   price: string
   currency: string
   billingInterval: BillingInterval
+  durationDays: string
   benefits: string
   isActive: boolean
 }
@@ -54,6 +55,7 @@ const emptyPlan: PlanFormValues = {
   price: '',
   currency: 'USD',
   billingInterval: 'MONTHLY',
+  durationDays: '30',
   benefits: '',
   isActive: true,
 }
@@ -151,6 +153,7 @@ function StudioMembershipsPage() {
       price: plan.price,
       currency: plan.currency,
       billingInterval: plan.billingInterval,
+      durationDays: String(plan.durationDays ?? 30),
       benefits: plan.benefits.join('\n'),
       isActive: plan.isActive,
     })
@@ -182,7 +185,12 @@ function StudioMembershipsPage() {
       return
     }
     if (!/^[A-Za-z]{3}$/.test(planValues.currency.trim())) {
-      setPlanError('Enter a three-letter currency code, such as USD.')
+      setPlanError('Enter a three-letter currency code, such as KES.')
+      return
+    }
+    const parsedDays = Number(planValues.durationDays)
+    if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 3650) {
+      setPlanError('Enter the duration in whole days between 1 and 3650.')
       return
     }
 
@@ -193,7 +201,7 @@ function StudioMembershipsPage() {
       price: parsedPrice.toFixed(2),
       currency: planValues.currency.trim().toUpperCase(),
       billingInterval: planValues.billingInterval,
-      durationDays: 30,
+      durationDays: parsedDays,
       benefits: planValues.benefits
         .split('\n')
         .map((benefit) => benefit.trim())
@@ -356,7 +364,21 @@ function StudioMembershipsPage() {
                   />
                 </label>
                 <label className="studio-membership-field">
-                  <span>Billing interval *</span>
+                  <span>Duration (days) *</span>
+                  <input
+                    inputMode="numeric"
+                    min={1}
+                    onChange={(event) =>
+                      setPlanValues((current) => ({ ...current, durationDays: event.target.value }))
+                    }
+                    required
+                    type="number"
+                    value={planValues.durationDays}
+                  />
+                  <small>How long one pass lasts. Renewals add this time to the current expiry.</small>
+                </label>
+                <label className="studio-membership-field">
+                  <span>Billing label *</span>
                   <select
                     onChange={(event) =>
                       setPlanValues((current) => ({
@@ -450,10 +472,10 @@ function StudioMembershipsPage() {
                       <h3>{plan.name}</h3>
                       <p className="studio-plan-slug">/{plan.slug}</p>
                     </div>
-                    <p className="studio-plan-price">
-                      <strong>{formatMembershipAmount(plan.price, plan.currency)}</strong>
-                      <span>{plan.billingInterval.toLowerCase()}</span>
-                    </p>
+                                          <p className="studio-plan-price">
+                        <strong>{formatMembershipAmount(plan.price, plan.currency)}</strong>
+                        <span>{plan.durationDays} days</span>
+                      </p>
                   </div>
                   {plan.description && <p className="studio-plan-description-copy">{plan.description}</p>}
                   {plan.benefits.length > 0 && (

@@ -112,6 +112,45 @@ function StudioDashboardPage() {
               <strong>{dashboard.summary.promotions.toLocaleString()}</strong>
               <small>{dashboard.summary.eligiblePromotions} currently eligible</small>
             </Link>
+            {dashboard.todayRevenue && (
+              <Link className="studio-dashboard-metric" to="/studio/finance">
+                <span><BookOpen aria-hidden="true" size={16} /> Today’s earnings</span>
+                <strong>
+                  {[...dashboard.todayRevenue.memberships, ...dashboard.todayRevenue.articlePurchases]
+                    .filter((line) => line.currency === 'KES')
+                    .reduce((sum, line) => sum + Number(line.amount), 0) > 0
+                    ? formatMembershipAmount(
+                        String(
+                          [...dashboard.todayRevenue.memberships, ...dashboard.todayRevenue.articlePurchases]
+                            .filter((line) => line.currency === 'KES')
+                            .reduce((sum, line) => sum + Number(line.amount), 0),
+                        ),
+                        'KES',
+                      )
+                    : 'KES 0'}
+                </strong>
+                <small>Confirmed payments today</small>
+              </Link>
+            )}
+            {dashboard.summaryExtra && (
+              <Link className="studio-dashboard-metric" to="/studio/community">
+                <span><Users aria-hidden="true" size={16} /> Needs attention</span>
+                <strong>
+                  {dashboard.summaryExtra.pendingPayments + dashboard.summaryExtra.openCommunityReports}
+                </strong>
+                <small>
+                  {dashboard.summaryExtra.pendingPayments} pending payments ·{' '}
+                  {dashboard.summaryExtra.openCommunityReports} open reports
+                </small>
+              </Link>
+            )}
+            {dashboard.summaryExtra && (
+              <Link className="studio-dashboard-metric" to="/studio/events">
+                <span><FileText aria-hidden="true" size={16} /> Scheduled</span>
+                <strong>{dashboard.summaryExtra.scheduledArticles}</strong>
+                <small>{dashboard.summaryExtra.upcomingEvents} upcoming events</small>
+              </Link>
+            )}
           </div>
 
           <section

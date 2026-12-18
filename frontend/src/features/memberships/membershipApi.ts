@@ -93,6 +93,8 @@ interface ReaderMembershipResponse {
   period_end: string | null
   cancelled_at: string | null
   is_currently_active: boolean
+  is_complimentary?: boolean
+  granted_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -107,6 +109,9 @@ interface ReaderArticlePurchaseResponse {
   status: ReaderArticlePurchase['status']
   transaction_reference: string
   purchased_at: string | null
+  expires_at?: string | null
+  is_complimentary?: boolean
+  granted_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -219,6 +224,8 @@ function mapReaderMembership(
     periodEnd: membership.period_end,
     cancelledAt: membership.cancelled_at,
     isCurrentlyActive: membership.is_currently_active,
+    isComplimentary: Boolean(membership.is_complimentary),
+    grantedAt: membership.granted_at ?? null,
     createdAt: membership.created_at,
     updatedAt: membership.updated_at,
   }
@@ -260,6 +267,9 @@ function mapReaderPurchase(
     status: purchase.status,
     transactionReference: purchase.transaction_reference,
     purchasedAt: purchase.purchased_at,
+    expiresAt: purchase.expires_at ?? null,
+    isComplimentary: Boolean(purchase.is_complimentary),
+    grantedAt: purchase.granted_at ?? null,
     createdAt: purchase.created_at,
     updatedAt: purchase.updated_at,
   }

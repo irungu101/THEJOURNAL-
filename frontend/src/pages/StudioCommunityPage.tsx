@@ -8,6 +8,7 @@ import {
 } from '../features/studio/studioQueries'
 import type { StudioCommentStatus } from '../features/studio/studioTypes'
 import { formatMembershipDate } from '../features/memberships/membershipUtils'
+import StudioChatPanel from './StudioChatPanel'
 import './StudioCommunity.css'
 
 const pageSize = 20
@@ -67,11 +68,13 @@ function StudioCommunityPage() {
         <p>Review and hide or restore persisted article comments. Moderation is reversible and does not delete records.</p>
       </header>
 
+      <StudioChatPanel />
+
       <aside className="studio-community-notice">
-        <strong>Comment submission is open on published articles for signed-in readers.</strong>
+        <strong>Article comment moderation</strong>
         <span>
-          This moderation queue displays stored comments and replies. Hide a
-          comment to remove it from public presentation; restore it at any time.
+          This moderation queue displays stored comments and replies on articles.
+          Hide a comment to remove it from public presentation; restore it at any time.
         </span>
       </aside>
 

@@ -38,7 +38,6 @@ function updateWidgetVisibility() {
   }
 
   const alwaysHidden = new Set([
-    'QALADESK-bubble',
     'QALADESK-pulse',
     'QALADESK-pulse2',
     'QALADESK-dot',

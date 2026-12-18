@@ -1,0 +1,248 @@
+.waking-notice {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  max-width: min(92vw, 460px);
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background: var(--color-plum);
+  color: var(--color-white);
+  font-size: 0.9rem;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(64, 32, 68, 0.28);
+}
+
+.route-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-width: 720px;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  color: var(--color-muted);
+}
+
+.route-loading span {
+  display: block;
+  height: 22px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #efe9f3 25%, #f8f4fb 50%, #efe9f3 75%);
+  background-size: 200% 100%;
+  animation: route-shimmer 1.4s infinite linear;
+}
+
+.route-loading span:first-child {
+  height: 40px;
+  width: 60%;
+}
+
+.route-loading p {
+  margin: 0.25rem 0 0;
+}
+
+@keyframes route-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-loading span {
+    animation: none;
+  }
+}
+
+.boundary-screen {
+  max-width: 560px;
+  margin: 4rem auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+.boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.boundary-actions .button {
+  min-height: 44px;
+}
+
+.studio-complimentary {
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.studio-complimentary h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  color: var(--color-plum);
+}
+
+.studio-complimentary > p {
+  margin: 0 0 1rem;
+  color: var(--color-ink-soft);
+  font-size: 0.92rem;
+}
+
+.studio-complimentary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.studio-complimentary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 0.9rem;
+}
+
+.studio-complimentary-card h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.studio-complimentary-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--color-ink-soft);
+}
+
+.studio-complimentary-card input,
+.studio-complimentary-card select,
+.studio-complimentary-card textarea {
+  font: inherit;
+  font-size: 16px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+.studio-complimentary-card .studio-membership-primary,
+.studio-complimentary-card .studio-membership-secondary {
+  min-height: 42px;
+}
+
+.studio-chat-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.studio-chat-stats div {
+  background: var(--color-ivory);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.studio-chat-stats strong {
+  font-size: 1.4rem;
+  color: var(--color-plum);
+}
+
+.studio-chat-stats span {
+  font-size: 0.82rem;
+  color: var(--color-ink-soft);
+}
+
+.studio-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.studio-chat-actions button,
+.studio-chat-actions a {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.demo-checklist-list {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.demo-checklist-list li {
+  display: flex;
+  gap: 0.75rem;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+}
+
+.demo-checklist-list svg {
+  flex: 0 0 auto;
+  color: var(--color-purple);
+  margin-top: 0.15rem;
+}
+
+.demo-checklist-list p {
+  margin: 0.3rem 0 0.5rem;
+  color: var(--color-ink-soft);
+}
+
+.nav-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-purple);
+  color: var(--color-white);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.membership-community-teaser {
+  margin-top: 1.5rem;
+  background: var(--color-lavender);
+  color: var(--color-plum);
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+
+.membership-community-teaser h2 {
+  margin: 0.3rem 0 0.4rem;
+}
+
+.membership-community-teaser p {
+  color: var(--color-ink);
+  margin: 0 0 1rem;
+}
+
+.membership-community-teaser .button {
+  min-height: 44px;
+}

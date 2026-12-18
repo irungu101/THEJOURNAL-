@@ -82,6 +82,10 @@ describe('Studio operational pages', () => {
           displayName: 'Reader One',
           createdAt: '2025-01-01T00:00:00Z',
           isActive: true,
+          ownerNote: '',
+          accountType: 'Reader',
+          passExpiresAt: null,
+          articlesBought: 0,
         }],
       })
       .mockResolvedValue({
@@ -130,6 +134,10 @@ describe('Studio operational pages', () => {
       displayName: 'Reader One',
       createdAt: '2025-01-01T00:00:00Z',
       isActive: true,
+      ownerNote: '',
+      accountType: 'Reader',
+      passExpiresAt: null,
+      articlesBought: 0,
     })
     vi.spyOn(studioApi, 'getReaderMemberships').mockResolvedValue({
       count: 0,

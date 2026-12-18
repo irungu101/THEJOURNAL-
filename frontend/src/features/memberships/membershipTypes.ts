@@ -116,6 +116,8 @@ export interface ReaderMembership {
   periodEnd: string | null
   cancelledAt: string | null
   isCurrentlyActive: boolean
+  isComplimentary: boolean
+  grantedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -130,6 +132,9 @@ export interface ReaderArticlePurchase {
   status: ArticlePurchaseStatus
   transactionReference: string
   purchasedAt: string | null
+  expiresAt: string | null
+  isComplimentary: boolean
+  grantedAt: string | null
   createdAt: string
   updatedAt: string
 }

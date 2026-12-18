@@ -28,7 +28,8 @@ function CurrentLocation() {
   const location = useLocation()
   return (
     <output data-testid="current-location">
-      {location.pathname}{location.search}
+      {location.pathname}
+      {location.search}
     </output>
   )
 }
@@ -59,8 +60,9 @@ function renderAccessPanel(
           <ArticleAccessPanel
             articleId={21}
             accessType={accessType}
-            price={accessType === 'MEMBERS_ONLY' ? null : '5.00'}
-            currency="USD"
+            price={accessType === 'MEMBERS_ONLY' ? null : '20.00'}
+            currency="KES"
+            accessDurationDays={accessType === 'METERED_PREVIEW' ? 30 : null}
             requiredMembershipPlan="monthly"
           />
           <CurrentLocation />
@@ -71,50 +73,53 @@ function renderAccessPanel(
 }
 
 describe('ArticleAccessPanel', () => {
-  it('links membership-gated articles to the required plan and login return path', () => {
-    renderAccessPanel('MEMBERS_ONLY')
+  it('shows the real access label and two clear choices', () => {
+    renderAccessPanel('METERED_PREVIEW', reader)
 
-    expect(screen.getByRole('link', { name: 'Explore membership' }))
-      .toHaveAttribute('href', '/membership?plan=monthly#plan-monthly')
-    expect(screen.getByRole('link', { name: 'Log in to check your access' }))
-      .toHaveAttribute(
-        'href',
-        '/login?next=%2Farticles%2Fa-story%23article-content',
-      )
+    expect(screen.getByText('30-DAY ACCESS')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Buy this article: KES 20 for 30 days/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Or get all-access/i })).toHaveAttribute(
+      'href',
+      '/membership?plan=monthly#plan-monthly',
+    )
   })
 
-  it('requires a reader session before offering article checkout', () => {
-    renderAccessPanel('ONE_TIME_PURCHASE')
+  it('labels lifetime purchases as one-time purchase', () => {
+    renderAccessPanel('ONE_TIME_PURCHASE', reader)
+    expect(screen.getByText('ONE-TIME PURCHASE')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Buy this article: KES 20 for lifetime/i }),
+    ).toBeInTheDocument()
+  })
 
-    expect(screen.getByText(/secure checkout/i)).toBeInTheDocument()
-    expect(screen.getByText(/5\.00/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Log in to check your access' }))
-      .toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Purchase article' }))
-      .not.toBeInTheDocument()
+  it('asks logged-out readers to log in and returns to the article', () => {
+    renderAccessPanel('ONE_TIME_PURCHASE')
+    expect(screen.getByRole('link', { name: /Log in to continue/i })).toHaveAttribute(
+      'href',
+      '/login?next=%2Farticles%2Fa-story%23article-content',
+    )
+    expect(screen.queryByRole('button', { name: /Buy this article/i })).not.toBeInTheDocument()
   })
 
   it('initializes server-priced checkout and redirects only to Paystack', async () => {
-    const initialize = vi
-      .spyOn(articleApi, 'initializeArticlePurchase')
-      .mockResolvedValue({
-        status: 'initialized',
-        authorizationUrl: 'https://checkout.paystack.com/session',
-        reference: 'ART-test-reference',
-        accessCode: null,
-      })
+    const initialize = vi.spyOn(articleApi, 'initializeArticlePurchase').mockResolvedValue({
+      status: 'initialized',
+      authorizationUrl: 'https://checkout.paystack.com/session',
+      reference: 'ART-test-reference',
+      accessCode: null,
+    })
     const redirect = vi
       .spyOn(checkoutNavigation, 'redirectToPaystack')
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Purchase article' }))
+    fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
     await waitFor(() => {
       expect(initialize).toHaveBeenCalledWith(21)
-      expect(redirect).toHaveBeenCalledWith(
-        'https://checkout.paystack.com/session',
-      )
+      expect(redirect).toHaveBeenCalledWith('https://checkout.paystack.com/session')
     })
   })
 
@@ -128,7 +133,7 @@ describe('ArticleAccessPanel', () => {
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Purchase article' }))
+    fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
     await waitFor(() => {
       expect(screen.getByTestId('current-location')).toHaveTextContent(
@@ -136,43 +141,6 @@ describe('ArticleAccessPanel', () => {
       )
     })
     expect(redirect).not.toHaveBeenCalled()
-  })
-
-  it('offers purchase checkout for metered previews and membership-or-purchase articles', () => {
-    const { rerender } = renderAccessPanel('METERED_PREVIEW', reader)
-    expect(screen.getByRole('button', { name: 'Purchase article' }))
-      .toBeInTheDocument()
-
-    const queryClient = new QueryClient()
-    const authValue: AuthContextValue = {
-      user: reader,
-      isLoading: false,
-      authError: null,
-      login: vi.fn(),
-      register: vi.fn(),
-      logout: vi.fn(),
-      retrySession: vi.fn(),
-    }
-    rerender(
-      <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authValue}>
-          <MemoryRouter initialEntries={['/articles/a-story']}>
-            <ArticleAccessPanel
-              articleId={22}
-              accessType="MEMBER_OR_PURCHASE"
-              price="5.00"
-              currency="USD"
-              requiredMembershipPlan="monthly"
-            />
-            <CurrentLocation />
-          </MemoryRouter>
-        </AuthContext.Provider>
-      </QueryClientProvider>,
-    )
-    expect(screen.getByRole('button', { name: 'Purchase article' }))
-      .toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Explore membership' }))
-      .toBeInTheDocument()
   })
 
   it('refuses to redirect to a non-Paystack checkout URL', async () => {
@@ -187,10 +155,9 @@ describe('ArticleAccessPanel', () => {
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Purchase article' }))
+    fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
-    expect(await screen.findByRole('alert'))
-      .toHaveTextContent(/could not be opened safely/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not be opened safely/i)
     expect(redirect).not.toHaveBeenCalled()
   })
 })

@@ -52,20 +52,29 @@ function MembershipPage() {
 
   return (
     <main className="membership-page">
-      {user && membershipsQuery.data?.results?.some((m) => m.isCurrentlyActive) && (
-        <section className="membership-status-banner" role="status">
-          <p>
-            Your pass expires on{' '}
-            {new Date(
-              membershipsQuery.data.results.find((m) => m.isCurrentlyActive)?.periodEnd || '',
-            ).toLocaleDateString()}
-            . Renew to keep access.
-          </p>
-          <Link className="button button-outline" to="#membership-options-title">
-            Renew
-          </Link>
-        </section>
-      )}
+      {user && (() => {
+        const active = membershipsQuery.data?.results?.find((m) => m.isCurrentlyActive)
+        if (!active) return null
+        const end = active.periodEnd ? new Date(active.periodEnd) : null
+        const validEnd = end && !Number.isNaN(end.getTime()) ? end : null
+        const daysLeft = validEnd
+          ? Math.max(0, Math.ceil((validEnd.getTime() - Date.now()) / 86400000))
+          : null
+        return (
+          <section className="membership-status-banner" role="status">
+            <p>
+              {active.isComplimentary ? 'Complimentary pass · ' : ''}
+              {validEnd
+                ? `Your pass expires on ${validEnd.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}${daysLeft !== null ? ` (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)` : ''}.`
+                : 'Your pass is active.'}{' '}
+              Renew to keep access.
+            </p>
+            <Link className="button button-outline" to="#membership-options-title">
+              Renew
+            </Link>
+          </section>
+        )
+      })()}
 
       <header className="membership-hero">
         <span className="eyebrow">Support independent writing</span>
@@ -204,10 +213,27 @@ function MembershipPage() {
         )}
 
         <p className="membership-payment-note">
-          Billing intervals describe the plan configuration; automatic recurring
+          Billing labels describe the plan configuration; automatic recurring
           renewals are not enabled. Membership access is granted only after the
           server verifies payment. Individual article purchases are separate.
+          By paying you agree to our{' '}
+          <Link to="/terms-of-service">Terms of Service</Link> and{' '}
+          <Link to="/refund-policy">Refund Policy</Link>.
         </p>
+
+        {!user && (
+          <aside className="membership-community-teaser">
+            <span className="eyebrow">Included with every pass</span>
+            <h2>The members’ community</h2>
+            <p>
+              Join announcements, the general room, and a private line to the
+              creator. Open to members with an active pass.
+            </p>
+            <Link className="button button-outline" to="/community">
+              See the community <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </aside>
+        )}
       </section>
     </main>
   )
