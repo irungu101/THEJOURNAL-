@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -70,10 +71,45 @@ class Event(models.Model):
         errors = {}
         if not (self.title or "").strip():
             errors["title"] = "Enter an event title."
-        if self.start_at and self.end_at and self.end_at <= self.start_at:
-            errors["end_at"] = (
-                "The end date and time must be after the start date and time."
+        now = timezone.now()
+        if self.start_at is not None:
+            if self.pk is None:
+                if self.start_at <= now:
+                    errors["start_at"] = "The start date and time must be in the future."
+            else:
+                previous_start = (
+                    type(self)
+                    .objects.filter(pk=self.pk)
+                    .values_list("start_at", flat=True)
+                    .first()
+                )
+                if (
+                    previous_start is not None
+                    and previous_start != self.start_at
+                    and self.start_at <= now
+                ):
+                    errors["start_at"] = "An event cannot be moved into the past."
+        if self.title and self.start_at:
+            duplicate = type(self).objects.filter(
+                title__iexact=self.title.strip(),
+                start_at=self.start_at,
             )
+            if self.pk is not None:
+                duplicate = duplicate.exclude(pk=self.pk)
+            if duplicate.exists():
+                errors["title"] = (
+                    "An event with this title and start time already exists."
+                )
+        if self.start_at and self.end_at:
+            if self.end_at <= self.start_at:
+                errors["end_at"] = (
+                    "The end date and time must be after the start date and time."
+                )
+            elif self.end_at < self.start_at + timedelta(hours=1):
+                errors["end_at"] = (
+                    "The end date and time must be at least one hour after "
+                    "the start date and time."
+                )
         if self.delivery_mode == self.DeliveryMode.IN_PERSON and not (
             self.venue or ""
         ).strip():

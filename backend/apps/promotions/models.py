@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import models
 from django.db.models import Q
+from datetime import timedelta
+
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -153,14 +155,27 @@ class Promotion(models.Model):
                 errors["destination_url"] = "A published promotion needs a destination."
             if not (self.is_featured or self.show_on_homepage or self.show_on_offers):
                 errors["show_on_offers"] = "Choose at least one public placement before publishing."
-        if self.price is not None and self.price < 0:
-            errors["price"] = "Price cannot be negative."
+        if self.price is not None and self.price <= 0:
+            errors["price"] = "Price must be a positive whole number."
         if self.price is not None and (
             len(self.currency or "") != 3 or not (self.currency or "").isalpha()
         ):
             errors["currency"] = "Enter a three-letter currency code when a price is set."
-        if self.start_at and self.end_at and self.end_at <= self.start_at:
-            errors["end_at"] = "The end date must be later than the start date."
+        if self.start_at and self.end_at:
+            if self.end_at <= self.start_at:
+                errors["end_at"] = "The end date and time must be later than the start date and time."
+            elif self.end_at < self.start_at + timedelta(hours=1):
+                errors["end_at"] = (
+                    "The end date and time must be at least one hour after "
+                    "the start date and time."
+                )
+        if (
+            self.pk is None
+            and self.start_at is not None
+            and self.start_at <= timezone.now()
+            and self.status != self.Status.PUBLISHED
+        ):
+            errors["start_at"] = "The start date and time must be in the future."
         if errors:
             raise ValidationError(errors)
 

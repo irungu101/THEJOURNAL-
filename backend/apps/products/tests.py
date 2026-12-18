@@ -412,7 +412,7 @@ class ProductApiTests(TestCase):
                 name="Editorial library cover",
                 sku="VALID-IMAGE",
                 product_type="SERVICE",
-                price="0.00",
+                price="1.00",
                 currency="ngn",
                 cover_image_url="/images/editorial/photos/hero-640.jpg",
             ),
@@ -420,7 +420,7 @@ class ProductApiTests(TestCase):
         self.assertEqual(valid_image.status_code, 201)
         self.assertEqual(valid_image.json()["currency"], "NGN")
         self.assertEqual(valid_image.json()["product_type"], "SERVICE")
-        self.assertEqual(valid_image.json()["price"], "0.00")
+        self.assertEqual(valid_image.json()["price"], "1.00")
 
     def test_slug_sku_and_published_timestamp_are_handled(self):
         self.client.force_login(self.owner)
