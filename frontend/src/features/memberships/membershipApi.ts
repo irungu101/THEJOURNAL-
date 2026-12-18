@@ -31,6 +31,7 @@ interface MembershipPlanResponse {
   description: string
   price: string
   currency: string
+  duration_days: number
   billing_interval: MembershipPlan['billingInterval']
   benefits: string[]
   is_active: boolean
@@ -178,6 +179,7 @@ function mapPlan(plan: MembershipPlanResponse): MembershipPlan {
     description: plan.description,
     price: plan.price,
     currency: plan.currency,
+    durationDays: plan.duration_days,
     billingInterval: plan.billing_interval,
     benefits: Array.isArray(plan.benefits)
       ? plan.benefits.filter((benefit): benefit is string => typeof benefit === 'string')
@@ -346,6 +348,9 @@ function toPlanPayload(payload: MembershipPlanPayload | MembershipPlanUpdatePayl
     ...(payload.currency !== undefined && { currency: payload.currency }),
     ...(payload.billingInterval !== undefined && {
       billing_interval: payload.billingInterval,
+    }),
+    ...(payload.durationDays !== undefined && {
+      duration_days: payload.durationDays,
     }),
     ...(payload.benefits !== undefined && { benefits: payload.benefits }),
     ...(payload.isActive !== undefined && { is_active: payload.isActive }),

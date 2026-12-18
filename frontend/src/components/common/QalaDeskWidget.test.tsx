@@ -93,7 +93,7 @@ describe('QalaDeskWidget', () => {
     mobileNavigation.dataset.open = 'false'
     await waitFor(() => {
       expect(document.getElementById('QALADESK-bubble')).toHaveStyle({
-        display: 'flex',
+        display: 'none',
       })
     })
 

@@ -235,6 +235,7 @@ function ArticleDetail({ slug }: { slug?: string }) {
                 accessType={accessType}
                 price={article.price}
                 currency={article.currency}
+                accessDurationDays={article.access_duration_days}
                 requiredMembershipPlan={article.required_membership_plan}
               />
             )}

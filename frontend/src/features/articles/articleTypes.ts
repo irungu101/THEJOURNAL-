@@ -117,6 +117,7 @@ export interface ArticleDetailEntry {
   tags: ArticleTag[]
   status: ArticlePublicationStatus
   access_type: ArticleAccessType
+  access_duration_days?: number | null
   price?: string | null
   currency?: string
   seo_title: string

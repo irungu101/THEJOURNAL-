@@ -37,9 +37,22 @@ function updateWidgetVisibility() {
     document.body.style.overflow = 'hidden'
   }
 
+  const alwaysHidden = new Set([
+    'QALADESK-bubble',
+    'QALADESK-pulse',
+    'QALADESK-pulse2',
+    'QALADESK-dot',
+    'QALADESK-tip',
+  ])
+
   for (const id of QALADESK_ELEMENT_IDS) {
     const element = document.getElementById(id)
     if (!element) continue
+
+    if (alwaysHidden.has(id)) {
+      element.style.setProperty('display', 'none', 'important')
+      continue
+    }
 
     if (!isVisible) {
       if (!originalDisplays.has(element)) {

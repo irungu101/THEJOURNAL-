@@ -193,6 +193,7 @@ function StudioMembershipsPage() {
       price: parsedPrice.toFixed(2),
       currency: planValues.currency.trim().toUpperCase(),
       billingInterval: planValues.billingInterval,
+      durationDays: 30,
       benefits: planValues.benefits
         .split('\n')
         .map((benefit) => benefit.trim())

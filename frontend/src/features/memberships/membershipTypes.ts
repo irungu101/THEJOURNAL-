@@ -40,6 +40,7 @@ export interface MembershipPlan {
   description: string
   price: string
   currency: string
+  durationDays?: number
   billingInterval: BillingInterval
   benefits: string[]
   isActive: boolean
@@ -53,6 +54,7 @@ export interface MembershipPlanPayload {
   description: string
   price: string
   currency: string
+  durationDays?: number
   billingInterval: BillingInterval
   benefits: string[]
   isActive: boolean

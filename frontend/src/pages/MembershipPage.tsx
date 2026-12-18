@@ -7,6 +7,7 @@ import { useAuth } from '../features/auth/useAuth'
 import {
   useInitializeMembershipPayment,
   usePublicMembershipPlans,
+  useReaderMemberships,
 } from '../features/memberships/membershipQueries'
 import type { MembershipPlan } from '../features/memberships/membershipTypes'
 import { formatMembershipAmount } from '../features/memberships/membershipUtils'
@@ -22,6 +23,7 @@ function MembershipPage() {
   const [searchParams] = useSearchParams()
   const plansQuery = usePublicMembershipPlans()
   const initializePayment = useInitializeMembershipPayment()
+  const membershipsQuery = useReaderMemberships(user?.id, 1, Boolean(user))
   const [checkoutError, setCheckoutError] = useState('')
   const requestedPlan = searchParams.get('plan')
 
@@ -50,6 +52,21 @@ function MembershipPage() {
 
   return (
     <main className="membership-page">
+      {user && membershipsQuery.data?.results?.some((m) => m.isCurrentlyActive) && (
+        <section className="membership-status-banner" role="status">
+          <p>
+            Your pass expires on{' '}
+            {new Date(
+              membershipsQuery.data.results.find((m) => m.isCurrentlyActive)?.periodEnd || '',
+            ).toLocaleDateString()}
+            . Renew to keep access.
+          </p>
+          <Link className="button button-outline" to="#membership-options-title">
+            Renew
+          </Link>
+        </section>
+      )}
+
       <header className="membership-hero">
         <span className="eyebrow">Support independent writing</span>
         <h1>A closer read.</h1>
@@ -120,7 +137,7 @@ function MembershipPage() {
                   <h3 id={`membership-plan-${plan.id}`}>{plan.name}</h3>
                   <p className="membership-plan-price">
                     {formatMembershipAmount(plan.price, plan.currency)}
-                    <span> / {billingIntervalLabel(plan.billingInterval).toLowerCase()}</span>
+                    <span>Pay once. No auto-renewal.</span>
                   </p>
                   {plan.description && (
                     <p className="membership-plan-description">
