@@ -4,7 +4,16 @@ from urllib.parse import urlsplit
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Product, ProductOrder
+from .models import (
+    Order,
+    OrderItem,
+    Product,
+    ProductImage,
+    ProductOrder,
+    ProductVariant,
+    ShopCategory,
+    ShopSettings,
+)
 
 
 class ProductCoverImageField(serializers.CharField):
@@ -235,3 +244,173 @@ class ProductOrderSerializer(serializers.ModelSerializer):
     def get_payment_fees(self, obj):
         payment = obj.payment_transactions.first()
         return str(payment.provider_fees) if payment else "0.00"
+
+
+class ShopCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShopCategory
+        fields = ("id", "name", "slug", "description", "display_order", "is_active", "created_at", "updated_at")
+        read_only_fields = ("id", "slug", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        instance = self.instance or ShopCategory()
+        for field, value in attrs.items():
+            setattr(instance, field, value)
+        try:
+            instance.clean()
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(getattr(error, "message_dict", str(error))) from error
+        return attrs
+
+
+class ShopSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShopSettings
+        fields = (
+            "collection_address",
+            "collection_hours",
+            "instructions",
+            "delivery_enabled",
+            "delivery_fee",
+            "low_stock_threshold",
+            "updated_at",
+        )
+        read_only_fields = ("updated_at",)
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ("id", "image_url", "alt_text", "position")
+
+
+class ProductVariantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVariant
+        fields = ("id", "name", "value", "sku", "price_override", "stock_quantity", "position", "is_active")
+
+
+class PublicProductSerializer(serializers.ModelSerializer):
+    effective_price = serializers.SerializerMethodField()
+    is_on_sale = serializers.SerializerMethodField()
+    stock_available = serializers.SerializerMethodField()
+    images = ProductImageSerializer(many=True, read_only=True)
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
+    category_name = serializers.CharField(source="category.name", read_only=True, default="")
+
+    class Meta:
+        model = Product
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "short_description",
+            "full_description",
+            "product_type",
+            "cover_image_url",
+            "price",
+            "currency",
+            "stock_quantity",
+            "sku",
+            "availability",
+            "is_featured",
+            "published_at",
+            "category",
+            "category_slug",
+            "category_name",
+            "sale_price",
+            "compare_at_price",
+            "sale_start_at",
+            "sale_end_at",
+            "weight_notes",
+            "effective_price",
+            "is_on_sale",
+            "stock_available",
+            "images",
+            "variants",
+        )
+        read_only_fields = fields
+
+    def get_effective_price(self, obj):
+        from apps.products.shop_services import effective_price
+
+        return str(effective_price(obj))
+
+    def get_is_on_sale(self, obj):
+        from apps.products.shop_services import is_product_on_sale
+
+        return is_product_on_sale(obj)
+
+    def get_stock_available(self, obj):
+        from apps.products.shop_services import stock_available
+
+        return stock_available(product=obj)
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderItem
+        fields = (
+            "id",
+            "product",
+            "product_name",
+            "variant_name",
+            "sku",
+            "unit_price",
+            "quantity",
+            "line_total",
+            "image_url",
+        )
+        read_only_fields = fields
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(many=True, read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    fulfilment_method_display = serializers.CharField(
+        source="get_fulfilment_method_display", read_only=True
+    )
+
+    class Meta:
+        model = Order
+        fields = (
+            "id",
+            "order_number",
+            "status",
+            "status_display",
+            "fulfilment_method",
+            "fulfilment_method_display",
+            "customer_name",
+            "phone",
+            "email",
+            "note",
+            "delivery_address",
+            "delivery_city",
+            "delivery_region",
+            "subtotal",
+            "delivery_fee",
+            "total",
+            "currency",
+            "payment_reference",
+            "collection_code",
+            "reservation_expires_at",
+            "status_note",
+            "paid_at",
+            "ready_at",
+            "completed_at",
+            "refunded_at",
+            "created_at",
+            "updated_at",
+            "items",
+        )
+        read_only_fields = fields
+
+
+class OrderTransitionSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Order.Status.choices)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+
+class CollectOrderSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=40, trim_whitespace=True)

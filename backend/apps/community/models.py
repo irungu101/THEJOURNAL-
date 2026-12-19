@@ -12,11 +12,14 @@ class CommunityChannel(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     name = models.CharField(max_length=120)
     kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
+    description = models.TextField(blank=True)
     owner_only_post = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+    is_archived = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ("name",)
+        ordering = ("display_order", "name")
 
     def __str__(self):
         return self.name
@@ -51,6 +54,7 @@ class CommunityMessage(models.Model):
         related_name="community_direct_threads",
     )
     pinned = models.BooleanField(default=False, db_index=True)
+    is_house_rules = models.BooleanField(default=False, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

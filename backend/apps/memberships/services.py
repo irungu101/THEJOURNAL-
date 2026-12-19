@@ -93,6 +93,7 @@ class VerifiedPaymentConfirmation:
     membership_plan_id: int | None = None
     article_id: int | None = None
     product_order_id: int | None = None
+    shop_order_id: int | None = None
     ticket_order_id: int | None = None
     provider_fees: Decimal | None = None
 
@@ -237,10 +238,19 @@ def confirm_payment_transaction(confirmation):
         if payment.related_article_id != confirmation.article_id:
             raise ValueError("Payment confirmation article does not match the transaction.")
     elif payment.transaction_type == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
-        if confirmation.product_order_id is None:
-            raise ValueError("A product confirmation must identify its product order.")
-        if payment.related_product_order_id != confirmation.product_order_id:
-            raise ValueError("Payment confirmation product order does not match the transaction.")
+        if payment.related_shop_order_id:
+            if (
+                confirmation.shop_order_id is not None
+                and payment.related_shop_order_id != confirmation.shop_order_id
+            ):
+                raise ValueError(
+                    "Payment confirmation shop order does not match the transaction."
+                )
+        else:
+            if confirmation.product_order_id is None:
+                raise ValueError("A product confirmation must identify its product order.")
+            if payment.related_product_order_id != confirmation.product_order_id:
+                raise ValueError("Payment confirmation product order does not match the transaction.")
     elif payment.transaction_type == PaymentTransaction.TransactionType.EVENT_TICKET:
         if confirmation.ticket_order_id is None:
             raise ValueError("A ticket confirmation must identify its ticket order.")

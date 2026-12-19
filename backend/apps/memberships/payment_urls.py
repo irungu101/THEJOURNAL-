@@ -10,6 +10,8 @@ from .payment_views import (
     MembershipPaymentVerifyView,
     ProductOrderCheckoutView,
     ProductOrderVerifyView,
+    ShopCheckoutView,
+    ShopPaymentVerifyView,
     RefundRequestView,
     StudioRefundApproveView,
     StudioRefundRejectView,
@@ -48,6 +50,16 @@ urlpatterns = [
         "product/verify/",
         ProductOrderVerifyView.as_view(),
         name="product-purchase-verify",
+    ),
+    path(
+        "shop/initialize/",
+        ShopCheckoutView.as_view(),
+        name="shop-checkout-initialize",
+    ),
+    path(
+        "shop/verify/",
+        ShopPaymentVerifyView.as_view(),
+        name="shop-payment-verify",
     ),
     path(
         "event/initialize/",

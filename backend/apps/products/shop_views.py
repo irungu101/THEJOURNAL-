@@ -1,0 +1,259 @@
+"""Shop public, reader and Studio API views."""
+from __future__ import annotations
+
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsPublicationManager, IsAuthenticatedReader
+from apps.products.models import (
+    Order,
+    Product,
+    ProductImage,
+    ProductVariant,
+    ShopCategory,
+    ShopSettings,
+)
+from apps.products.shop_services import (
+    OrderCollectionError,
+    OrderTransitionError,
+    collect_order_by_code,
+    effective_price,
+    low_stock_products,
+    stock_available,
+    transition_order,
+)
+from apps.products.serializers import (
+    PublicProductSerializer,
+    ShopCategorySerializer,
+    ShopSettingsSerializer,
+    OrderSerializer,
+    OrderTransitionSerializer,
+    CollectOrderSerializer,
+)
+
+
+class ShopPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = "page_size"
+    max_page_size = 48
+
+
+class PublicShopCategoryListView(APIView):
+    def get(self, request):
+        categories = ShopCategory.objects.filter(is_active=True).order_by(
+            "display_order", "name"
+        )
+        return Response(ShopCategorySerializer(categories, many=True).data)
+
+
+class PublicProductListView(APIView):
+    def get(self, request):
+        queryset = Product.objects.filter(
+            status=Product.Status.PUBLISHED,
+            published_at__isnull=False,
+            published_at__lte=timezone.now(),
+        ).select_related("category")
+        category_slug = request.query_params.get("category")
+        if category_slug:
+            queryset = queryset.filter(category__slug=category_slug, category__is_active=True)
+        search = request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(short_description__icontains=search)
+                | Q(description__icontains=search)
+            )
+        sort = request.query_params.get("sort", "newest")
+        if sort == "price_asc":
+            queryset = queryset.order_by("price")
+        elif sort == "price_desc":
+            queryset = queryset.order_by("-price")
+        else:
+            queryset = queryset.order_by("-published_at", "-pk")
+        paginator = ShopPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        serializer = PublicProductSerializer(page, many=True, context={"request": request})
+        return paginator.get_paginated_response(serializer.data)
+
+
+class PublicProductDetailView(APIView):
+    def get(self, request, slug):
+        product = (
+            Product.objects.select_related("category")
+            .prefetch_related("images", "variants")
+            .filter(
+                slug=slug,
+                status=Product.Status.PUBLISHED,
+                published_at__isnull=False,
+                published_at__lte=timezone.now(),
+            )
+            .first()
+        )
+        if product is None:
+            return Response({"detail": "Product not found."}, status=404)
+        serializer = PublicProductSerializer(product, context={"request": request})
+        return Response(serializer.data)
+
+
+class ReaderOrderListView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def get(self, request):
+        orders = Order.objects.filter(reader=request.user).prefetch_related("items")
+        return Response(OrderSerializer(orders, many=True).data)
+
+
+class ReaderOrderDetailView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def get(self, request, pk):
+        order = Order.objects.filter(reader=request.user, pk=pk).prefetch_related("items").first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        return Response(OrderSerializer(order).data)
+
+
+class StudioShopSettingsView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        return Response(ShopSettingsSerializer(ShopSettings.load()).data)
+
+    def patch(self, request):
+        instance = ShopSettings.load()
+        serializer = ShopSettingsSerializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
+class StudioShopCategoryListCreateView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        categories = ShopCategory.objects.all().order_by("display_order", "name")
+        return Response(ShopCategorySerializer(categories, many=True).data)
+
+    def post(self, request):
+        serializer = ShopCategorySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=201)
+
+
+class StudioShopCategoryDetailView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request, pk):
+        category = ShopCategory.objects.filter(pk=pk).first()
+        if category is None:
+            return Response({"detail": "Category not found."}, status=404)
+        return Response(ShopCategorySerializer(category).data)
+
+    def patch(self, request, pk):
+        category = ShopCategory.objects.filter(pk=pk).first()
+        if category is None:
+            return Response({"detail": "Category not found."}, status=404)
+        serializer = ShopCategorySerializer(category, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pk):
+        category = ShopCategory.objects.filter(pk=pk).first()
+        if category is None:
+            return Response({"detail": "Category not found."}, status=404)
+        category.is_active = False
+        category.save(update_fields=("is_active", "updated_at"))
+        return Response(status=204)
+
+
+class StudioShopOrderListView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        queryset = Order.objects.prefetch_related("items").all()
+        status_filter = request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter.upper())
+        search = request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(order_number__icontains=search)
+                | Q(collection_code__icontains=search)
+                | Q(customer_name__icontains=search)
+                | Q(email__icontains=search)
+            )
+        return Response(OrderSerializer(queryset, many=True).data)
+
+
+class StudioShopOrderDetailView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request, pk):
+        order = Order.objects.filter(pk=pk).prefetch_related("items").first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        return Response(OrderSerializer(order).data)
+
+
+class StudioShopOrderTransitionView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, pk):
+        serializer = OrderTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            order = transition_order(
+                pk,
+                serializer.validated_data["status"],
+                serializer.validated_data.get("note", ""),
+            )
+        except OrderTransitionError as error:
+            return Response({"detail": str(error)}, status=400)
+        except Order.DoesNotExist:
+            return Response({"detail": "Order not found."}, status=404)
+        return Response(OrderSerializer(order).data)
+
+
+class StudioCollectOrderView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request):
+        serializer = CollectOrderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            order = collect_order_by_code(serializer.validated_data["code"])
+        except OrderCollectionError as error:
+            return Response({"detail": str(error)}, status=400)
+        return Response(OrderSerializer(order).data)
+
+
+class StudioLowStockView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        threshold = request.query_params.get("threshold")
+        try:
+            threshold = int(threshold) if threshold is not None else None
+        except ValueError:
+            threshold = None
+        products = low_stock_products(threshold)
+        return Response(PublicProductSerializer(products, many=True).data)
+
+
+class StudioResendOrderReceiptView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, pk):
+        order = Order.objects.filter(pk=pk).first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        from apps.products.shop_services import send_order_receipt
+
+        sent = send_order_receipt(order)
+        return Response({"sent": sent})

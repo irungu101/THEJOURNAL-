@@ -52,6 +52,23 @@ class Product(models.Model):
     )
     is_featured = models.BooleanField(default=False, db_index=True)
     published_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # Shop fields. All optional so older products keep working.
+    category = models.ForeignKey(
+        "ShopCategory",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="products",
+    )
+    sale_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    compare_at_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    sale_start_at = models.DateTimeField(null=True, blank=True)
+    sale_end_at = models.DateTimeField(null=True, blank=True)
+    weight_notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -84,6 +101,30 @@ class Product(models.Model):
             errors["availability"] = "Choose a valid availability status."
         if self.status not in self.Status.values:
             errors["status"] = "Choose a valid publication status."
+        if self.sale_price is not None:
+            try:
+                sale = Decimal(str(self.sale_price))
+                base = Decimal(str(self.price))
+                if sale <= 0:
+                    errors["sale_price"] = "Sale price must be more than zero."
+                elif sale != sale.to_integral_value():
+                    errors["sale_price"] = "Enter a whole number of shillings."
+                elif sale >= base:
+                    errors["sale_price"] = "Sale price must be lower than the normal price."
+            except (InvalidOperation, TypeError, ValueError):
+                errors["sale_price"] = "Enter a valid sale price."
+        if self.compare_at_price is not None:
+            try:
+                compare = Decimal(str(self.compare_at_price))
+                base = Decimal(str(self.price))
+                if compare <= base:
+                    errors["compare_at_price"] = (
+                        "Was-price must be higher than the normal price."
+                    )
+            except (InvalidOperation, TypeError, ValueError):
+                errors["compare_at_price"] = "Enter a valid was-price."
+        if self.sale_start_at and self.sale_end_at and self.sale_end_at <= self.sale_start_at:
+            errors["sale_end_at"] = "The sale must end after it starts."
         if errors:
             raise ValidationError(errors)
 
@@ -186,3 +227,177 @@ class ProductOrder(models.Model):
 
     def __str__(self):
         return self.transaction_reference
+
+
+class ShopCategory(models.Model):
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=150, unique=True)
+    description = models.TextField(blank=True)
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("display_order", "name")
+        verbose_name_plural = "shop categories"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name) or "category"
+            slug = base
+            counter = 1
+            while ShopCategory.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image_url = models.CharField(max_length=500)
+    alt_text = models.CharField(max_length=255, blank=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("position", "pk")
+
+    def __str__(self):
+        return f"{self.product} image {self.position}"
+
+
+class ProductVariant(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
+    name = models.CharField(max_length=80, default="Option")
+    value = models.CharField(max_length=120)
+    sku = models.CharField(max_length=100, blank=True, default="")
+    price_override = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    stock_quantity = models.PositiveIntegerField(null=True, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("position", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("product", "name", "value"),
+                name="unique_product_variant_name_value",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.product} - {self.name}: {self.value}"
+
+
+class ShopSettings(models.Model):
+    """Single-row shop settings owned by the publication owner."""
+
+    collection_address = models.TextField(blank=True)
+    collection_hours = models.TextField(blank=True)
+    instructions = models.TextField(blank=True)
+    delivery_enabled = models.BooleanField(default=False)
+    delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    low_stock_threshold = models.PositiveIntegerField(default=3)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "shop settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class OrderSequence(models.Model):
+    year = models.PositiveIntegerField(unique=True)
+    last_value = models.PositiveIntegerField(default=0)
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending payment"
+        PAID = "PAID", "Paid"
+        READY = "READY", "Ready for collection"
+        COLLECTED = "COLLECTED", "Collected"
+        DELIVERED = "DELIVERED", "Delivered"
+        CANCELLED = "CANCELLED", "Cancelled"
+        REFUNDED = "REFUNDED", "Refunded"
+        NEEDS_ATTENTION = "NEEDS_ATTENTION", "Needs attention"
+
+    class FulfilmentMethod(models.TextChoices):
+        COLLECTION = "COLLECTION", "Collection"
+        DELIVERY = "DELIVERY", "Delivery"
+
+    order_number = models.CharField(max_length=32, unique=True)
+    reader = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="shop_orders",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    fulfilment_method = models.CharField(
+        max_length=12,
+        choices=FulfilmentMethod.choices,
+        default=FulfilmentMethod.COLLECTION,
+    )
+    customer_name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=40)
+    email = models.EmailField()
+    note = models.TextField(blank=True)
+    delivery_address = models.CharField(max_length=255, blank=True)
+    delivery_city = models.CharField(max_length=120, blank=True)
+    delivery_region = models.CharField(max_length=120, blank=True)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default="KES")
+    payment_reference = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    collection_code = models.CharField(max_length=16, unique=True)
+    reservation_expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    status_note = models.CharField(max_length=500, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def __str__(self):
+        return self.order_number
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="order_items")
+    variant = models.ForeignKey(
+        ProductVariant, on_delete=models.SET_NULL, null=True, blank=True, related_name="order_items"
+    )
+    product_name = models.CharField(max_length=255)
+    variant_name = models.CharField(max_length=180, blank=True)
+    sku = models.CharField(max_length=100, blank=True)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField(default=1)
+    line_total = models.DecimalField(max_digits=10, decimal_places=2)
+    image_url = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ("pk",)
+
+    def __str__(self):
+        return f"{self.product_name} x {self.quantity}"

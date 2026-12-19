@@ -146,6 +146,7 @@ class PublicationManager(models.Model):
     )
     is_primary_owner = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    can_moderate_community = models.BooleanField(default=False)
     granted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

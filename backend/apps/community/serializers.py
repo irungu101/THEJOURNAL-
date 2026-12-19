@@ -14,7 +14,7 @@ class CommunityChannelSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityChannel
-        fields = ("id", "slug", "name", "kind", "owner_only_post", "unread_count")
+        fields = ("id", "slug", "name", "kind", "description", "owner_only_post", "display_order", "is_archived", "unread_count")
 
 
 class CommunityMessageSerializer(serializers.ModelSerializer):

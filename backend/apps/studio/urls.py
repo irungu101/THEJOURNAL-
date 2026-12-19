@@ -17,6 +17,9 @@ from .views import (
     StudioReaderTransactionListView,
 )
 from apps.events.views import (
+    StudioEventAttendeesView,
+    StudioEventCancelView,
+    StudioEventCheckInView,
     StudioEventDetailView,
     StudioEventListCreateView,
     StudioEventSettlementView,
@@ -30,7 +33,12 @@ from apps.products.views import (
     StudioProductOrderDetailView,
     StudioProductOrderListView,
 )
-from .finance_views import StudioFinancialSummaryView
+from .finance_views import (
+    StudioFinanceDashboardView,
+    StudioFinancialSummaryView,
+    StudioRecordRefundView,
+)
+from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
 from .newsletter_views import (
     StudioNewsletterCampaignListView,
@@ -44,6 +52,7 @@ app_name = "studio"
 
 urlpatterns = [
     path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
+    path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
     path(
         "payments/<int:pk>/reverify/",
@@ -76,6 +85,21 @@ urlpatterns = [
         name="event-settlement",
     ),
     path(
+        "events/<int:event_id>/check-in/",
+        StudioEventCheckInView.as_view(),
+        name="event-check-in",
+    ),
+    path(
+        "events/<int:event_id>/attendees/",
+        StudioEventAttendeesView.as_view(),
+        name="event-attendees",
+    ),
+    path(
+        "events/<int:pk>/cancel/",
+        StudioEventCancelView.as_view(),
+        name="event-cancel",
+    ),
+    path(
         "ticket-orders/",
         StudioTicketOrderListView.as_view(),
         name="ticket-order-list",
@@ -94,6 +118,16 @@ urlpatterns = [
         "financial-summary/",
         StudioFinancialSummaryView.as_view(),
         name="financial-summary",
+    ),
+    path(
+        "finance/",
+        StudioFinanceDashboardView.as_view(),
+        name="finance-dashboard",
+    ),
+    path(
+        "finance/refunds/",
+        StudioRecordRefundView.as_view(),
+        name="finance-refund-record",
     ),
     path("products/",
         StudioProductListCreateView.as_view(),

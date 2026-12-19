@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.permissions import IsAuthenticatedReader, IsPublicationManager
 
-from .models import Event, EventSettlement, EventTicketOrder, TicketType
+from .models import Event, EventSettlement, EventTicketOrder, IssuedTicket, TicketType
 from .serializers import (
     EventSerializer,
     EventSettlementSerializer,
@@ -271,3 +271,101 @@ class PublicEventDetailView(RetrieveAPIView):
         return Event.objects.filter(
             status=Event.Status.PUBLISHED,
         ).prefetch_related("ticket_types")
+
+
+class StudioEventCheckInView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, event_id):
+        from django.utils import timezone
+
+        code = str(request.data.get("code", "")).strip().upper()
+        if not code:
+            return Response({"detail": "Enter a ticket code."}, status=400)
+        ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(
+            event_id=event_id, code=code
+        ).first()
+        if ticket is None:
+            # Allow lookup by code globally then verify event.
+            ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(
+                code=code
+            ).first()
+            if ticket is None or ticket.event_id != event_id:
+                return Response({"detail": "No ticket matches that code for this event."}, status=404)
+        if ticket.checked_in_at is not None:
+            return Response(
+                {
+                    "detail": f"Already checked in at {ticket.checked_in_at.astimezone(timezone.get_current_timezone()).strftime('%d %b %Y, %H:%M')}.",
+                    "checked_in_at": ticket.checked_in_at,
+                },
+                status=409,
+            )
+        ticket.checked_in_at = timezone.now()
+        ticket.save(update_fields=("checked_in_at",))
+        return Response(
+            {
+                "status": "checked_in",
+                "ticket": {
+                    "id": ticket.pk,
+                    "code": ticket.code,
+                    "holder_name": ticket.holder_name,
+                    "ticket_type": ticket.ticket_type.name,
+                    "checked_in_at": ticket.checked_in_at,
+                },
+            }
+        )
+
+
+class StudioEventAttendeesView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request, event_id):
+        event = get_object_or_404(Event, pk=event_id)
+        tickets = IssuedTicket.objects.filter(event=event).select_related("ticket_type", "order")
+        search = request.query_params.get("search", "").strip().lower()
+        if search:
+            tickets = tickets.filter(
+                Q(holder_name__icontains=search) | Q(code__icontains=search)
+            )
+        rows = [
+            {
+                "id": t.pk,
+                "code": t.code,
+                "holder_name": t.holder_name,
+                "ticket_type": t.ticket_type.name,
+                "checked_in_at": t.checked_in_at,
+                "order_number": t.order_id,
+            }
+            for t in tickets.order_by("created_at")
+        ]
+        if request.query_params.get("format") == "csv":
+            import csv
+            from django.http import HttpResponse
+
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = f'attachment; filename="attendees-{event.slug}.csv"'
+            writer = csv.writer(response)
+            writer.writerow(["Code", "Holder", "Ticket type", "Checked in at"])
+            for row in rows:
+                writer.writerow(
+                    [
+                        row["code"],
+                        row["holder_name"],
+                        row["ticket_type"],
+                        row["checked_in_at"].isoformat() if row["checked_in_at"] else "",
+                    ]
+                )
+            return response
+        return Response({"event": event.title, "attendees": rows, "total": len(rows)})
+
+
+class StudioEventCancelView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, pk):
+        event = get_object_or_404(Event, pk=pk)
+        if event.status == Event.Status.ARCHIVED:
+            return Response({"detail": "Event is already cancelled."}, status=409)
+        event.status = Event.Status.ARCHIVED
+        event.save(update_fields=("status", "updated_at"))
+        return Response({"status": "cancelled"})

@@ -49,6 +49,7 @@ class TicketTypeSerializer(serializers.ModelSerializer):
             "sales_start_at",
             "sales_end_at",
             "is_active",
+            "per_order_limit",
             "created_at",
             "updated_at",
         )
@@ -66,6 +67,7 @@ class TicketTypeWriteSerializer(serializers.ModelSerializer):
     )
     quantity_available = serializers.IntegerField(min_value=1)
     currency = serializers.CharField(max_length=3, required=False, default="KES")
+    per_order_limit = serializers.IntegerField(min_value=1, required=False, default=5)
 
     class Meta:
         model = TicketType
@@ -78,6 +80,7 @@ class TicketTypeWriteSerializer(serializers.ModelSerializer):
             "sales_start_at",
             "sales_end_at",
             "is_active",
+            "per_order_limit",
         )
 
     def validate_currency(self, value):

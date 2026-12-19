@@ -1497,3 +1497,148 @@ class StudioRefundRejectView(APIView):
         payment.metadata = metadata
         payment.save(update_fields=("metadata", "updated_at"))
         return Response({"status": "rejected", "payment_id": payment.pk})
+
+
+class ShopCheckoutSerializer(serializers.Serializer):
+    items = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=50)
+    customer = serializers.DictField(required=False, default=dict)
+    fulfilment_method = serializers.CharField(required=False, default="COLLECTION")
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unexpected = set(data) - {"items", "customer", "fulfilment_method"}
+            if unexpected:
+                raise serializers.ValidationError(
+                    {field: "This field is not accepted." for field in sorted(unexpected)}
+                )
+        return super().to_internal_value(data)
+
+
+class ShopCheckoutView(APIView):
+    permission_classes = (IsReaderAccount,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_initialize"
+
+    def post(self, request):
+        from apps.products.shop_services import (
+            ShopError,
+            checkout_cart,
+            fail_pending_shop_order,
+        )
+
+        serializer = ShopCheckoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            validate_paystack_configuration()
+        except PaystackConfigurationError as error:
+            # Allow free carts? Shop totals are always > 0 (whole shillings).
+            return Response({"detail": error.public_message}, status=error.http_status)
+        try:
+            order, payment, amount_subunits, reference = checkout_cart(
+                request.user,
+                data["items"],
+                data.get("customer") or {},
+                data.get("fulfilment_method", "COLLECTION"),
+            )
+        except ShopError as error:
+            return Response({"detail": str(error)}, status=400)
+        try:
+            initialization = initialize_paystack_transaction(
+                email=request.user.email,
+                amount_subunits=amount_subunits,
+                currency=payment.currency,
+                reference=reference,
+                metadata={
+                    "transaction_type": "shop_order",
+                    "internal_reference": reference,
+                    "shop_order_id": order.pk,
+                    "order_number": order.order_number,
+                },
+                callback_url=f"{settings.FRONTEND_URL}/shop-payment/return",
+            )
+        except PaystackError as error:
+            fail_pending_shop_order(payment)
+            return Response({"detail": error.public_message}, status=error.http_status)
+        payment.external_reference = initialization.reference
+        payment.save(update_fields=("external_reference", "updated_at"))
+        return Response(
+            {
+                "status": "initialized",
+                "authorization_url": initialization.authorization_url,
+                "reference": initialization.reference,
+                "access_code": initialization.access_code,
+                "order_number": order.order_number,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ShopPaymentVerifyView(APIView):
+    permission_classes = (IsReaderAccount,)
+
+    def post(self, request):
+        from apps.products.shop_services import (
+            ShopPaymentStateError,
+            ShopPaymentVerificationError,
+            activate_shop_order_from_transaction,
+            fail_pending_shop_order,
+            process_verified_shop_order,
+        )
+
+        rate_limit_response = _payment_verification_rate_limit_response(request)
+        if rate_limit_response is not None:
+            return rate_limit_response
+        serializer = MembershipPaymentVerificationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reference = serializer.validated_data["reference"]
+        payment = PaymentTransaction.objects.select_related(
+            "related_shop_order"
+        ).filter(internal_reference=reference, reader=request.user).first()
+        if payment is None:
+            return Response({"detail": "Payment transaction was not found."}, status=404)
+        if (
+            payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE
+            or payment.related_shop_order_id is None
+        ):
+            return Response({"detail": "This transaction cannot activate a shop order."}, status=400)
+        if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
+            return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.PENDING:
+            try:
+                verified = verify_paystack_transaction(payment.external_reference)
+            except PaystackError as error:
+                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
+            if verified.status in ("pending", "ongoing"):
+                return Response({"status": "pending", "reference": reference}, status=202)
+            if verified.status in ("failed", "abandoned"):
+                fail_pending_shop_order(payment)
+                return Response({"status": "failed", "reference": reference}, status=402)
+            if verified.status != "success":
+                return Response({"status": "verification_unavailable"}, status=502)
+            try:
+                order = process_verified_shop_order(reference, verified, reader_id=request.user.pk)
+            except ShopPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
+                return Response({"status": "verification_mismatch"}, status=502)
+            except (ShopPaymentStateError,):
+                return Response({"status": "activation_pending", "reference": reference}, status=503)
+        else:
+            try:
+                order = process_verified_shop_order(reference, reader_id=request.user.pk)
+            except ShopPaymentVerificationError:
+                mark_payment_mismatch(reference)
+                return Response({"status": "verification_mismatch"}, status=502)
+            except ShopPaymentStateError:
+                return Response({"detail": "This payment cannot activate a shop order."}, status=409)
+        return Response(
+            {
+                "status": "successful",
+                "reference": reference,
+                "order": {
+                    "id": order.pk,
+                    "order_number": order.order_number,
+                    "collection_code": order.collection_code,
+                },
+            }
+        )
