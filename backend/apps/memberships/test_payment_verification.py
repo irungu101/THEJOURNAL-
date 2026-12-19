@@ -434,7 +434,7 @@ class ArticlePurchasePaymentVerificationTests(TestCase):
                 self.assertEqual(response.json()["status"], "verification_mismatch")
                 payment.refresh_from_db()
                 purchase.refresh_from_db()
-                self.assertEqual(payment.status, PaymentTransaction.Status.PENDING)
+                self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
                 self.assertEqual(purchase.status, ArticlePurchase.Status.PENDING)
                 self.assertFalse(self.article.has_full_content_access(self.reader))
 
@@ -637,7 +637,7 @@ class MembershipPaymentVerificationAdditionalTests(TestCase):
 
                 self.assertEqual(response.status_code, 502)
                 payment.refresh_from_db()
-                self.assertEqual(payment.status, PaymentTransaction.Status.PENDING)
+                self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
                 self.assertEqual(Membership.objects.count(), 0)
                 self.assertEqual(Entitlement.objects.count(), 0)
 

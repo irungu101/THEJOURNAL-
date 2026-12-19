@@ -16,6 +16,7 @@ import {
   getArticlePhoto,
   formatArticleDate,
 } from '../features/articles/articleUtils'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 function ArticleDetailPage() {
   const { slug } = useParams()
@@ -50,6 +51,11 @@ function ArticleDetail({ slug }: { slug?: string }) {
       (relatedQuery.data?.results ?? [])
         .map(toArticleCardData),
     [relatedQuery.data],
+  )
+
+  usePageMeta(
+    article?.title ? `${article.title} — The Journal` : 'Article — The Journal',
+    article?.subtitle || 'Read the full story on The Journal.',
   )
 
   if (isAuthLoading || isLoading) {

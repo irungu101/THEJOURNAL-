@@ -15,6 +15,8 @@ export type PaymentTransactionStatus =
   | 'PENDING'
   | 'SUCCESSFUL'
   | 'FAILED'
+  | 'ABANDONED'
+  | 'MISMATCH'
   | 'REFUNDED'
 
 export type PaymentTransactionType =
@@ -209,4 +211,17 @@ export interface TransactionFilters {
   transactionType?: PaymentTransactionType
   page?: number
   pageSize?: number
+}
+
+export type StudioReverifyOutcome =
+  | 'successful'
+  | 'pending'
+  | 'failed'
+  | 'mismatch'
+  | 'ignored'
+  | 'unavailable'
+
+export interface StudioPaymentReverifyResult {
+  outcome: StudioReverifyOutcome
+  payment: CreatorPaymentTransaction
 }

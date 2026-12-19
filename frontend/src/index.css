@@ -113,3 +113,54 @@ html body #QALADESK-bubble:focus-visible {
   outline-offset: 3px;
   box-shadow: 0 0 0 6px var(--color-plum), 0 8px 24px rgba(64, 32, 68, 0.38);
 }
+
+/* QalaDesk widget: light-mode surface, safe areas and small screens.
+   The vendor script sets inline styles, so these rules use !important. */
+html body #QALADESK-bubble {
+  right: calc(18px + env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  color-scheme: light;
+}
+
+html body #QALADESK-iframe-container {
+  max-width: calc(100vw - 16px) !important;
+  max-height: calc(100dvh - 16px) !important;
+  border-radius: 16px !important;
+  background: var(--color-white) !important;
+  color: var(--color-ink) !important;
+  color-scheme: light;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(36, 18, 40, 0.28) !important;
+}
+
+html body #QALADESK-iframe-container iframe {
+  max-width: 100% !important;
+  background: var(--color-white) !important;
+  color-scheme: light;
+}
+
+@media (max-width: 480px) {
+  html body #QALADESK-bubble {
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html body #QALADESK-iframe-container {
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 8px !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 32px) !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .section-wrap {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  html {
+    overflow-x: hidden;
+  }
+}

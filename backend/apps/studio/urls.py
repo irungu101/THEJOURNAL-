@@ -31,6 +31,7 @@ from apps.products.views import (
     StudioProductOrderListView,
 )
 from .finance_views import StudioFinancialSummaryView
+from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
 from .newsletter_views import (
     StudioNewsletterCampaignListView,
     StudioNewsletterSubscriberCreateView,
@@ -43,6 +44,12 @@ app_name = "studio"
 
 urlpatterns = [
     path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
+    path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
+    path(
+        "payments/<int:pk>/reverify/",
+        StudioPaymentReverifyView.as_view(),
+        name="payment-reverify",
+    ),
     path(
         "events/",
         StudioEventListCreateView.as_view(),

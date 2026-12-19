@@ -1,6 +1,7 @@
 // TODO(owner): Have this document reviewed by a qualified Kenyan legal
 // professional before relying on it for live commercial operations.
 import { Link } from 'react-router-dom'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './LegalPages.css'
 
 interface LegalPageProps {
@@ -11,6 +12,7 @@ interface LegalPageProps {
 }
 
 function LegalPage({ eyebrow, title, updated, children }: LegalPageProps) {
+  usePageMeta(`${title} — The Journal`, `${title} for The Journal.`)
   return (
     <article className="legal-page section-wrap">
       <header className="legal-header">

@@ -56,11 +56,11 @@ function renderForm() {
 beforeEach(() => {
   mocks.createArticle.mockReset()
   mocks.updateArticle.mockReset()
-  mocks.createArticle.mockResolvedValue({})
+  mocks.createArticle.mockResolvedValue({ id: 77, slug: 'a-scheduled-story' })
 })
 
 describe('StudioArticleFormPage', () => {
-  it('saves an article with configured individual price, schedule and selected cover', async () => {
+  it('saves a paid scheduled story with whole KES price, access period and cover', async () => {
     renderForm()
 
     fireEvent.change(screen.getByLabelText(/Title/), {
@@ -73,23 +73,26 @@ describe('StudioArticleFormPage', () => {
     fireEvent.change(screen.getByLabelText('Paragraph 1'), {
       target: { value: 'Opening preview text' },
     })
-    fireEvent.change(screen.getByLabelText('Access type'), {
-      target: { value: 'ONE_TIME_PURCHASE' },
-    })
-    fireEvent.change(screen.getByLabelText(/Individual article price/), {
-      target: { value: '250.00' },
-    })
-    fireEvent.change(screen.getByLabelText('Currency'), {
-      target: { value: 'NGN' },
-    })
     fireEvent.change(screen.getByLabelText('Choose an image from the editorial library'), {
       target: { value: '/images/editorial/photos/hero-640.jpg' },
+    })
+    fireEvent.change(screen.getByLabelText('Access'), {
+      target: { value: 'PAID' },
+    })
+    fireEvent.change(screen.getByLabelText(/Price \(KES\)/), {
+      target: { value: '250' },
+    })
+    fireEvent.change(screen.getByLabelText(/Access period/), {
+      target: { value: '30' },
+    })
+    fireEvent.change(screen.getByLabelText('Status'), {
+      target: { value: 'SCHEDULED' },
     })
     const scheduledDate = new Date(Date.now() + 60 * 60 * 1000)
     const scheduledLocal = new Date(
       scheduledDate.getTime() - scheduledDate.getTimezoneOffset() * 60_000,
     ).toISOString().slice(0, 16)
-    fireEvent.change(screen.getByLabelText(/Scheduled publication time/), {
+    fireEvent.change(screen.getByLabelText(/Schedule date and time/), {
       target: { value: scheduledLocal },
     })
 
@@ -103,13 +106,54 @@ describe('StudioArticleFormPage', () => {
       title: 'A scheduled story',
       category: 'test-category',
       accessType: 'ONE_TIME_PURCHASE',
-      price: '250.00',
-      currency: 'NGN',
+      price: '250',
+      currency: 'KES',
+      accessDurationDays: 30,
       status: 'SCHEDULED',
       featuredImageUrl: '/images/editorial/photos/hero-640.jpg',
       imageCaption: expect.stringContaining('woman'),
     })
     expect(Date.parse(payload.scheduledAt)).toBeGreaterThan(Date.now())
     expect(payload.content[0].text).toBe('Opening preview text')
+    expect(payload.previewBoundary).toBe(payload.content[0].id)
+  })
+
+  it('shows inline validation for a price below KES 10 or with cents', async () => {
+    renderForm()
+    fireEvent.change(screen.getByLabelText(/Title/), {
+      target: { value: 'Too cheap' },
+    })
+    fireEvent.change(screen.getByLabelText(/Category/), {
+      target: { value: 'test-category' },
+    })
+    fireEvent.change(screen.getByLabelText('Access'), {
+      target: { value: 'PAID' },
+    })
+    fireEvent.change(screen.getByLabelText(/Price \(KES\)/), {
+      target: { value: '9' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('The minimum price is KES 10.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Price \(KES\)/), {
+      target: { value: '100.5' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(
+      await screen.findByText('Enter a whole number of shillings, with no cents.'),
+    ).toBeInTheDocument()
+    expect(mocks.createArticle).not.toHaveBeenCalled()
+  })
+
+  it('opens More options for excerpt, tags and SEO fields', () => {
+    renderForm()
+    const toggle = screen.getByRole('button', { name: /More options/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('SEO title')).toBeInTheDocument()
+    expect(screen.getByLabelText('SEO description')).toBeInTheDocument()
+    expect(screen.getByLabelText('Test tag')).toBeInTheDocument()
+    expect(screen.getByText(/words ·/)).toBeInTheDocument()
   })
 })

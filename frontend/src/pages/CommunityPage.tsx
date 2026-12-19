@@ -30,6 +30,7 @@ import {
   useCommunityChannels,
   useCommunityStatus,
 } from '../features/community/communityQueries'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './CommunityPage.css'
 
 function nairobiTime(value: string): string {
@@ -387,6 +388,10 @@ function MessageRow({
 }
 
 function CommunityPage() {
+  usePageMeta(
+    'Community — The Journal',
+    'A members’ community for thoughtful conversation with the creator and other readers.',
+  )
   const { isLoading: authLoading, user } = useAuth()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()

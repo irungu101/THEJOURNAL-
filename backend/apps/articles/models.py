@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -42,12 +43,14 @@ class Tag(models.Model):
 
 class ArticleQuerySet(models.QuerySet):
     def published(self):
-        from django.utils import timezone
-
         now = timezone.now()
         return self.filter(
-            status=Article.Status.PUBLISHED,
-            published_at__lte=now,
+            Q(status=Article.Status.PUBLISHED, published_at__lte=now)
+            | Q(
+                status=Article.Status.SCHEDULED,
+                scheduled_at__isnull=False,
+                scheduled_at__lte=now,
+            )
         )
 
     def publicly_accessible(self):
@@ -179,6 +182,15 @@ class Article(models.Model):
     def get_absolute_url(self):
         return reverse("articles:article-detail", kwargs={"slug": self.slug})
 
+    def effective_status(self):
+        if (
+            self.status == Article.Status.SCHEDULED
+            and self.scheduled_at is not None
+            and self.scheduled_at <= timezone.now()
+        ):
+            return Article.Status.PUBLISHED
+        return self.status
+
     def calculate_reading_time(self):
         import json
 
@@ -221,7 +233,7 @@ class Article(models.Model):
         if user is None or not user.is_authenticated:
             user = None
 
-        if self.status != Article.Status.PUBLISHED or self.status == Article.Status.ARCHIVED:
+        if self.effective_status() != Article.Status.PUBLISHED or self.status == Article.Status.ARCHIVED:
             from apps.accounts.permissions import is_publication_manager
             if is_publication_manager(user):
                 return True

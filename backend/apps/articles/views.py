@@ -49,6 +49,10 @@ class CategoryListView(ListAPIView):
                 filter=Q(
                     articles__status=Article.Status.PUBLISHED,
                     articles__published_at__lte=timezone.now(),
+                )
+                | Q(
+                    articles__status=Article.Status.SCHEDULED,
+                    articles__scheduled_at__lte=timezone.now(),
                 ),
                 distinct=True,
             )
@@ -68,6 +72,10 @@ class CategoryDetailView(RetrieveAPIView):
                 filter=Q(
                     articles__status=Article.Status.PUBLISHED,
                     articles__published_at__lte=timezone.now(),
+                )
+                | Q(
+                    articles__status=Article.Status.SCHEDULED,
+                    articles__scheduled_at__lte=timezone.now(),
                 ),
                 distinct=True,
             )
@@ -154,8 +162,14 @@ class ArticleDetailView(RetrieveAPIView):
             queryset = Article.objects.for_creator(user)
         elif user is not None:
             # Archived articles stay readable for readers who bought them.
+            now = timezone.now()
             queryset = Article.objects.filter(
-                Q(status=Article.Status.PUBLISHED, published_at__lte=timezone.now())
+                Q(status=Article.Status.PUBLISHED, published_at__lte=now)
+                | Q(
+                    status=Article.Status.SCHEDULED,
+                    scheduled_at__isnull=False,
+                    scheduled_at__lte=now,
+                )
                 | Q(
                     purchases__reader=user,
                     purchases__status="SUCCESSFUL",
@@ -227,9 +241,17 @@ class CommunityDiscussionListView(ListAPIView):
             ArticleComment.objects.filter(
                 status=ArticleComment.Status.PUBLISHED,
                 parent__isnull=True,
-                article__status=Article.Status.PUBLISHED,
-                article__published_at__lte=timezone.now(),
                 article__access_type=Article.AccessType.FREE,
+            )
+            .filter(
+                Q(
+                    article__status=Article.Status.PUBLISHED,
+                    article__published_at__lte=timezone.now(),
+                )
+                | Q(
+                    article__status=Article.Status.SCHEDULED,
+                    article__scheduled_at__lte=timezone.now(),
+                )
             )
             .annotate(
                 reply_count=Count(

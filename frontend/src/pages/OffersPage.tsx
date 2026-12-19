@@ -2,9 +2,11 @@ import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react
 import { useState } from 'react'
 import PublicPromotionCard from '../components/common/PublicPromotionCard'
 import { usePublicPromotions } from '../features/promotions/promotionQueries'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './OffersPage.css'
 
 function OffersPage() {
+  usePageMeta('Offers — The Journal', 'Books, events and other creator-owned offerings from The Journal.')
   const [page, setPage] = useState(1)
   const promotionsQuery = usePublicPromotions('OFFERS', true, page)
   const promotions = promotionsQuery.data?.results ?? []

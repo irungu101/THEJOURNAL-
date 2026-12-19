@@ -81,6 +81,7 @@ const articleRequestFieldNames: Record<string, string> = {
   accessType: 'access_type',
   price: 'price',
   currency: 'currency',
+  accessDurationDays: 'access_duration_days',
   seoTitle: 'seo_title',
   seoDescription: 'seo_description',
   scheduledAt: 'scheduled_at',

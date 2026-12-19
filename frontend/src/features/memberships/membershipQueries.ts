@@ -12,6 +12,8 @@ import type {
   MembershipPaymentVerification,
   TransactionFilters,
   ReaderArticlePurchase,
+  StudioPaymentReverifyResult,
+  CreatorPaymentTransaction,
 } from './membershipTypes'
 
 export const membershipQueryKeys = {
@@ -33,6 +35,8 @@ export const membershipQueryKeys = {
     ['creator', 'purchases', filters] as const,
   creatorTransactions: (filters: TransactionFilters = {}) =>
     ['creator', 'transactions', filters] as const,
+  studioPayments: (filters: TransactionFilters = {}) =>
+    ['studio', 'payments', filters] as const,
 }
 
 export function usePublicMembershipPlans() {
@@ -160,6 +164,33 @@ export function useCreatorTransactions(
     enabled,
   })
 }
+
+export function useStudioPayments(
+  filters: TransactionFilters = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: membershipQueryKeys.studioPayments(filters),
+    queryFn: () => membershipApi.getStudioPayments(filters),
+    enabled,
+  })
+}
+
+export function useReverifyStudioPayment() {
+  const queryClient = useQueryClient()
+  return useMutation<StudioPaymentReverifyResult, Error, number>({
+    mutationFn: (id) => membershipApi.reverifyStudioPayment(id),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['studio', 'payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator'] }),
+        queryClient.invalidateQueries({ queryKey: ['studio', 'finance'] }),
+      ])
+    },
+  })
+}
+
+export type { CreatorPaymentTransaction }
 
 function invalidatePlanQueries(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([

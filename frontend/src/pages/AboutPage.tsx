@@ -1,7 +1,12 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 function AboutPage() {
+  usePageMeta(
+    'About — The Journal',
+    'An independent publication built around opinion-led writing and the conversations that grow from it.',
+  )
   return (
     <>
       <section className="page-heading">

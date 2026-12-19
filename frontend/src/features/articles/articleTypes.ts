@@ -129,6 +129,8 @@ export interface ArticleDetailEntry {
   updated_at: string
   is_featured: boolean
   reading_time_minutes: number
+  buyers_count?: number
+  total_earnings?: string
 }
 
 export interface ArticleComment {
@@ -205,6 +207,7 @@ interface ArticleWritePayload {
   accessType?: ArticleAccessType
   price?: string | null
   currency?: string
+  accessDurationDays?: number | null
   seoTitle?: string
   seoDescription?: string
   scheduledAt?: string | null

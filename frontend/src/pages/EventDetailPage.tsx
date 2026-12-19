@@ -10,6 +10,7 @@ import {
   usePublicEvent,
 } from '../features/events/eventQueries'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioEvents.css'
 
 function formatEventDate(value: string | null, timezone: string) {
@@ -44,6 +45,7 @@ function formatPrice(price: string, currency: string) {
 }
 
 function EventDetailPage() {
+  usePageMeta('Event — The Journal', 'Event details and tickets from The Journal.')
   const { slug } = useParams()
   const location = useLocation()
   const { user } = useAuth()

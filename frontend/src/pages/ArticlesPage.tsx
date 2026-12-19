@@ -5,8 +5,13 @@ import ArticleCard from '../components/common/ArticleCard'
 import FeaturedArticle from '../components/common/FeaturedArticle'
 import { useArticles, useCategories } from '../features/articles/articleQueries'
 import { toArticleCardData } from '../features/articles/articleUtils'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 function ArticlesPage() {
+  usePageMeta(
+    'Articles — The Journal',
+    'Read essays, criticism and opinion from The Journal.',
+  )
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQuery = searchParams.get('search') ?? ''
   const categoryParam = searchParams.get('category') ?? ''

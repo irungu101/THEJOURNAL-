@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { usePublicEvents } from '../features/events/eventQueries'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioEvents.css'
 
 function formatEventDate(value: string, timezone: string) {
@@ -21,6 +22,7 @@ function formatEventDate(value: string, timezone: string) {
 }
 
 function EventsPage() {
+  usePageMeta('Events — The Journal', 'Readings, workshops and live conversations from The Journal.')
   const eventsQuery = usePublicEvents(1)
   const events = eventsQuery.data?.results ?? []
 

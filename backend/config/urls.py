@@ -14,6 +14,9 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+import re
+
+from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path, re_path
@@ -26,12 +29,17 @@ def health(request):
     return HttpResponse("ok")
 
 
+ADMIN_PATH = settings.ADMIN_URL_PATH
+FRONTEND_EXCLUDE = (
+    f"(?!api/|{re.escape(ADMIN_PATH)}|static/|assets/|health|sitemap\.xml|robots\.txt)"
+)
+
 urlpatterns = [
     path("health", health, name="health"),
     path("health/", health),
     path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots"),
-    path("admin/", admin.site.urls),
+    path(f"{ADMIN_PATH}/", admin.site.urls),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/newsletter/", include("apps.studio.newsletter_urls")),
     path("api/v1/payments/", include("apps.memberships.payment_urls")),
@@ -44,7 +52,7 @@ urlpatterns = [
     path("api/v1/", include("apps.articles.urls")),
     path("api/", include("apps.core.urls")),
     re_path(
-        r"^(?!api/|admin/|static/|assets/|health|sitemap\.xml|robots\.txt).*$",
+        rf"^{FRONTEND_EXCLUDE}.*$",
         FrontendAppView.as_view(),
         name="frontend-app",
     ),

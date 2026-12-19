@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from rest_framework import serializers, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import MembershipPlan, PaymentTransaction
@@ -39,6 +40,7 @@ from .services import (
     fail_pending_article_purchase_payment,
     fail_pending_membership_payment,
     generate_internal_reference,
+    mark_payment_mismatch,
     process_verified_article_purchase,
     process_verified_membership_payment,
 )
@@ -154,6 +156,8 @@ class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
 
 class ArticlePurchasePaymentInitializeView(APIView):
     permission_classes = (IsReaderAccount,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_initialize"
 
     def post(self, request):
         serializer = ArticlePurchasePaymentInitializeSerializer(data=request.data)
@@ -453,6 +457,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         except ArticlePurchasePaymentVerificationError:
+            mark_payment_mismatch(reference)
             return Response(
                 {
                     "status": "verification_mismatch",
@@ -489,6 +494,8 @@ class ArticlePurchasePaymentVerifyView(APIView):
 
 class MembershipPaymentInitializeView(APIView):
     permission_classes = (IsReaderAccount,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_initialize"
 
     def post(self, request):
         serializer = MembershipPaymentInitializeSerializer(data=request.data)
@@ -762,6 +769,7 @@ class MembershipPaymentVerifyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         except MembershipPaymentVerificationError:
+            mark_payment_mismatch(internal_reference, provider_verification)
             return Response(
                 {
                     "status": "verification_mismatch",
@@ -799,6 +807,8 @@ class MembershipPaymentVerifyView(APIView):
 
 class ProductOrderCheckoutView(APIView):
     permission_classes = (IsReaderAccount,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_initialize"
 
     def post(self, request):
         from apps.products.services import (
@@ -927,6 +937,7 @@ class ProductOrderVerifyView(APIView):
             try:
                 order = process_verified_product_order(reference, verified, reader_id=request.user.pk)
             except ProductPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
                 return Response({"status": "verification_mismatch"}, status=502)
             except (ProductPaymentStateError, ProductOutOfStock, ProductCheckoutError, DatabaseError):
                 return Response({"status": "activation_pending", "reference": reference}, status=503)
@@ -934,6 +945,7 @@ class ProductOrderVerifyView(APIView):
             try:
                 order = process_verified_product_order(reference, reader_id=request.user.pk)
             except ProductPaymentVerificationError:
+                mark_payment_mismatch(reference)
                 return Response({"status": "verification_mismatch"}, status=502)
             except (ProductPaymentStateError, ProductOutOfStock):
                 return Response({"status": "activation_pending"}, status=503)
@@ -959,6 +971,8 @@ class ProductOrderVerifyView(APIView):
 
 class EventTicketCheckoutView(APIView):
     permission_classes = (IsReaderAccount,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_initialize"
 
     def post(self, request):
         from apps.events.services import (
@@ -1072,6 +1086,7 @@ class EventTicketVerifyView(APIView):
             try:
                 order = process_verified_event_ticket_order(reference, verified, reader_id=request.user.pk)
             except TicketPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
                 return Response({"status": "verification_mismatch"}, status=502)
             except (TicketPaymentStateError, TicketSoldOut, DatabaseError):
                 return Response({"status": "activation_pending", "reference": reference}, status=503)
@@ -1079,6 +1094,7 @@ class EventTicketVerifyView(APIView):
             try:
                 order = process_verified_event_ticket_order(reference, reader_id=request.user.pk)
             except TicketPaymentVerificationError:
+                mark_payment_mismatch(reference)
                 return Response({"status": "verification_mismatch"}, status=502)
             except TicketPaymentStateError:
                 return Response({"detail": "This payment cannot activate event tickets."}, status=409)
@@ -1287,6 +1303,7 @@ def paystack_webhook(request):
         ProductPaymentVerificationError,
         TicketPaymentVerificationError,
     ):
+        mark_payment_mismatch(reference, verified)
         return JsonResponse({"status": "ignored"})
     except (DatabaseError, ValueError):
         return JsonResponse(

@@ -91,6 +91,9 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "ALLOWED_HOSTS must contain explicit hostnames and cannot use '*'."
@@ -278,6 +281,8 @@ REST_FRAMEWORK = {
         "account_password_reset_confirm": "10/hour",
         "newsletter_subscribe": "5/hour",
         "newsletter_action": "10/hour",
+        "payment_initialize": "30/hour",
+        "studio_payment_reverify": "60/hour",
     },
 }
 
@@ -311,10 +316,24 @@ if DEBUG and frontend_origin.hostname in {"localhost", "127.0.0.1"}:
         f"{frontend_origin.scheme}://{loopback_alias}{port_suffix}"
     )
 
+FRONTEND_HOST = frontend_origin.hostname or ""
+if FRONTEND_HOST and FRONTEND_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(FRONTEND_HOST)
+
 CORS_ALLOWED_ORIGINS = FRONTEND_ORIGINS
 CORS_ALLOW_CREDENTIALS = True
 CORS_URLS_REGEX = r"^/api/.*$"
-CSRF_TRUSTED_ORIGINS = FRONTEND_ORIGINS
+CSRF_TRUSTED_ORIGINS = list(FRONTEND_ORIGINS)
+if RENDER_EXTERNAL_HOSTNAME:
+    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
+
+# Path of the Django admin. Change it with ADMIN_URL_PATH if needed; the
+# default keeps the existing /admin/ path working.
+ADMIN_URL_PATH = os.getenv("ADMIN_URL_PATH", "admin/").strip().strip("/") or "admin"
+if any(char in ADMIN_URL_PATH for char in "/\\ ."):
+    raise ImproperlyConfigured("ADMIN_URL_PATH must be a single URL segment.")
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"

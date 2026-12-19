@@ -8,9 +8,14 @@ import { editorialPhotos } from '../features/articles/photos'
 import { useArticles } from '../features/articles/articleQueries'
 import { toArticleCardData } from '../features/articles/articleUtils'
 import { usePublicPromotions } from '../features/promotions/promotionQueries'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './HomePagePromotions.css'
 
 function HomePage() {
+  usePageMeta(
+    'The Journal — A space for the in-between',
+    'Thoughtful writing and good conversation, gathered in one place.',
+  )
   const articlesQuery = useArticles({ pageSize: 12, ordering: '-published_at' })
   const articleCards = (articlesQuery.data?.results ?? []).map(toArticleCardData)
   const featuredStory =

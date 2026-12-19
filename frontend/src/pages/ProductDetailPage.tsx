@@ -14,6 +14,7 @@ import type {
   ProductType,
 } from '../features/products/productTypes'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
@@ -36,6 +37,7 @@ function formatPrice(price: string, currency: string) {
 }
 
 function ProductDetailPage() {
+  usePageMeta('Product — The Journal', 'Product details and checkout from The Journal.')
   const { slug } = useParams()
   const location = useLocation()
   const { user } = useAuth()

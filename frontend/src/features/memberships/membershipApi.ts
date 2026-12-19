@@ -15,6 +15,7 @@ import type {
   ReaderEntitlement,
   ReaderMembership,
   ReaderPaymentTransaction,
+  StudioPaymentReverifyResult,
   TransactionFilters,
 } from './membershipTypes'
 
@@ -507,5 +508,30 @@ export const membershipApi = {
       })}`,
     )
     return mapPage(response, mapTransaction)
+  },
+
+  async getStudioPayments(
+    filters: TransactionFilters = {},
+  ): Promise<PaginatedResponse<CreatorPaymentTransaction>> {
+    const response = await getJson<PaginatedResponseData<CreatorPaymentTransactionResponse>>(
+      `/studio/payments/${buildQuery({
+        status: filters.status,
+        transaction_type: filters.transactionType,
+        page: filters.page,
+        page_size: filters.pageSize,
+      })}`,
+    )
+    return mapPage(response, mapTransaction)
+  },
+
+  async reverifyStudioPayment(id: number): Promise<StudioPaymentReverifyResult> {
+    const response = await postJson<{
+      outcome: StudioPaymentReverifyResult['outcome']
+      payment: CreatorPaymentTransactionResponse
+    }>(`/studio/payments/${id}/reverify/`, {})
+    return {
+      outcome: response.outcome,
+      payment: mapTransaction(response.payment),
+    }
   },
 }

@@ -2,6 +2,7 @@ import { ArrowRight, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { usePublicProducts } from '../features/products/productQueries'
 import type { ProductType } from '../features/products/productTypes'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
@@ -24,6 +25,7 @@ function formatPrice(price: string, currency: string) {
 }
 
 function ProductsPage() {
+  usePageMeta('Products — The Journal', 'Books, editions, digital downloads and services from The Journal.')
   const productsQuery = usePublicProducts(1)
   const products = productsQuery.data?.results ?? []
 

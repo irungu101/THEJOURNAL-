@@ -342,7 +342,7 @@ class PaystackWebhookEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ignored"})
         self.payment.refresh_from_db()
-        self.assertEqual(self.payment.status, PaymentTransaction.Status.PENDING)
+        self.assertEqual(self.payment.status, PaymentTransaction.Status.MISMATCH)
         self.assertEqual(Membership.objects.count(), 0)
         self.assertEqual(Entitlement.objects.count(), 0)
 
@@ -545,7 +545,7 @@ class PaystackWebhookEndpointTests(TestCase):
         self.assertEqual(response.json(), {"status": "ignored"})
         payment.refresh_from_db()
         purchase.refresh_from_db()
-        self.assertEqual(payment.status, PaymentTransaction.Status.PENDING)
+        self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
         self.assertEqual(purchase.status, ArticlePurchase.Status.PENDING)
         self.assertFalse(article.has_full_content_access(self.reader))
         self.assertFalse(Entitlement.objects.exists())

@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from urllib.parse import urlsplit
 
 from django.utils import timezone
@@ -47,7 +48,17 @@ def validate_article_pricing(attrs, instance=None):
         instance.access_type if instance else Article.AccessType.FREE,
     )
     price = attrs.get("price", instance.price if instance else None)
-    currency = attrs.get("currency", instance.currency if instance else "USD")
+    currency = attrs.get("currency", instance.currency if instance else "KES")
+    duration = attrs.get(
+        "access_duration_days",
+        instance.access_duration_days if instance else None,
+    )
+
+    if "access_duration_days" in attrs or instance is None:
+        if duration not in (None, 7, 30, 90):
+            raise serializers.ValidationError(
+                {"access_duration_days": "Choose 7, 30, 90 days or lifetime access."}
+            )
 
     if access_type in PURCHASABLE_ACCESS_TYPES:
         if price is None:
@@ -55,6 +66,21 @@ def validate_article_pricing(attrs, instance=None):
                 {"price": "Set a price for articles that allow individual purchase."}
             )
         normalized_currency = currency.strip().upper()
+        try:
+            decimal_price = Decimal(str(price))
+        except Exception:
+            raise serializers.ValidationError(
+                {"price": "Enter a valid price."}
+            ) from None
+        if normalized_currency == "KES":
+            if decimal_price != decimal_price.to_integral_value():
+                raise serializers.ValidationError(
+                    {"price": "Enter a whole number of shillings, with no cents."}
+                )
+            if decimal_price < Decimal("10"):
+                raise serializers.ValidationError(
+                    {"price": "The minimum price is KES 10."}
+                )
         try:
             amount_to_paystack_subunits(price, normalized_currency)
         except PaystackError:
@@ -74,6 +100,7 @@ def validate_article_pricing(attrs, instance=None):
             {"price": "A price is only available for access types that allow individual purchase."}
         )
     attrs["price"] = None
+    attrs["access_duration_days"] = None
     return attrs
 
 
@@ -133,6 +160,10 @@ class ArticleListSerializer(serializers.ModelSerializer):
     category = ArticleCategorySerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
     reading_time_minutes = serializers.IntegerField(read_only=True)
+    status = serializers.SerializerMethodField()
+
+    def get_status(self, obj):
+        return obj.effective_status()
 
     class Meta:
         model = Article
@@ -164,6 +195,10 @@ class ArticleDetailSerializer(serializers.ModelSerializer):
     tags = TagSerializer(many=True, read_only=True)
     content = serializers.SerializerMethodField()
     has_full_content_access = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+
+    def get_status(self, obj):
+        return obj.effective_status()
     reading_time_minutes = serializers.IntegerField(read_only=True)
     required_membership_plan = serializers.SlugRelatedField(
         slug_field="slug",
@@ -190,6 +225,7 @@ class ArticleDetailSerializer(serializers.ModelSerializer):
             "access_type",
             "price",
             "currency",
+            "access_duration_days",
             "seo_title",
             "seo_description",
             "published_at",
@@ -248,6 +284,7 @@ class ArticleCreateSerializer(serializers.ModelSerializer):
             "access_type",
             "price",
             "currency",
+            "access_duration_days",
             "seo_title",
             "seo_description",
             "scheduled_at",
@@ -339,6 +376,7 @@ class ArticleUpdateSerializer(serializers.ModelSerializer):
             "access_type",
             "price",
             "currency",
+            "access_duration_days",
             "seo_title",
             "seo_description",
             "scheduled_at",
@@ -444,13 +482,37 @@ class ArticleManageListSerializer(serializers.ModelSerializer):
 class ArticleManageDetailSerializer(ArticleDetailSerializer):
     scheduled_at = serializers.DateTimeField(read_only=True, allow_null=True)
     preview_boundary = serializers.CharField(read_only=True, allow_blank=True)
+    buyers_count = serializers.SerializerMethodField()
+    total_earnings = serializers.SerializerMethodField()
 
     class Meta(ArticleDetailSerializer.Meta):
         fields = ArticleDetailSerializer.Meta.fields + (
             "scheduled_at",
             "preview_boundary",
+            "buyers_count",
+            "total_earnings",
         )
         read_only_fields = fields
+
+    def _paid_purchases(self, obj):
+        from apps.memberships.models import ArticlePurchase
+
+        return ArticlePurchase.objects.filter(
+            article=obj,
+            status=ArticlePurchase.Status.SUCCESSFUL,
+            is_complimentary=False,
+            payment_transactions__status="SUCCESSFUL",
+            payment_transactions__refunded_at__isnull=True,
+        ).distinct()
+
+    def get_buyers_count(self, obj):
+        return self._paid_purchases(obj).values("reader_id").distinct().count()
+
+    def get_total_earnings(self, obj):
+        from django.db.models import Sum
+
+        total = self._paid_purchases(obj).aggregate(total=Sum("amount"))["total"]
+        return f"{(total or Decimal('0.00')):.2f}"
 
 
 class ArticleCommentSerializer(serializers.ModelSerializer):

@@ -12,6 +12,7 @@ import {
 import type { MembershipPlan } from '../features/memberships/membershipTypes'
 import { formatMembershipAmount } from '../features/memberships/membershipUtils'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './MembershipExperience.css'
 
 function billingIntervalLabel(value: MembershipPlan['billingInterval']) {
@@ -19,6 +20,10 @@ function billingIntervalLabel(value: MembershipPlan['billingInterval']) {
 }
 
 function MembershipPage() {
+  usePageMeta(
+    'Membership — The Journal',
+    'Choose a one-time membership pass to support The Journal and read members-only writing.',
+  )
   const { isLoading: isAuthLoading, user } = useAuth()
   const [searchParams] = useSearchParams()
   const plansQuery = usePublicMembershipPlans()

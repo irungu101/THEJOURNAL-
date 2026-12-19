@@ -150,6 +150,8 @@ class ArticlePurchase(models.Model):
         PENDING = "PENDING", "Pending"
         SUCCESSFUL = "SUCCESSFUL", "Successful"
         FAILED = "FAILED", "Failed"
+        ABANDONED = "ABANDONED", "Abandoned"
+        MISMATCH = "MISMATCH", "Amount mismatch"
         REFUNDED = "REFUNDED", "Refunded"
         REVOKED = "REVOKED", "Revoked"
 
@@ -243,6 +245,8 @@ class PaymentTransaction(models.Model):
         PENDING = "PENDING", "Pending"
         SUCCESSFUL = "SUCCESSFUL", "Successful"
         FAILED = "FAILED", "Failed"
+        ABANDONED = "ABANDONED", "Abandoned"
+        MISMATCH = "MISMATCH", "Amount mismatch"
         REFUNDED = "REFUNDED", "Refunded"
 
     reader = models.ForeignKey(

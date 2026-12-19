@@ -17,6 +17,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
+import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioLayout.css'
 
 interface StudioNavigationItem {
@@ -52,6 +53,7 @@ const navigation: StudioNavigationItem[] = [
 ]
 
 function StudioLayout() {
+  usePageMeta('Studio — The Journal', 'Manage stories, payments and readers for The Journal.')
   const { logout, user } = useAuth()
   const navigate = useNavigate()
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)

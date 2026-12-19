@@ -1,13 +1,14 @@
 import {
   ArrowLeft,
+  Check,
+  ChevronDown,
   Eye,
   LoaderCircle,
   Save,
   Send,
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import ArticleContentEditor from '../features/articles/components/ArticleContentEditor'
 import {
   useCategories,
@@ -26,58 +27,36 @@ import type {
 } from '../features/articles/articleTypes'
 import { withArticleBlockIds } from '../features/articles/articleContentUtils'
 import { editorialPhotos } from '../features/articles/photos'
-import { getJson, ApiError } from '../features/auth/apiClient'
+import { ApiError } from '../features/auth/apiClient'
+import {
+  formatMembershipAmount,
+  formatMembershipDate,
+} from '../features/memberships/membershipUtils'
 import './StudioArticles.css'
 
-interface MembershipPlan {
-  name: string
-  slug: string
-  price: string
-  currency: string
-  billing_interval: string
-}
+type AccessMode = 'FREE' | 'PAID'
+type AccessPeriod = '7' | '30' | '90' | 'lifetime'
 
-interface ArticleFormValues {
-  title: string
-  slug: string
-  subtitle: string
-  category: string
-  tags: string[]
-  featuredImageUrl: string
-  imageCaption: string
-  imageAttribution: string
-  seoTitle: string
-  seoDescription: string
-  isFeatured: boolean
-  status: ArticlePublicationStatus
-  accessType: ArticleAccessType
-  price: string
-  currency: string
-  scheduledAt: string | null
-  previewBoundary: string
-  requiredMembershipPlan: string
-}
-
-const accessOptions: Array<{ value: ArticleAccessType; label: string }> = [
-  { value: 'FREE', label: 'Free' },
-  { value: 'REGISTERED', label: 'Registered readers' },
-  { value: 'METERED_PREVIEW', label: 'Metered preview' },
-  { value: 'ONE_TIME_PURCHASE', label: 'One-time purchase' },
-  { value: 'MEMBERS_ONLY', label: 'Members only' },
-  { value: 'MEMBER_OR_PURCHASE', label: 'Members or individual purchase' },
+const PURCHASABLE_ACCESS_TYPES: ArticleAccessType[] = [
+  'METERED_PREVIEW',
+  'ONE_TIME_PURCHASE',
+  'MEMBER_OR_PURCHASE',
 ]
+
+const accessTypeLabels: Record<ArticleAccessType, string> = {
+  FREE: 'Free',
+  REGISTERED: 'Registered readers',
+  METERED_PREVIEW: 'Metered preview',
+  ONE_TIME_PURCHASE: 'One-time purchase',
+  MEMBERS_ONLY: 'Members only',
+  MEMBER_OR_PURCHASE: 'Members or individual purchase',
+}
 
 const statusOptions: Array<{ value: ArticlePublicationStatus; label: string }> = [
   { value: 'DRAFT', label: 'Draft' },
   { value: 'SCHEDULED', label: 'Scheduled' },
   { value: 'PUBLISHED', label: 'Published' },
   { value: 'ARCHIVED', label: 'Archived' },
-]
-
-const priceAccessTypes: ArticleAccessType[] = [
-  'METERED_PREVIEW',
-  'ONE_TIME_PURCHASE',
-  'MEMBER_OR_PURCHASE',
 ]
 
 const coverImageOptions = Object.entries(editorialPhotos).map(([key, photo]) => ({
@@ -96,36 +75,38 @@ function toDateTimeLocal(value: string | null) {
     .slice(0, 16)
 }
 
-function initialValues(article?: ArticleDetailEntry): ArticleFormValues {
-  return {
-    title: article?.title ?? '',
-    slug: article?.slug ?? '',
-    subtitle: article?.subtitle ?? '',
-    category: article?.category.slug ?? '',
-    tags: article?.tags.map((tag) => tag.slug) ?? [],
-    featuredImageUrl: article?.featured_image_url ?? '',
-    imageCaption: article?.image_caption ?? '',
-    imageAttribution: article?.image_attribution ?? '',
-    seoTitle: article?.seo_title ?? '',
-    seoDescription: article?.seo_description ?? '',
-    isFeatured: article?.is_featured ?? false,
-    status: article?.status ?? 'DRAFT',
-    accessType: article?.access_type ?? 'FREE',
-    price: article?.price ?? '',
-    currency: article?.currency ?? 'USD',
-    scheduledAt: article?.scheduled_at ?? null,
-    previewBoundary: article?.preview_boundary ?? '',
-    requiredMembershipPlan: article?.required_membership_plan ?? '',
-  }
+function fromDateTimeLocal(value: string): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString()
 }
 
-function getBlockLabel(block: ArticleBlock, index: number) {
-  let description = ''
-  if ('text' in block) description = block.text
-  else if (block.type === 'list') description = block.items.join(', ')
-  else if (block.type === 'image') description = block.caption
-  const excerpt = description.trim().slice(0, 48)
-  return `${block.type} ${index + 1}${excerpt ? ` — ${excerpt}` : ''}`
+function periodFromDuration(duration: number | null | undefined): AccessPeriod {
+  if (duration === 7 || duration === 30 || duration === 90) return String(duration) as AccessPeriod
+  return 'lifetime'
+}
+
+function blocksHaveBody(blocks: ArticleBlock[]) {
+  return blocks.some(
+    (block) =>
+      block.type === 'image'
+      || ('text' in block && Boolean(block.text.trim()))
+      || (block.type === 'list' && block.items.some((item) => item.trim())),
+  )
+}
+
+function contentWordCount(blocks: ArticleBlock[]) {
+  const words: string[] = []
+  for (const block of blocks) {
+    if ('text' in block) words.push(...block.text.trim().split(/\s+/).filter(Boolean))
+    else if (block.type === 'list') {
+      for (const item of block.items) words.push(...item.trim().split(/\s+/).filter(Boolean))
+    } else if (block.type === 'image' && block.caption) {
+      words.push(...block.caption.trim().split(/\s+/).filter(Boolean))
+    }
+  }
+  return words.length
 }
 
 function ArticleFormLoading() {
@@ -178,12 +159,7 @@ function StudioArticleFormPage() {
     )
   }
 
-  return (
-    <ArticleEditor
-      article={articleQuery.data}
-      key={id ?? 'new'}
-    />
-  )
+  return <ArticleEditor article={articleQuery.data} key={id ?? 'new'} />
 }
 
 function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
@@ -192,170 +168,245 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   const updateArticle = useUpdateArticle()
   const categoriesQuery = useCategories()
   const tagsQuery = useTags()
-  const [values, setValues] = useState(() => initialValues(article))
-  const [content, setContent] = useState(() =>
+
+  const [title, setTitle] = useState(article?.title ?? '')
+  const [subtitle, setSubtitle] = useState(article?.subtitle ?? '')
+  const [slug, setSlug] = useState(article?.slug ?? '')
+  const [category, setCategory] = useState(article?.category.slug ?? '')
+  const [tags, setTags] = useState<string[]>(() => article?.tags.map((tag) => tag.slug) ?? [])
+  const [featuredImageUrl, setFeaturedImageUrl] = useState(article?.featured_image_url ?? '')
+  const [imageCaption, setImageCaption] = useState(article?.image_caption ?? '')
+  const [imageAttribution, setImageAttribution] = useState(article?.image_attribution ?? '')
+  const [seoTitle, setSeoTitle] = useState(article?.seo_title ?? '')
+  const [seoDescription, setSeoDescription] = useState(article?.seo_description ?? '')
+  const [isFeatured, setIsFeatured] = useState(article?.is_featured ?? false)
+  const [status, setStatus] = useState<ArticlePublicationStatus>(article?.status ?? 'DRAFT')
+  const [accessType, setAccessType] = useState<ArticleAccessType>(article?.access_type ?? 'FREE')
+  const [price, setPrice] = useState(article?.price ? String(Number(article.price)) : '')
+  const [accessPeriod, setAccessPeriod] = useState<AccessPeriod>(
+    periodFromDuration(article?.access_duration_days),
+  )
+  const [scheduledAt, setScheduledAt] = useState<string | null>(article?.scheduled_at ?? null)
+  const [previewBoundary, setPreviewBoundary] = useState(article?.preview_boundary ?? '')
+  const [requiredMembershipPlan] = useState(article?.required_membership_plan ?? '')
+  const [content, setContent] = useState<ArticleBlock[]>(() =>
     withArticleBlockIds(article?.content ?? []),
   )
+  const [freeConfirm, setFreeConfirm] = useState(false)
+  const [showMore, setShowMore] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSaving, setIsSaving] = useState(false)
+  const [autosaveState, setAutosaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
+    article ? 'saved' : 'idle',
+  )
   const submitLock = useRef(false)
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const snapshotRef = useRef('')
 
-  const needsMembershipPlan = values.accessType === 'MEMBERS_ONLY'
-    || values.accessType === 'MEMBER_OR_PURCHASE'
-  const needsIndividualPrice = priceAccessTypes.includes(values.accessType)
-  const plansQuery = useQuery({
-    queryKey: ['public-membership-plans'],
-    queryFn: () => getJson<MembershipPlan[]>('/memberships/plans/'),
-    enabled: needsMembershipPlan,
-  })
-
-  const isLockedAccess = values.accessType !== 'FREE'
-  const contentOptions = useMemo(
-    () => content.map((block, index) => ({
-      id: block.id ?? '',
-      label: getBlockLabel(block, index),
-    })),
-    [content],
+  const accessMode: AccessMode = accessType === 'FREE' ? 'FREE' : 'PAID'
+  const isPurchasable = PURCHASABLE_ACCESS_TYPES.includes(accessType)
+  const isLegacyPaidRule = accessMode === 'PAID' && !isPurchasable
+  const wasPaid = Boolean(article && article.access_type !== 'FREE')
+  const paidToFree = wasPaid && accessMode === 'FREE'
+  const priceChanged = Boolean(
+    article
+    && wasPaid
+    && accessMode === 'PAID'
+    && isPurchasable
+    && article.price !== null
+    && article.price !== undefined
+    && Number(price) !== Number(article.price),
   )
 
-  function setValue<Key extends keyof ArticleFormValues>(
-    key: Key,
-    value: ArticleFormValues[Key],
-  ) {
-    setValues((current) => ({ ...current, [key]: value }))
-  }
+  const wordCount = useMemo(() => contentWordCount(content), [content])
+  const readTime = Math.max(1, Math.round(wordCount / 200))
 
   function changeContent(nextContent: ArticleBlock[]) {
     const blocks = withArticleBlockIds(nextContent)
     setContent(blocks)
-    setValues((current) => {
-      if (current.accessType === 'FREE') return current
-      const currentBoundaryExists = blocks.some(
-        (block) => block.id === current.previewBoundary,
-      )
-      if (currentBoundaryExists) return current
-      return { ...current, previewBoundary: blocks[0]?.id ?? '' }
+    setPreviewBoundary((current) => {
+      if (current && blocks.some((block) => block.id === current)) return current
+      return blocks[0]?.id ?? ''
     })
   }
 
-  function changeAccessType(accessType: ArticleAccessType) {
-    setValues((current) => ({
-      ...current,
-      accessType,
-      price: priceAccessTypes.includes(accessType) ? current.price : '',
-      previewBoundary: accessType === 'FREE'
-        ? ''
-        : current.previewBoundary || content[0]?.id || '',
-      requiredMembershipPlan:
-        accessType === 'MEMBERS_ONLY' || accessType === 'MEMBER_OR_PURCHASE'
-          ? current.requiredMembershipPlan
-          : '',
-    }))
+  function changeAccessMode(mode: AccessMode) {
+    if (mode === 'FREE') {
+      setAccessType('FREE')
+      setPrice('')
+      setAccessPeriod('lifetime')
+      setFreeConfirm(false)
+      return
+    }
+    if (!PURCHASABLE_ACCESS_TYPES.includes(accessType)) {
+      setAccessType('ONE_TIME_PURCHASE')
+    }
+    setPrice((current) => current || '')
   }
 
-  function getFieldError(...keys: string[]) {
-    for (const key of keys) {
-      if (fieldErrors[key]) return fieldErrors[key]
-    }
+  function enabledCategoryError() {
+    if (!category) return 'Choose a category.'
     return ''
   }
 
-  async function submit(status: ArticlePublicationStatus) {
+  function validate(forStatus: ArticlePublicationStatus) {
+    const errors: Record<string, string> = {}
+    if (!title.trim()) errors.title = 'Enter an article title.'
+    const categoryError = enabledCategoryError()
+    if (categoryError) errors.category = categoryError
+    if (isPurchasable) {
+      const trimmed = price.trim()
+      const numeric = Number(trimmed)
+      if (!trimmed || !Number.isFinite(numeric)) {
+        errors.price = 'Enter a price in shillings.'
+      } else if (!Number.isInteger(numeric)) {
+        errors.price = 'Enter a whole number of shillings, with no cents.'
+      } else if (numeric < 10) {
+        errors.price = 'The minimum price is KES 10.'
+      }
+    }
+    if (forStatus === 'SCHEDULED') {
+      if (!scheduledAt || new Date(scheduledAt).getTime() <= Date.now()) {
+        errors.scheduledAt = 'Choose a future publication date and time.'
+      }
+    }
+    if (
+      (forStatus === 'PUBLISHED' || forStatus === 'SCHEDULED')
+      && !blocksHaveBody(content)
+    ) {
+      errors.content = 'Write the story before publishing or scheduling it.'
+    }
+    if (paidToFree && !freeConfirm) {
+      errors.freeConfirm = 'Confirm that new readers will get this story for free.'
+    }
+    return errors
+  }
+
+  function buildPayload(forStatus: ArticlePublicationStatus): ArticleCreatePayload {
+    const firstBlockId = content[0]?.id ?? ''
+    const boundaryValid = previewBoundary
+      && content.some((block) => block.id === previewBoundary)
+    return {
+      title: title.trim(),
+      subtitle,
+      content,
+      featuredImageUrl: featuredImageUrl.trim(),
+      imageCaption,
+      imageAttribution,
+      category,
+      tags,
+      status: forStatus,
+      accessType,
+      price: isPurchasable ? price.trim() : null,
+      currency: 'KES',
+      accessDurationDays: isPurchasable
+        ? accessPeriod === 'lifetime'
+          ? null
+          : Number(accessPeriod)
+        : null,
+      seoTitle,
+      seoDescription,
+      scheduledAt: forStatus === 'SCHEDULED' ? scheduledAt : null,
+      isFeatured,
+      previewBoundary: accessType === 'FREE'
+        ? ''
+        : boundaryValid
+          ? previewBoundary
+          : firstBlockId,
+      requiredMembershipPlan:
+        accessType === 'MEMBERS_ONLY' || accessType === 'MEMBER_OR_PURCHASE'
+          ? requiredMembershipPlan || null
+          : null,
+      ...(article ? { slug: slug.trim() } : {}),
+    }
+  }
+
+  useEffect(() => {
+    snapshotRef.current = JSON.stringify(buildPayload(status))
+    // Only on first load of this editor instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const currentPayload = buildPayload(status)
+  const currentSnapshot = JSON.stringify(currentPayload)
+  const isDirty = currentSnapshot !== snapshotRef.current
+
+  useEffect(() => {
+    if (!isDirty) return undefined
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [isDirty])
+
+  // Autosave only for stories that already exist; new stories save on command.
+  useEffect(() => {
+    if (!article || !isDirty || isSaving || !title.trim()) return undefined
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current)
+    const payload = buildPayload(status)
+    autosaveTimer.current = setTimeout(() => {
+      setAutosaveState('saving')
+      updateArticle.mutateAsync({ id: article.id, payload })
+        .then(() => {
+          snapshotRef.current = JSON.stringify(payload)
+          setAutosaveState('saved')
+        })
+        .catch(() => {
+          setAutosaveState('error')
+        })
+    }, 2500)
+    return () => {
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSnapshot, article, isSaving])
+
+  async function save(forStatus: ArticlePublicationStatus) {
     if (submitLock.current) return
     setSubmitError('')
     setFieldErrors({})
-
-    const localErrors: Record<string, string> = {}
-    if (!values.title.trim()) localErrors.title = 'Enter an article title.'
-    if (!values.category) localErrors.category = 'Choose a category.'
-    if (
-      priceAccessTypes.includes(values.accessType)
-      && (!values.price.trim() || !Number.isFinite(Number(values.price)) || Number(values.price) <= 0)
-    ) {
-      localErrors.price = 'Enter a positive article price.'
-    }
-    if (
-      status === 'SCHEDULED'
-      && (!values.scheduledAt || new Date(values.scheduledAt).getTime() <= Date.now())
-    ) {
-      localErrors.scheduled_at = 'Choose a future publication date and time.'
-    }
-    if (
-      (status === 'PUBLISHED' || status === 'SCHEDULED')
-      && !content.some((block) =>
-        block.type === 'image'
-        || ('text' in block && Boolean(block.text.trim()))
-        || (block.type === 'list' && block.items.some((item) => item.trim())),
-      )
-    ) {
-      localErrors.content = 'Add article content before publishing or scheduling.'
-    }
-    if (
-      isLockedAccess
-      && !content.some((block) => block.id === values.previewBoundary)
-    ) {
-      localErrors.preview_boundary =
-        'Choose a content block through which readers may preview the article.'
-    }
-    if (Object.keys(localErrors).length > 0) {
-      setFieldErrors(localErrors)
-      setSubmitError('Review the highlighted fields before saving.')
+    const errors = validate(forStatus)
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      setSubmitError('Check the highlighted fields before saving.')
       return
     }
-
     submitLock.current = true
     setIsSaving(true)
-
-    const fields = {
-      title: values.title.trim(),
-      subtitle: values.subtitle,
-      content,
-      featuredImageUrl: values.featuredImageUrl.trim(),
-      imageCaption: values.imageCaption,
-      imageAttribution: values.imageAttribution,
-      category: values.category,
-      tags: values.tags,
-      status,
-      accessType: values.accessType,
-      price: needsIndividualPrice ? values.price.trim() || null : null,
-      currency: values.currency.trim().toUpperCase(),
-      seoTitle: values.seoTitle,
-      seoDescription: values.seoDescription,
-      scheduledAt: status === 'SCHEDULED' ? values.scheduledAt : null,
-      isFeatured: values.isFeatured,
-      previewBoundary: values.accessType === 'FREE' ? '' : values.previewBoundary,
-      requiredMembershipPlan: needsMembershipPlan
-        ? values.requiredMembershipPlan || null
-        : null,
-    }
-
+    const payload = buildPayload(forStatus)
     try {
       if (article) {
-        const payload: ArticleUpdatePayload = {
-          ...fields,
-          slug: values.slug.trim(),
-        }
-        await updateArticle.mutateAsync({ id: article.id, payload })
+        const result = await updateArticle.mutateAsync({
+          id: article.id,
+          payload: payload as ArticleUpdatePayload,
+        })
+        snapshotRef.current = JSON.stringify(payload)
+        setAutosaveState('saved')
+        if (result?.slug) setSlug(result.slug)
       } else {
-        const payload: ArticleCreatePayload = fields
-        await createArticle.mutateAsync(payload)
+        const created = await createArticle.mutateAsync(payload)
+        snapshotRef.current = JSON.stringify(payload)
+        setAutosaveState('saved')
+        if (created?.id) navigate(`/studio/articles/${created.id}/edit`)
+        else navigate('/studio/articles')
       }
-      navigate('/studio/articles')
     } catch (error) {
       if (error instanceof ApiError) {
-        setFieldErrors(error.fieldErrors)
+        const mapped: Record<string, string> = {}
+        for (const [field, message] of Object.entries(error.fieldErrors)) {
+          mapped[field.replace(/_([a-z])/g, (_m, letter: string) => letter.toUpperCase())] = message
+        }
+        setFieldErrors(mapped)
         setSubmitError(
           Object.keys(error.fieldErrors).length > 0
-            ? 'The article could not be saved. Review the field errors below.'
+            ? 'The article could not be saved. Review the field errors.'
             : error.message,
         )
       } else {
-        setSubmitError(
-          error instanceof Error
-            ? error.message
-            : 'The article could not be saved.',
-        )
+        setSubmitError(error instanceof Error ? error.message : 'The article could not be saved.')
       }
     } finally {
       submitLock.current = false
@@ -364,391 +415,48 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   }
 
   const saving = isSaving || createArticle.isPending || updateArticle.isPending
-  const previewHref = article?.slug
-    ? `/articles/${encodeURIComponent(article.slug)}`
-    : ''
+  const previewHref = article?.slug ? `/articles/${encodeURIComponent(article.slug)}` : ''
+  const primaryLabel = status === 'SCHEDULED'
+    ? 'Schedule article'
+    : status === 'PUBLISHED'
+      ? article?.status === 'PUBLISHED' ? 'Update published story' : 'Publish article'
+      : status === 'ARCHIVED'
+        ? 'Archive article'
+        : 'Save draft'
+  const autosaveLabel = isSaving || autosaveState === 'saving'
+    ? 'Saving…'
+    : autosaveState === 'saved'
+      ? 'Saved'
+      : autosaveState === 'error'
+        ? 'Autosave failed'
+        : 'Not saved yet'
+  const earnings = article?.total_earnings ?? '0.00'
+  const buyers = article?.buyers_count ?? 0
 
   return (
-    <section aria-labelledby="studio-page-title" className="studio-section-page studio-article-form-page">
+    <section
+      aria-labelledby="studio-page-title"
+      className="studio-section-page studio-article-form-page studio-editor-v2"
+    >
       <Link className="studio-back-link" to="/studio/articles">
         <ArrowLeft aria-hidden="true" size={15} /> Back to articles
       </Link>
-      <header className="studio-page-heading">
-        <span className="studio-eyebrow">{article ? 'Edit article' : 'New story'}</span>
-        <h1 id="studio-page-title">{article ? 'Edit article' : 'Create article'}</h1>
-        <p>
-          Drafts and publication details are saved to the publication’s article
-          service. Content remains in its structured editorial format.
-        </p>
-      </header>
 
-      {article?.status === 'SCHEDULED' && (
-        <div className="studio-articles-note">
-          This article is marked Scheduled
-          {article.scheduled_at
-            ? ` for ${new Date(article.scheduled_at).toLocaleString()}.`
-            : '.'}
-          A scheduled-publication runner must be configured for it to go public
-          automatically.
+      <header className="studio-editor-topbar">
+        <div>
+          <span className="studio-eyebrow">{article ? 'Edit story' : 'New story'}</span>
+          <h1 id="studio-page-title">{article ? title || 'Untitled story' : 'Write a story'}</h1>
         </div>
-      )}
-
-      {submitError && (
-        <div className="studio-article-error" role="alert">
-          <strong>{submitError}</strong>
-          {Object.entries(fieldErrors).map(([field, message]) => (
-            <p key={field}>{field.replaceAll('_', ' ')}: {message}</p>
-          ))}
-        </div>
-      )}
-
-      <form
-        className="studio-article-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault()
-          void submit(article ? values.status : 'DRAFT')
-        }}
-      >
-        <section aria-labelledby="studio-article-writing-title" className="studio-editor-panel">
-          <h2 id="studio-article-writing-title">The story</h2>
-          <label className="studio-form-field">
-            <span>Title <b aria-hidden="true">*</b></span>
-            <input
-              aria-describedby={getFieldError('title') ? 'studio-title-error' : undefined}
-              aria-invalid={Boolean(getFieldError('title'))}
-              maxLength={255}
-              onChange={(event) => setValue('title', event.target.value)}
-              required
-              value={values.title}
-            />
-            {getFieldError('title') && (
-              <small className="studio-field-error" id="studio-title-error">
-                {getFieldError('title')}
-              </small>
-            )}
-          </label>
-
-          {article && (
-            <label className="studio-form-field">
-              <span>Slug</span>
-              <input
-                maxLength={255}
-                onChange={(event) => setValue('slug', event.target.value)}
-                value={values.slug}
-              />
-              <small>Changing the slug changes the public article URL.</small>
-            </label>
-          )}
-
-          <label className="studio-form-field">
-            <span>Excerpt</span>
-            <textarea
-              onChange={(event) => setValue('subtitle', event.target.value)}
-              rows={3}
-              value={values.subtitle}
-            />
-            <small>This is the article subtitle used in public listings.</small>
-          </label>
-
-          <div className="studio-form-field">
-            <span>Article content <b aria-hidden="true">*</b></span>
-            {getFieldError('content') && (
-              <small className="studio-field-error" role="alert">
-                {getFieldError('content')}
-              </small>
-            )}
-            <ArticleContentEditor blocks={content} onChange={changeContent} />
-          </div>
-        </section>
-
-        <aside className="studio-editor-sidebar">
-          <section aria-labelledby="studio-article-publish-title" className="studio-editor-panel">
-            <h2 id="studio-article-publish-title">Publication</h2>
-            {article ? (
-              <label className="studio-form-field">
-                <span>Status</span>
-                <select
-                  onChange={(event) =>
-                    setValue('status', event.target.value as ArticlePublicationStatus)
-                  }
-                  value={values.status}
-                >
-                  {statusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <p className="studio-editor-help">
-                New articles are drafts until you publish or schedule them.
-              </p>
-            )}
-            <label className="studio-form-field">
-              <span>Scheduled publication time</span>
-              <input
-                aria-invalid={Boolean(getFieldError('scheduled_at'))}
-                onChange={(event) =>
-                  setValue(
-                    'scheduledAt',
-                    event.target.value
-                      ? new Date(event.target.value).toISOString()
-                      : null,
-                  )
-                }
-                type="datetime-local"
-                value={toDateTimeLocal(values.scheduledAt)}
-              />
-              {getFieldError('scheduled_at') && (
-                <small className="studio-field-error">
-                  {getFieldError('scheduled_at')}
-                </small>
-              )}
-              <small>Scheduling requires a future time. The server must run the scheduled-publication command for articles to publish automatically.</small>
-            </label>
-            <label className="studio-form-field">
-              <span>Category <b aria-hidden="true">*</b></span>
-              <select
-                aria-invalid={Boolean(getFieldError('category'))}
-                onChange={(event) => setValue('category', event.target.value)}
-                required
-                value={values.category}
-              >
-                <option value="">Choose a category</option>
-                {(categoriesQuery.data ?? []).map((item) => (
-                  <option key={item.slug} value={item.slug}>{item.name}</option>
-                ))}
-              </select>
-              {getFieldError('category') && (
-                <small className="studio-field-error">{getFieldError('category')}</small>
-              )}
-              {categoriesQuery.isLoading && <small>Loading categories…</small>}
-              {categoriesQuery.isError && (
-                <small className="studio-field-error">Categories could not be loaded.</small>
-              )}
-            </label>
-            <label className="studio-inline-checkbox">
-              <input
-                checked={values.isFeatured}
-                onChange={(event) => setValue('isFeatured', event.target.checked)}
-                type="checkbox"
-              />
-              Feature this article
-            </label>
-          </section>
-
-          <section aria-labelledby="studio-article-access-title" className="studio-editor-panel">
-            <h2 id="studio-article-access-title">Reader access</h2>
-            <label className="studio-form-field">
-              <span>Access type</span>
-              <select
-                onChange={(event) =>
-                  changeAccessType(event.target.value as ArticleAccessType)
-                }
-                value={values.accessType}
-              >
-                {accessOptions.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-            {isLockedAccess && (
-              <>
-                <label className="studio-form-field">
-                  <span>Preview ends after <b aria-hidden="true">*</b></span>
-                  <select
-                    aria-invalid={Boolean(getFieldError('preview_boundary'))}
-                    onChange={(event) => setValue('previewBoundary', event.target.value)}
-                    required
-                    value={values.previewBoundary}
-                  >
-                    <option value="">Choose a content block</option>
-                    {contentOptions.map((option) => (
-                      <option key={option.id} value={option.id}>{option.label}</option>
-                    ))}
-                  </select>
-                  {getFieldError('preview_boundary') && (
-                    <small className="studio-field-error">
-                      {getFieldError('preview_boundary')}
-                    </small>
-                  )}
-                  <small>Readers can see the selected block and earlier content.</small>
-                </label>
-              </>
-            )}
-            {needsMembershipPlan && (
-              <label className="studio-form-field">
-                <span>Required membership plan</span>
-                <select
-                  onChange={(event) =>
-                    setValue('requiredMembershipPlan', event.target.value)
-                  }
-                  value={values.requiredMembershipPlan}
-                >
-                  <option value="">Any active plan (optional)</option>
-                  {(plansQuery.data ?? []).map((plan) => (
-                    <option key={plan.slug} value={plan.slug}>
-                      {plan.name} · {plan.price} {plan.currency} / {plan.billing_interval.toLowerCase()}
-                    </option>
-                  ))}
-                </select>
-                {plansQuery.isLoading && <small>Loading active plans…</small>}
-                {plansQuery.isError && (
-                  <small className="studio-field-error">
-                    Active plans could not be loaded. A plan selection is optional.
-                  </small>
-                )}
-              </label>
-            )}
-            {needsIndividualPrice && (
-              <>
-                <label className="studio-form-field">
-                  <span>Individual article price <b aria-hidden="true">*</b></span>
-                  <input
-                    aria-invalid={Boolean(getFieldError('price'))}
-                    min="0.01"
-                    onChange={(event) => setValue('price', event.target.value)}
-                    required
-                    step="0.01"
-                    type="number"
-                    value={values.price}
-                  />
-                  {getFieldError('price') && (
-                    <small className="studio-field-error">{getFieldError('price')}</small>
-                  )}
-                  <small>Price is validated against the payment provider’s supported currencies and minimums.</small>
-                </label>
-                <label className="studio-form-field">
-                  <span>Currency</span>
-                  <select
-                    onChange={(event) => setValue('currency', event.target.value)}
-                    value={values.currency}
-                  >
-                    {['USD', 'NGN', 'GHS', 'ZAR', 'KES', 'XOF'].map((currency) => (
-                      <option key={currency} value={currency}>{currency}</option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
-            {needsIndividualPrice && (
-              <p className="studio-editor-notice">
-                The configured price will be shown to readers. Individual article checkout is not available yet.
-              </p>
-            )}
-          </section>
-
-          <section aria-labelledby="studio-article-image-title" className="studio-editor-panel">
-            <h2 id="studio-article-image-title">Cover image</h2>
-            <label className="studio-form-field">
-              <span>Choose an image from the editorial library</span>
-              <select
-                onChange={(event) => {
-                  const selected = coverImageOptions.find(
-                    (option) => option.value === event.target.value,
-                  )
-                  if (selected) {
-                    setValues((current) => ({
-                      ...current,
-                      featuredImageUrl: selected.value,
-                      imageCaption: selected.caption,
-                      imageAttribution: selected.attribution,
-                    }))
-                  }
-                }}
-                value={coverImageOptions.some((option) => option.value === values.featuredImageUrl)
-                  ? values.featuredImageUrl
-                  : ''}
-              >
-                <option value="">Choose an image</option>
-                {coverImageOptions.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="studio-form-field">
-              <span>Image URL or site image path</span>
-              <input
-                autoComplete="url"
-                onChange={(event) => setValue('featuredImageUrl', event.target.value)}
-                placeholder="https://… or /images/editorial/photos/…"
-                type="text"
-                value={values.featuredImageUrl}
-              />
-              <small>Upload storage is not configured; choose a supplied image or paste a hosted image URL.</small>
-            </label>
-            <label className="studio-form-field">
-              <span>Image caption</span>
-              <input
-                onChange={(event) => setValue('imageCaption', event.target.value)}
-                value={values.imageCaption}
-              />
-            </label>
-            <label className="studio-form-field">
-              <span>Image attribution</span>
-              <input
-                onChange={(event) => setValue('imageAttribution', event.target.value)}
-                value={values.imageAttribution}
-              />
-            </label>
-          </section>
-
-          <section aria-labelledby="studio-article-tags-title" className="studio-editor-panel">
-            <h2 id="studio-article-tags-title">Tags</h2>
-            {tagsQuery.isLoading ? (
-              <p className="studio-editor-help">Loading existing tags…</p>
-            ) : tagsQuery.isError ? (
-              <p className="studio-field-error">Tags could not be loaded.</p>
-            ) : tagsQuery.data?.length ? (
-              <div className="studio-tag-options">
-                {tagsQuery.data.map((tag) => (
-                  <label className="studio-inline-checkbox" key={tag.slug}>
-                    <input
-                      checked={values.tags.includes(tag.slug)}
-                      onChange={(event) => {
-                        const nextTags = event.target.checked
-                          ? [...values.tags, tag.slug]
-                          : values.tags.filter((slug) => slug !== tag.slug)
-                        setValue('tags', nextTags)
-                      }}
-                      type="checkbox"
-                    />
-                    {tag.name}
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <p className="studio-editor-help">
-                No existing tags are available. Tag creation is not supported by the article API.
-              </p>
-            )}
-          </section>
-
-          <section aria-labelledby="studio-article-seo-title" className="studio-editor-panel">
-            <h2 id="studio-article-seo-title">Search appearance</h2>
-            <label className="studio-form-field">
-              <span>SEO title</span>
-              <input
-                maxLength={255}
-                onChange={(event) => setValue('seoTitle', event.target.value)}
-                value={values.seoTitle}
-              />
-            </label>
-            <label className="studio-form-field">
-              <span>SEO description</span>
-              <textarea
-                onChange={(event) => setValue('seoDescription', event.target.value)}
-                rows={3}
-                value={values.seoDescription}
-              />
-            </label>
-          </section>
-        </aside>
-
-        <div className="studio-article-form-actions">
-          {article && previewHref && (
+        <div className="studio-editor-topbar-actions">
+          <span
+            aria-live="polite"
+            className={`studio-editor-save-state is-${autosaveState}`}
+            role="status"
+          >
+            {autosaveState === 'saved' && <Check aria-hidden="true" size={14} />}
+            {autosaveLabel}
+          </span>
+          {article && article.status === 'PUBLISHED' && (
             <a
               className="studio-secondary-action"
               href={previewHref}
@@ -758,38 +466,384 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
               <Eye aria-hidden="true" size={16} /> Preview
             </a>
           )}
-          <div>
-            <button
-              className="studio-secondary-action"
-              disabled={saving || categoriesQuery.isLoading || categoriesQuery.isError}
-              onClick={() => void submit('SCHEDULED')}
-              type="button"
-            >
-              Schedule article
-            </button>
-            <button
-              className="studio-secondary-action"
-              disabled={saving || categoriesQuery.isLoading || categoriesQuery.isError}
-              type="submit"
-            >
-              {saving
-                ? <LoaderCircle aria-hidden="true" className="studio-spin" size={16} />
-                : <Save aria-hidden="true" size={16} />}
-              {article ? 'Save changes' : 'Save draft'}
-            </button>
-            <button
-              className="studio-primary-action"
-              disabled={saving || categoriesQuery.isLoading || categoriesQuery.isError}
-              onClick={() => void submit('PUBLISHED')}
-              type="button"
-            >
-              {saving
-                ? <LoaderCircle aria-hidden="true" className="studio-spin" size={16} />
-                : <Send aria-hidden="true" size={16} />}
-              {article?.status === 'PUBLISHED' ? 'Publish updates' : 'Publish'}
-            </button>
-          </div>
         </div>
+      </header>
+
+      {article && (
+        <div className="studio-editor-status-strip">
+          <span className={`studio-article-status is-${String(article.status).toLowerCase()}`}>
+            {String(article.status).toLowerCase()}
+          </span>
+          <span><strong>Buyers:</strong> {buyers}</span>
+          <span>
+            <strong>Total earnings:</strong> {formatMembershipAmount(earnings, 'KES')}
+          </span>
+          <span><strong>Last edited:</strong> {formatMembershipDate(article.updated_at)}</span>
+        </div>
+      )}
+
+      {submitError && (
+        <div className="studio-article-error" role="alert">
+          <strong>{submitError}</strong>
+          {Object.entries(fieldErrors).map(([field, message]) => (
+            <p key={field}>{field}: {message}</p>
+          ))}
+        </div>
+      )}
+
+      <form
+        className="studio-article-form studio-editor-layout"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(status)
+        }}
+      >
+        <div className="studio-editor-main">
+          <label className="studio-form-field studio-editor-title-field">
+            <span>Title <b aria-hidden="true">*</b></span>
+            <input
+              aria-describedby={fieldErrors.title ? 'studio-title-error' : undefined}
+              aria-invalid={Boolean(fieldErrors.title)}
+              maxLength={255}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Give your story a clear title"
+              required
+              value={title}
+            />
+            {fieldErrors.title && (
+              <small className="studio-field-error" id="studio-title-error">{fieldErrors.title}</small>
+            )}
+          </label>
+
+          <section aria-labelledby="studio-cover-title" className="studio-editor-cover">
+            <h2 id="studio-cover-title">Cover image</h2>
+            {featuredImageUrl ? (
+              <img
+                alt=""
+                className="studio-editor-cover-preview"
+                src={featuredImageUrl}
+              />
+            ) : (
+              <div className="studio-editor-cover-empty">No cover image selected</div>
+            )}
+            <div className="studio-editor-cover-fields">
+              <label className="studio-form-field">
+                <span>Choose an image from the editorial library</span>
+                <select
+                  onChange={(event) => {
+                    const selected = coverImageOptions.find(
+                      (option) => option.value === event.target.value,
+                    )
+                    if (selected) {
+                      setFeaturedImageUrl(selected.value)
+                      setImageCaption(selected.caption)
+                      setImageAttribution(selected.attribution)
+                    }
+                  }}
+                  value={
+                    coverImageOptions.some((option) => option.value === featuredImageUrl)
+                      ? featuredImageUrl
+                      : ''
+                  }
+                >
+                  <option value="">Choose an image</option>
+                  {coverImageOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="studio-form-field">
+                <span>Cover image URL</span>
+                <input
+                  autoComplete="url"
+                  onChange={(event) => setFeaturedImageUrl(event.target.value)}
+                  placeholder="https://… or /images/editorial/photos/…"
+                  type="text"
+                  value={featuredImageUrl}
+                />
+              </label>
+            </div>
+          </section>
+
+          <section aria-labelledby="studio-body-title" className="studio-editor-body">
+            <h2 className="studio-editor-section-title" id="studio-body-title">The story</h2>
+            {fieldErrors.content && (
+              <small className="studio-field-error" role="alert">{fieldErrors.content}</small>
+            )}
+            <ArticleContentEditor blocks={content} onChange={changeContent} />
+            <p className="studio-editor-word-count">
+              {wordCount} {wordCount === 1 ? 'word' : 'words'} · {readTime} min read
+            </p>
+          </section>
+
+          <button
+            aria-controls="studio-more-options"
+            aria-expanded={showMore}
+            className="studio-editor-more-toggle"
+            onClick={() => setShowMore((current) => !current)}
+            type="button"
+          >
+            <ChevronDown
+              aria-hidden="true"
+              className={showMore ? 'is-open' : ''}
+              size={16}
+            />
+            More options
+          </button>
+
+          {showMore && (
+            <section
+              aria-label="More options"
+              className="studio-editor-more-panel"
+              id="studio-more-options"
+            >
+              <label className="studio-form-field">
+                <span>{article ? 'Excerpt (subtitle)' : 'Excerpt'}</span>
+                <textarea
+                  onChange={(event) => setSubtitle(event.target.value)}
+                  rows={3}
+                  value={subtitle}
+                />
+                <small>Shown in listings and link previews.</small>
+              </label>
+              {article && (
+                <label className="studio-form-field">
+                  <span>Slug</span>
+                  <input
+                    maxLength={255}
+                    onChange={(event) => setSlug(event.target.value)}
+                    value={slug}
+                  />
+                  <small>Changing the slug changes the public article URL.</small>
+                </label>
+              )}
+              <div className="studio-form-field">
+                <span>Tags</span>
+                {tagsQuery.isLoading ? (
+                  <p className="studio-editor-help">Loading tags…</p>
+                ) : tagsQuery.isError ? (
+                  <p className="studio-field-error">Tags could not be loaded.</p>
+                ) : tagsQuery.data?.length ? (
+                  <div className="studio-tag-options">
+                    {tagsQuery.data.map((tag) => (
+                      <label className="studio-inline-checkbox" key={tag.slug}>
+                        <input
+                          checked={tags.includes(tag.slug)}
+                          onChange={(event) => {
+                            setTags((current) =>
+                              event.target.checked
+                                ? [...current, tag.slug]
+                                : current.filter((item) => item !== tag.slug),
+                            )
+                          }}
+                          type="checkbox"
+                        />
+                        {tag.name}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="studio-editor-help">No tags are available yet.</p>
+                )}
+              </div>
+              <label className="studio-form-field">
+                <span>SEO title</span>
+                <input
+                  maxLength={255}
+                  onChange={(event) => setSeoTitle(event.target.value)}
+                  value={seoTitle}
+                />
+              </label>
+              <label className="studio-form-field">
+                <span>SEO description</span>
+                <textarea
+                  onChange={(event) => setSeoDescription(event.target.value)}
+                  rows={3}
+                  value={seoDescription}
+                />
+              </label>
+              <label className="studio-inline-checkbox">
+                <input
+                  checked={isFeatured}
+                  onChange={(event) => setIsFeatured(event.target.checked)}
+                  type="checkbox"
+                />
+                Feature this story on the home page
+              </label>
+              <label className="studio-form-field">
+                <span>Image caption</span>
+                <input
+                  onChange={(event) => setImageCaption(event.target.value)}
+                  value={imageCaption}
+                />
+              </label>
+              <label className="studio-form-field">
+                <span>Image attribution</span>
+                <input
+                  onChange={(event) => setImageAttribution(event.target.value)}
+                  value={imageAttribution}
+                />
+              </label>
+            </section>
+          )}
+        </div>
+
+        <aside aria-label="Publish" className="studio-publish-panel">
+          <h2>Publish</h2>
+
+          <label className="studio-form-field">
+            <span>Status</span>
+            <select
+              onChange={(event) =>
+                setStatus(event.target.value as ArticlePublicationStatus)
+              }
+              value={status}
+            >
+              {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+
+          {status === 'SCHEDULED' && (
+            <label className="studio-form-field">
+              <span>Schedule date and time</span>
+              <input
+                aria-invalid={Boolean(fieldErrors.scheduledAt)}
+                onChange={(event) => setScheduledAt(fromDateTimeLocal(event.target.value))}
+                type="datetime-local"
+                value={toDateTimeLocal(scheduledAt)}
+              />
+              {fieldErrors.scheduledAt && (
+                <small className="studio-field-error">{fieldErrors.scheduledAt}</small>
+              )}
+              <small>The story goes live at this time, in your local time zone.</small>
+            </label>
+          )}
+
+          <label className="studio-form-field">
+            <span>Category <b aria-hidden="true">*</b></span>
+            <select
+              aria-invalid={Boolean(fieldErrors.category)}
+              onChange={(event) => setCategory(event.target.value)}
+              required
+              value={category}
+            >
+              <option value="">Choose a category</option>
+              {(categoriesQuery.data ?? []).map((item) => (
+                <option key={item.slug} value={item.slug}>{item.name}</option>
+              ))}
+            </select>
+            {fieldErrors.category && (
+              <small className="studio-field-error">{fieldErrors.category}</small>
+            )}
+            {categoriesQuery.isLoading && <small>Loading categories…</small>}
+            {categoriesQuery.isError && (
+              <small className="studio-field-error">Categories could not be loaded.</small>
+            )}
+          </label>
+
+          <label className="studio-form-field">
+            <span>Access</span>
+            <select
+              onChange={(event) => changeAccessMode(event.target.value as AccessMode)}
+              value={accessMode}
+            >
+              <option value="FREE">Free</option>
+              <option value="PAID">Paid</option>
+            </select>
+          </label>
+
+          {isLegacyPaidRule && (
+            <p className="studio-editor-notice">
+              This story currently uses the “{accessTypeLabels[accessType]}” rule. Change
+              Access to switch it to a one-time purchase.
+            </p>
+          )}
+
+          {isPurchasable && (
+            <>
+              <label className="studio-form-field">
+                <span>Price (KES) <b aria-hidden="true">*</b></span>
+                <input
+                  aria-invalid={Boolean(fieldErrors.price)}
+                  inputMode="numeric"
+                  min="10"
+                  onChange={(event) => setPrice(event.target.value)}
+                  placeholder="e.g. 150"
+                  required
+                  step="1"
+                  type="number"
+                  value={price}
+                />
+                {fieldErrors.price && (
+                  <small className="studio-field-error">{fieldErrors.price}</small>
+                )}
+                <small>Whole shillings only, minimum KES 10.</small>
+              </label>
+
+              <label className="studio-form-field">
+                <span>Access period</span>
+                <select
+                  onChange={(event) => setAccessPeriod(event.target.value as AccessPeriod)}
+                  value={accessPeriod}
+                >
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="lifetime">Lifetime</option>
+                </select>
+                <small>How long a buyer can read the full story after paying.</small>
+              </label>
+            </>
+          )}
+
+          {priceChanged && (
+            <p className="studio-editor-notice" role="status">
+              Changing the price affects new buyers only. Readers who already paid keep
+              the price they paid and their access.
+            </p>
+          )}
+
+          {paidToFree && (
+            <div className="studio-editor-free-confirm">
+              <p className="studio-editor-notice">
+                Switching to Free lets anyone read this story. Readers who already paid
+                keep their access.
+              </p>
+              <label className="studio-inline-checkbox">
+                <input
+                  checked={freeConfirm}
+                  onChange={(event) => setFreeConfirm(event.target.checked)}
+                  type="checkbox"
+                />
+                Yes, make this story free
+              </label>
+              {fieldErrors.freeConfirm && (
+                <small className="studio-field-error">{fieldErrors.freeConfirm}</small>
+              )}
+            </div>
+          )}
+
+          <button
+            className="studio-primary-action studio-publish-button"
+            disabled={saving || categoriesQuery.isLoading || categoriesQuery.isError}
+            type="submit"
+          >
+            {saving
+              ? <LoaderCircle aria-hidden="true" className="studio-spin" size={16} />
+              : status === 'DRAFT'
+                ? <Save aria-hidden="true" size={16} />
+                : <Send aria-hidden="true" size={16} />}
+            {primaryLabel}
+          </button>
+          <p className="studio-publish-help">
+            {article
+              ? 'Changes autosave a few seconds after you stop typing.'
+              : 'Save a draft first. You can publish or schedule it any time.'}
+          </p>
+        </aside>
       </form>
     </section>
   )

@@ -15,6 +15,70 @@ from .models import (
 from .paystack import PaystackError, amount_to_paystack_subunits, refund_paystack_transaction
 
 
+def mark_payment_mismatch(reference, provider_verification=None):
+    """Flag a paid transaction whose provider details do not match.
+
+    Runs after the verification transaction has rolled back, so the flag is
+    kept for the owner and the payment is never silently granted.
+    """
+    payment = PaymentTransaction.objects.filter(internal_reference=reference).first()
+    if payment is None or payment.status != PaymentTransaction.Status.PENDING:
+        return payment
+    metadata = dict(payment.metadata or {})
+    mismatch = {}
+    if provider_verification is not None:
+        mismatch = {
+            "provider_amount": getattr(provider_verification, "amount", None),
+            "provider_currency": getattr(provider_verification, "currency", None),
+            "provider_reference": getattr(provider_verification, "reference", None),
+            "expected_amount": str(payment.amount),
+            "expected_currency": payment.currency,
+        }
+    metadata["mismatch"] = mismatch
+    metadata["flagged_at"] = timezone.now().isoformat()
+    payment.status = PaymentTransaction.Status.MISMATCH
+    payment.metadata = metadata
+    payment.save(update_fields=("status", "metadata", "updated_at"))
+    return payment
+
+
+def send_payment_receipt(payment):
+    """Send a plain-text receipt. A failure here never blocks fulfilment."""
+    try:
+        from django.conf import settings
+        from django.core.mail import send_mail
+
+        if not payment.reader.email:
+            return
+        subject = f"Your receipt from The Journal ({payment.internal_reference})"
+        message = "\n".join(
+            [
+                "Thank you for your payment to The Journal.",
+                "",
+                f"Reference: {payment.internal_reference}",
+                f"Type: {payment.get_transaction_type_display()}",
+                f"Amount: {payment.currency} {payment.amount}",
+                "",
+                "You can see your passes and purchases in your account.",
+            ]
+        )
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [payment.reader.email],
+            fail_silently=False,
+        )
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "Receipt email could not be sent for payment %s",
+            getattr(payment, "internal_reference", ""),
+        )
+
+
+
 def generate_internal_reference(prefix="CP"):
     return f"{prefix}-{timezone.now().strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(8)}"
 
@@ -398,17 +462,20 @@ def process_verified_membership_payment(
             or membership.plan_id != payment.related_membership_plan_id
         ):
             raise MembershipPaymentStateError
+        send_payment_receipt(payment)
         return membership
 
     period_start, period_end = membership_period_for_plan(
         payment.related_membership_plan,
         payment.confirmed_at,
     )
-    return activate_membership_from_transaction(
+    membership = activate_membership_from_transaction(
         payment,
         period_start=period_start,
         period_end=period_end,
     )
+    send_payment_receipt(payment)
+    return membership
 
 
 @transaction.atomic
@@ -692,10 +759,12 @@ def process_verified_article_purchase(
         )
         payment = confirm_payment_transaction(confirmation)
 
-    return activate_article_purchase_from_transaction(
+    purchase = activate_article_purchase_from_transaction(
         payment,
         payment.related_article,
     )
+    send_payment_receipt(payment)
+    return purchase
 
 
 @transaction.atomic
