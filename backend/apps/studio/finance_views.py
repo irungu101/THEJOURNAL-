@@ -10,7 +10,10 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsPublicationManager
 from apps.events.models import EventSettlement
 from apps.memberships.models import PaymentTransaction
-from apps.products.models import Order as ShopOrder, Product, ShopSettings
+from apps.products.models import Order as ShopOrder, OrderItem, Product, ShopSettings
+from apps.events.models import Event, EventTicketOrder
+from apps.memberships.models import ArticlePurchase
+from apps.articles.models import Article
 
 TYPE_CATEGORIES = {
     PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE: "memberships",
@@ -326,6 +329,80 @@ class StudioFinanceDashboardView(APIView):
         except Exception:
             low_stock = 0
 
+        top_articles = [
+            {
+                "title": row["article__title"],
+                "slug": row["article__slug"],
+                "count": row["count"],
+                "amount": money(row["amount"]),
+            }
+            for row in ArticlePurchase.objects.filter(
+                status=ArticlePurchase.Status.SUCCESSFUL,
+                is_complimentary=False,
+                purchased_at__gte=range_start,
+                purchased_at__lt=range_end,
+            )
+            .values("article__title", "article__slug")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("-amount")[:5]
+        ]
+        paid_order_ids = ShopOrder.objects.filter(
+            status__in=(
+                ShopOrder.Status.PAID,
+                ShopOrder.Status.READY,
+                ShopOrder.Status.COLLECTED,
+                ShopOrder.Status.DELIVERED,
+            ),
+            paid_at__gte=range_start,
+            paid_at__lt=range_end,
+        ).values_list("id", flat=True)
+        top_products = [
+            {
+                "name": row["product_name"],
+                "quantity": row["quantity"],
+                "amount": money(row["amount"]),
+            }
+            for row in OrderItem.objects.filter(order_id__in=list(paid_order_ids))
+            .annotate(amount=Sum("unit_price"))
+            .values("product_name", "quantity", "amount")
+            .order_by("-amount")[:5]
+        ]
+        top_events = [
+            {
+                "title": row["event_title"],
+                "orders": row["orders"],
+                "tickets": row["tickets"],
+                "amount": money(row["amount"]),
+            }
+            for row in EventTicketOrder.objects.filter(
+                status=EventTicketOrder.Status.SUCCESSFUL,
+                created_at__gte=range_start,
+                created_at__lt=range_end,
+            )
+            .values("event_title")
+            .annotate(orders=Count("id"), tickets=Sum("quantity"), amount=Sum("amount"))
+            .order_by("-amount")[:5]
+        ]
+        upcoming = []
+        for event in Event.objects.filter(start_at__gte=timezone.now()).exclude(
+            status="CANCELLED"
+        ).order_by("start_at")[:5]:
+            tickets_sold = (
+                EventTicketOrder.objects.filter(
+                    event=event, status=EventTicketOrder.Status.SUCCESSFUL
+                ).aggregate(total=Sum("quantity"))["total"]
+                or 0
+            )
+            upcoming.append(
+                {
+                    "id": event.id,
+                    "title": event.title,
+                    "start_at": event.start_at,
+                    "tickets_sold": tickets_sold,
+                }
+            )
+        from apps.rewards.services import value_given_away
+
         return Response(
             {
                 "range": {"key": range_key, "start": range_start, "end": range_end},
@@ -336,6 +413,9 @@ class StudioFinanceDashboardView(APIView):
                 "sources": sources,
                 "chart": chart,
                 "top_readers": top_readers_data,
+                "top_articles": top_articles,
+                "top_products": top_products,
+                "top_events": top_events,
                 "cards": cards,
                 "operational": {
                     "orders_awaiting_collection": ShopOrder.objects.filter(
@@ -348,6 +428,130 @@ class StudioFinanceDashboardView(APIView):
                         )
                     ).count(),
                     "low_stock_products": low_stock,
+                    "upcoming_events": upcoming,
+                    "value_given_away": money(value_given_away()),
+                    "has_data": bool(
+                        total_revenue
+                        or PaymentTransaction.objects.filter(
+                            status=PaymentTransaction.Status.SUCCESSFUL
+                        ).exists()
+                    ),
                 },
+            }
+        )
+
+
+def _transaction_rows(range_key, start, end, search="", tx_type=""):
+    range_start, range_end = _range_bounds(range_key, start, end)
+    queryset = (
+        PaymentTransaction.objects.filter(
+            status=PaymentTransaction.Status.SUCCESSFUL,
+            created_at__gte=range_start,
+            created_at__lt=range_end,
+        )
+        .select_related("reader", "related_article", "related_membership_plan", "related_shop_order", "related_ticket_order")
+        .order_by("-created_at", "-id")
+    )
+    rows = []
+    for payment in queryset:
+        source = _source_for_payment(payment)
+        if source not in ("articles", "memberships", "shop", "events"):
+            continue
+        if tx_type and tx_type != "all" and source != tx_type:
+            continue
+        if source == "articles":
+            article = payment.related_article or (
+                payment.related_purchase.article if payment.related_purchase_id else None
+            )
+            description = article.title if article else "Article purchase"
+        elif source == "memberships":
+            description = (
+                payment.related_membership_plan.name
+                if payment.related_membership_plan_id
+                else "Membership pass"
+            )
+        elif source == "shop":
+            description = (
+                f"Shop order {payment.related_shop_order.order_number}"
+                if payment.related_shop_order_id
+                else "Shop order"
+            )
+        else:
+            description = (
+                f"Event tickets: {payment.related_ticket_order.event_title}"
+                if payment.related_ticket_order_id
+                else "Event tickets"
+            )
+        customer = payment.reader.email if payment.reader_id else ""
+        search_value = search.strip().lower()
+        if search_value and search_value not in " ".join(
+            [payment.internal_reference or "", description, customer]
+        ).lower():
+            continue
+        rows.append(
+            {
+                "reference": payment.internal_reference,
+                "type": source,
+                "description": description,
+                "customer": customer,
+                "amount": money(payment.amount),
+                "currency": payment.currency,
+                "status": payment.status,
+                "created_at": payment.created_at,
+            }
+        )
+    return rows
+
+
+class StudioFinanceTransactionsView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        range_key = request.query_params.get("range", "30d")
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        search = request.query_params.get("search", "")
+        tx_type = request.query_params.get("type", "all")
+        rows = _transaction_rows(range_key, start, end, search, tx_type)
+        if request.query_params.get("export") == "csv":
+            import csv
+
+            from django.http import HttpResponse
+
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = 'attachment; filename="transactions.csv"'
+            writer = csv.writer(response)
+            writer.writerow(["Reference", "Type", "Description", "Customer", "Amount", "Currency", "Status", "Created at (Nairobi)"])
+            for row in rows:
+                writer.writerow(
+                    [
+                        row["reference"],
+                        row["type"],
+                        row["description"],
+                        row["customer"],
+                        row["amount"],
+                        row["currency"],
+                        row["status"],
+                        row["created_at"].astimezone(NAIROBI).isoformat(),
+                    ]
+                )
+            return response
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+        except (TypeError, ValueError):
+            page = 1
+        page_size = 25
+        total = len(rows)
+        start_index = (page - 1) * page_size
+        page_rows = rows[start_index : start_index + page_size]
+        for row in page_rows:
+            row["created_at"] = row["created_at"].astimezone(NAIROBI).isoformat()
+        return Response(
+            {
+                "count": total,
+                "page": page,
+                "page_size": page_size,
+                "has_more": start_index + page_size < total,
+                "results": page_rows,
             }
         )

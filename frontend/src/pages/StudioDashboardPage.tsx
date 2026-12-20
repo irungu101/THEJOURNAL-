@@ -151,7 +151,37 @@ function StudioDashboardPage() {
                 <small>{dashboard.summaryExtra.upcomingEvents} upcoming events</small>
               </Link>
             )}
+            {dashboard.summaryExtra?.revenueToday !== undefined && (
+              <Link className="studio-dashboard-metric" to="/studio/finance">
+                <span><BookOpen aria-hidden="true" size={16} /> Revenue today</span>
+                <strong>{formatMembershipAmount(dashboard.summaryExtra.revenueToday, 'KES')}</strong>
+                <small>Nairobi day boundaries</small>
+              </Link>
+            )}
+            {dashboard.summaryExtra?.ordersToPrepare !== undefined && (
+              <Link className="studio-dashboard-metric" to="/studio/products">
+                <span><Gift aria-hidden="true" size={16} /> Orders to prepare</span>
+                <strong>{dashboard.summaryExtra.ordersToPrepare}</strong>
+                <small>Paid or ready for collection</small>
+              </Link>
+            )}
           </div>
+
+          {dashboard.summaryExtra?.needsAttention && dashboard.summaryExtra.needsAttention.length > 0 && (
+            <section aria-labelledby="studio-needs-attention-title" className="studio-dashboard-panel">
+              <h2 id="studio-needs-attention-title">Needs attention</h2>
+              <ul className="studio-dashboard-record-list">
+                {dashboard.summaryExtra.needsAttention.map((row, index) => (
+                  <li key={`${row.kind}-${index}`}>
+                    <span><strong>{row.label}</strong></span>
+                    <span className="studio-dashboard-record-meta">
+                      <strong>{formatMembershipAmount(row.amount, 'KES')}</strong>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section
             aria-labelledby="studio-revenue-title"

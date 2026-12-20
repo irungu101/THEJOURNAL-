@@ -132,7 +132,15 @@ interface DashboardResponse {
     open_community_reports: number
     upcoming_events: number
     new_readers_this_month: number
+    revenue_today?: string
+    orders_to_prepare?: number
   }
+  needs_attention?: Array<{
+    kind: string
+    label: string
+    amount: string
+    created_at: string
+  }>
   recent_readers: ReaderResponse[]
   recent_transactions: Array<{
     id: number
@@ -353,6 +361,14 @@ export const studioApi = {
           openCommunityReports: response.summary_extra.open_community_reports,
           upcomingEvents: response.summary_extra.upcoming_events,
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
+          revenueToday: response.summary_extra.revenue_today,
+          ordersToPrepare: response.summary_extra.orders_to_prepare,
+          needsAttention: response.needs_attention?.map((row) => ({
+            kind: row.kind,
+            label: row.label,
+            amount: row.amount,
+            createdAt: row.created_at,
+          })),
         },
       }),
       recentReaders: response.recent_readers.map(mapReader),

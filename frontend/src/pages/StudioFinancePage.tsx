@@ -8,7 +8,9 @@ import type {
   EventSettlement,
   StudioProductOrder,
 } from '../features/studio/financeApi'
+import FinanceDashboardSection from './FinanceDashboardSection'
 import './StudioMemberships.css'
+import './FinanceDashboard.css'
 
 const orderStatuses: Array<{ value: string; label: string }> = [
   { value: 'PROCESSING', label: 'Processing' },
@@ -263,6 +265,8 @@ function StudioFinancePage() {
           sales are final, so net equals revenue.
         </p>
       </header>
+
+      <FinanceDashboardSection />
 
       <button
         className="studio-membership-secondary"

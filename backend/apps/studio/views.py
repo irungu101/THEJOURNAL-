@@ -80,6 +80,10 @@ class StudioDashboardView(APIView):
         now = timezone.now()
         period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        from .finance_views import _nairobi_day_bounds, money
+        from apps.products.models import Order as ShopOrder
+
+        today_nairobi = _nairobi_day_bounds(now)
         active_memberships = Membership.objects.filter(
             status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
             period_end__isnull=False,
@@ -122,11 +126,43 @@ class StudioDashboardView(APIView):
             "new_readers_this_month": User.objects.filter(
                 role=User.Role.READER, created_at__gte=period_start
             ).count(),
+            "revenue_today": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL,
+                    created_at__gte=today_nairobi[0],
+                    created_at__lt=today_nairobi[1],
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "orders_to_prepare": ShopOrder.objects.filter(
+                status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
+            ).count(),
         }
 
+        needs_attention = []
+        for order in ShopOrder.objects.filter(status=ShopOrder.Status.NEEDS_ATTENTION).order_by("-created_at")[:5]:
+            needs_attention.append(
+                {
+                    "kind": "shop_order",
+                    "label": f"Shop order {order.order_number} needs attention",
+                    "amount": money(order.total),
+                    "created_at": order.created_at,
+                }
+            )
+        for payment in PaymentTransaction.objects.filter(
+            status=PaymentTransaction.Status.MISMATCH
+        ).order_by("-created_at")[:5]:
+            needs_attention.append(
+                {
+                    "kind": "payment_mismatch",
+                    "label": f"Payment {payment.internal_reference} amount mismatch",
+                    "amount": money(payment.amount),
+                    "created_at": payment.created_at,
+                }
+            )
         return Response(
             {
                 "summary_extra": summary,
+                "needs_attention": needs_attention,
                 "generated_at": now,
                 "financial_period": {
                     "start": period_start,

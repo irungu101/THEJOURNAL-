@@ -116,7 +116,75 @@ interface Paginated<T> {
   results: T[]
 }
 
+export interface FinanceDashboard {
+  range: { key: string; start: string; end: string }
+  range_total: string
+  range_refunds: string
+  range_net: string
+  range_pending: string
+  sources: Array<{ source: string; label: string; amount: string; count: number; share: number }>
+  chart: Array<{ date: string; amount: string }>
+  top_readers: Array<{ reader_id: number; email: string; name: string; amount: string; count: number }>
+  top_articles: Array<{ title: string; slug: string; count: number; amount: string }>
+  top_products: Array<{ name: string; quantity: number; amount: string }>
+  top_events: Array<{ title: string; orders: number; tickets: number; amount: string }>
+  cards: {
+    today: string
+    this_week: string
+    this_month: string
+    all_time: string
+    net_after_refunds?: string
+    pending: string
+  }
+  operational: {
+    orders_awaiting_collection: number
+    payments_needing_attention: number
+    low_stock_products: number
+    upcoming_events: Array<{ id: number; title: string; start_at: string; tickets_sold: number }>
+    value_given_away: string
+    has_data: boolean
+  }
+}
+
+export interface FinanceTransactionRow {
+  reference: string
+  type: string
+  description: string
+  customer: string
+  amount: string
+  currency: string
+  status: string
+  created_at: string
+}
+
+export interface FinanceTransactionPage {
+  count: number
+  page: number
+  page_size: number
+  has_more: boolean
+  results: FinanceTransactionRow[]
+}
+
+function financeQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value))
+  }
+  const query = search.toString()
+  return query ? `?${query}` : ''
+}
+
 export const financeApi = {
+  getDashboard: (range: string, start?: string, end?: string) =>
+    getJson<FinanceDashboard>(`/studio/finance/${financeQuery({ range, start, end })}`),
+  getTransactions: (params: {
+    range: string
+    start?: string
+    end?: string
+    search?: string
+    type?: string
+    page?: number
+  }) => getJson<FinanceTransactionPage>(`/studio/finance/transactions/${financeQuery(params)}`),
   getFinancialSummary: () =>
     getJson<FinancialSummary>('/studio/financial-summary/'),
   getProductOrders: () =>

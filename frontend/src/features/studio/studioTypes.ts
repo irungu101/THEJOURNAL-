@@ -119,6 +119,9 @@ export interface StudioDashboard {
     openCommunityReports: number
     upcomingEvents: number
     newReadersThisMonth: number
+    revenueToday?: string
+    ordersToPrepare?: number
+    needsAttention?: Array<{ kind: string; label: string; amount: string; createdAt: string }>
   }
   recentReaders: StudioReader[]
   recentTransactions: Array<{

@@ -35,6 +35,7 @@ from apps.products.views import (
 )
 from .finance_views import (
     StudioFinanceDashboardView,
+    StudioFinanceTransactionsView,
     StudioFinancialSummaryView,
 )
 from apps.core.settings_views import StudioSiteSettingsView
@@ -124,6 +125,11 @@ urlpatterns = [
         "finance/",
         StudioFinanceDashboardView.as_view(),
         name="finance-dashboard",
+    ),
+    path(
+        "finance/transactions/",
+        StudioFinanceTransactionsView.as_view(),
+        name="finance-transactions",
     ),
     path("products/",
         StudioProductListCreateView.as_view(),
