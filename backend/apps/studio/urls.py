@@ -36,8 +36,8 @@ from apps.products.views import (
 from .finance_views import (
     StudioFinanceDashboardView,
     StudioFinancialSummaryView,
-    StudioRecordRefundView,
 )
+from apps.core.settings_views import StudioSiteSettingsView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
 from .newsletter_views import (
@@ -52,6 +52,7 @@ app_name = "studio"
 
 urlpatterns = [
     path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
+    path("settings/", StudioSiteSettingsView.as_view(), name="settings"),
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
     path(
@@ -123,11 +124,6 @@ urlpatterns = [
         "finance/",
         StudioFinanceDashboardView.as_view(),
         name="finance-dashboard",
-    ),
-    path(
-        "finance/refunds/",
-        StudioRecordRefundView.as_view(),
-        name="finance-refund-record",
     ),
     path("products/",
         StudioProductListCreateView.as_view(),

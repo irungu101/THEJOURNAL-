@@ -247,7 +247,7 @@ export const productApi = {
   async initializeProductCheckout(
     payload: ProductCheckoutPayload,
   ): Promise<ProductCheckoutInitialization> {
-    const body: Record<string, unknown> = { ...payload }
+    const body: Record<string, unknown> = { ...payload, terms_accepted: true }
     const response = await postJson<{
       status: 'initialized' | 'successful'
       free?: boolean

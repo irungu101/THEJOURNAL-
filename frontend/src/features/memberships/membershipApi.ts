@@ -415,7 +415,7 @@ export const membershipApi = {
   ): Promise<MembershipPaymentInitialization> {
     const response = await postJson<MembershipPaymentInitializationResponse>(
       '/payments/membership/initialize/',
-      { plan_id: planId },
+      { plan_id: planId, terms_accepted: true },
     )
     return {
       authorizationUrl: response.authorization_url,

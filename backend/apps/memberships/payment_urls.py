@@ -12,9 +12,6 @@ from .payment_views import (
     ProductOrderVerifyView,
     ShopCheckoutView,
     ShopPaymentVerifyView,
-    RefundRequestView,
-    StudioRefundApproveView,
-    StudioRefundRejectView,
     paystack_webhook,
 )
 
@@ -71,17 +68,6 @@ urlpatterns = [
         EventTicketVerifyView.as_view(),
         name="event-ticket-verify",
     ),
-    path("refund/request/", RefundRequestView.as_view(), name="refund-request"),
     path("cancel/", CancelReaderOrderView.as_view(), name="cancel-order"),
-    path(
-        "studio/refunds/<int:payment_id>/approve/",
-        StudioRefundApproveView.as_view(),
-        name="studio-refund-approve",
-    ),
-    path(
-        "studio/refunds/<int:payment_id>/reject/",
-        StudioRefundRejectView.as_view(),
-        name="studio-refund-reject",
-    ),
     path("webhook/", paystack_webhook, name="payment-webhook"),
 ]

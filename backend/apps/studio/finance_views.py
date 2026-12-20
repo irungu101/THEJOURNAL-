@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager
 from apps.events.models import EventSettlement
-from apps.memberships.models import PaymentRefund, PaymentTransaction
+from apps.memberships.models import PaymentTransaction
 from apps.products.models import Order as ShopOrder, Product, ShopSettings
 
 TYPE_CATEGORIES = {
@@ -81,13 +81,6 @@ class StudioFinancialSummaryView(APIView):
                 for row in rows
             ]
 
-        refund_rows = (
-            PaymentTransaction.objects.filter(status=PaymentTransaction.Status.REFUNDED)
-            .values("currency")
-            .annotate(amount=Sum("amount"), count=Count("pk"))
-            .order_by("currency")
-        )
-
         settlements = []
         for settlement in EventSettlement.objects.select_related("event").order_by(
             "event__start_at", "pk"
@@ -120,14 +113,7 @@ class StudioFinancialSummaryView(APIView):
             {
                 "generated_at": timezone.now(),
                 "categories": categories,
-                "refunds": [
-                    {
-                        "currency": row["currency"],
-                        "amount": money(row["amount"]),
-                        "transaction_count": row["count"],
-                    }
-                    for row in refund_rows
-                ],
+                "refunds": [],
                 "pending": status_lines(PaymentTransaction.Status.PENDING),
                 "failed": status_lines(PaymentTransaction.Status.FAILED),
                 "organiser_settlements": settlements,
@@ -140,7 +126,7 @@ def _nairobi_day_bounds(now=None):
     local = now.astimezone(NAIROBI)
     start_local = local.replace(hour=0, minute=0, second=0, microsecond=0)
     end_local = start_local + timedelta(days=1)
-    return start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc)
+    return start_local.astimezone(dt_timezone.utc), end_local.astimezone(dt_timezone.utc)
 
 
 def _range_bounds(range_key, start=None, end=None):
@@ -182,7 +168,7 @@ def _range_bounds(range_key, start=None, end=None):
     else:
         start_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
         end_local = start_local + timedelta(days=1)
-    return start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc)
+    return start_local.astimezone(dt_timezone.utc), end_local.astimezone(dt_timezone.utc)
 
 
 def _source_for_payment(payment):
@@ -212,10 +198,8 @@ class StudioFinanceDashboardView(APIView):
             created_at__lt=range_end,
         )
 
-        refunds_qs = PaymentRefund.objects.filter(
-            created_at__gte=range_start, created_at__lt=range_end
-        )
-        refunds_total = refunds_qs.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        # No refunds policy: net always equals revenue.
+        refunds_total = Decimal("0")
 
         source_totals = {
             "articles": Decimal("0"),
@@ -321,16 +305,9 @@ class StudioFinanceDashboardView(APIView):
                 ).aggregate(total=Sum("amount"))["total"]
             ),
             "net_after_refunds": money(
-                (
-                    PaymentTransaction.objects.filter(
-                        status=PaymentTransaction.Status.SUCCESSFUL
-                    ).aggregate(total=Sum("amount"))["total"]
-                    or Decimal("0")
-                )
-                - (
-                    PaymentRefund.objects.aggregate(total=Sum("amount"))["total"]
-                    or Decimal("0")
-                )
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL
+                ).aggregate(total=Sum("amount"))["total"]
             ),
             "pending": money(
                 PaymentTransaction.objects.filter(
@@ -374,42 +351,3 @@ class StudioFinanceDashboardView(APIView):
                 },
             }
         )
-
-
-class StudioRecordRefundView(APIView):
-    permission_classes = (IsPublicationManager,)
-
-    def post(self, request):
-        payment_id = request.data.get("payment_id")
-        amount = request.data.get("amount")
-        note = str(request.data.get("note", ""))[:1000]
-        try:
-            payment = PaymentTransaction.objects.get(pk=payment_id)
-        except (PaymentTransaction.DoesNotExist, TypeError, ValueError):
-            return Response({"detail": "Payment not found."}, status=404)
-        try:
-            amount = Decimal(str(amount))
-        except Exception:
-            return Response({"detail": "Enter a valid refund amount."}, status=400)
-        if amount <= 0 or amount > payment.amount:
-            return Response({"detail": "Refund amount must be between 1 and the payment amount."}, status=400)
-        refund = PaymentRefund.objects.create(
-            payment=payment,
-            amount=amount,
-            note=note,
-            recorded_by=request.user,
-        )
-        # Update payment/order status if full refund
-        if amount >= payment.amount:
-            payment.status = PaymentTransaction.Status.REFUNDED
-            payment.save(update_fields=("status", "updated_at"))
-            # shop order
-            if payment.related_shop_order_id:
-                from apps.products.models import Order as ShopOrder
-
-                order = ShopOrder.objects.filter(pk=payment.related_shop_order_id).first()
-                if order is not None:
-                    order.status = ShopOrder.Status.REFUNDED
-                    order.refunded_at = timezone.now()
-                    order.save(update_fields=("status", "refunded_at", "updated_at"))
-        return Response({"id": refund.pk, "amount": money(refund.amount)})

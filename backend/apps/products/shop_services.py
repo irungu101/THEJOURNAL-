@@ -373,7 +373,7 @@ def activate_shop_order_from_transaction(payment):
     order.reservation_expires_at = None
     if shortage:
         order.status = Order.Status.NEEDS_ATTENTION
-        order.status_note = "Paid, but stock was not enough. Check stock and refund or fulfil by hand."
+        order.status_note = "Paid, but stock was not enough. Contact the customer directly to resolve."
         order.save(
             update_fields=("status", "status_note", "reservation_expires_at", "updated_at")
         )
@@ -514,20 +514,15 @@ ALLOWED_TRANSITIONS = {
         Order.Status.READY,
         Order.Status.COLLECTED,
         Order.Status.DELIVERED,
-        Order.Status.CANCELLED,
-        Order.Status.REFUNDED,
     },
     Order.Status.READY: {
         Order.Status.COLLECTED,
         Order.Status.DELIVERED,
-        Order.Status.REFUNDED,
-        Order.Status.CANCELLED,
     },
-    Order.Status.NEEDS_ATTENTION: {Order.Status.REFUNDED, Order.Status.CANCELLED},
-    Order.Status.COLLECTED: {Order.Status.REFUNDED},
-    Order.Status.DELIVERED: {Order.Status.REFUNDED},
+    Order.Status.NEEDS_ATTENTION: set(),
+    Order.Status.COLLECTED: set(),
+    Order.Status.DELIVERED: set(),
     Order.Status.CANCELLED: set(),
-    Order.Status.REFUNDED: set(),
 }
 
 
@@ -553,9 +548,6 @@ def transition_order(order_id, next_status, note=""):
     elif next_status in (Order.Status.COLLECTED, Order.Status.DELIVERED):
         order.completed_at = now
         update_fields.append("completed_at")
-    elif next_status == Order.Status.REFUNDED:
-        order.refunded_at = now
-        update_fields.append("refunded_at")
     order.save(update_fields=update_fields)
     return order
 

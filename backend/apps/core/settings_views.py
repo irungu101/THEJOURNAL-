@@ -1,0 +1,83 @@
+from rest_framework import serializers
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsPublicationManager
+
+from .models import SiteSettings
+
+
+def public_settings_payload(settings_obj):
+    return {
+        "siteName": settings_obj.site_name,
+        "tagline": settings_obj.tagline,
+        "eventsEnabled": settings_obj.events_enabled,
+        "shopEnabled": settings_obj.shop_enabled,
+        "announcement": {
+            "active": settings_obj.announcement_is_active(),
+            "text": settings_obj.announcement_text if settings_obj.announcement_is_active() else "",
+            "link": settings_obj.announcement_link if settings_obj.announcement_is_active() else "",
+        },
+    }
+
+
+class PublicSiteSettingsView(APIView):
+    authentication_classes = []
+    permission_classes = (AllowAny,)
+
+    def get(self, request):
+        return Response(public_settings_payload(SiteSettings.load()))
+
+
+class SiteSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SiteSettings
+        fields = (
+            "site_name",
+            "tagline",
+            "events_enabled",
+            "shop_enabled",
+            "announcement_text",
+            "announcement_link",
+            "announcement_enabled",
+            "announcement_end_at",
+            "updated_at",
+        )
+        read_only_fields = ("updated_at",)
+
+    def validate_announcement_text(self, value):
+        value = (value or "").strip()
+        if len(value) > 300:
+            raise serializers.ValidationError("Keep the announcement under 300 characters.")
+        return value
+
+    def validate_announcement_link(self, value):
+        value = (value or "").strip()
+        if value and not (
+            value.startswith("/")
+            or value.startswith("https://")
+            or value.startswith("http://")
+        ):
+            raise serializers.ValidationError("Use a site link or a full https:// link.")
+        return value
+
+    def validate_site_name(self, value):
+        value = (value or "").strip()
+        if not value:
+            raise serializers.ValidationError("Enter a site name.")
+        return value
+
+
+class StudioSiteSettingsView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        return Response(SiteSettingsSerializer(SiteSettings.load()).data)
+
+    def patch(self, request):
+        instance = SiteSettings.load()
+        serializer = SiteSettingsSerializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

@@ -257,9 +257,10 @@ function StudioFinancePage() {
         <span className="studio-eyebrow">Publication finances</span>
         <h1 id="studio-page-title">Finances</h1>
         <p>
-          Gross sales, provider fees, net receipts, refunds, pending and failed
+          Gross sales, provider fees, net receipts, pending and failed
           payments, product orders and external-organiser settlements. Amounts
-          are shown separately per currency; no conversion is applied.
+          are shown separately per currency; no conversion is applied. All
+          sales are final, so net equals revenue.
         </p>
       </header>
 
@@ -316,11 +317,7 @@ function StudioFinancePage() {
               </tbody>
             </table>
           </div>
-          <p>
-            Refunds: {summary.refunds.length === 0
-              ? 'none recorded'
-              : summary.refunds.map((row) => `${row.amount} ${row.currency} (${row.transaction_count})`).join(', ')}
-          </p>
+          <p>No refunds are recorded. Net equals revenue.</p>
           <p>
             Pending: {summary.pending.length === 0
               ? 'none'

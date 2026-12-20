@@ -332,7 +332,6 @@ class Order(models.Model):
         COLLECTED = "COLLECTED", "Collected"
         DELIVERED = "DELIVERED", "Delivered"
         CANCELLED = "CANCELLED", "Cancelled"
-        REFUNDED = "REFUNDED", "Refunded"
         NEEDS_ATTENTION = "NEEDS_ATTENTION", "Needs attention"
 
     class FulfilmentMethod(models.TextChoices):

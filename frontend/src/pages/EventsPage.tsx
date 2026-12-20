@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { usePublicEvents } from '../features/events/eventQueries'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioEvents.css'
 
@@ -23,8 +24,24 @@ function formatEventDate(value: string, timezone: string) {
 
 function EventsPage() {
   usePageMeta('Events — The Journal', 'Readings, workshops and live conversations from The Journal.')
-  const eventsQuery = usePublicEvents(1)
+  const { eventsEnabled } = useSiteSettings()
+  const eventsQuery = usePublicEvents(1, eventsEnabled)
   const events = eventsQuery.data?.results ?? []
+
+  if (!eventsEnabled) {
+    return (
+      <main className="public-events-page">
+        <header className="public-events-header">
+          <span className="eyebrow">Events</span>
+          <h1>Events are taking a break.</h1>
+          <p>Check back soon for new dates and gatherings.</p>
+          <Link className="button button-primary" to="/">
+            Return home <ArrowRight aria-hidden="true" size={15} />
+          </Link>
+        </header>
+      </main>
+    )
+  }
 
   return (
     <main className="public-events-page">

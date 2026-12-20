@@ -62,11 +62,32 @@ export function TermsOfServicePage() {
         the publication. We may remove content, mute or remove members who
         break these rules.
       </p>
+      <h2>All sales are final</h2>
+      <p>
+        All sales are final for articles, membership passes, shop items and
+        event tickets. See our <Link to="/refund-policy">No Refunds policy</Link>.
+        Where the platform failed to deliver what was paid for, or where an
+        event is cancelled, the owner will handle the matter directly with the
+        buyer. Every checkout asks you to agree to this policy.
+      </p>
+      <h2>Collection</h2>
+      <p>
+        Physical shop orders are collected from the collection point shown in
+        the order receipt and at checkout, unless delivery is offered and
+        chosen. Bring your collection code or order number. Collection hours
+        are shown with the order details.
+      </p>
+      <h2>Community moderation</h2>
+      <p>
+        Removing a member from the community removes community access only.
+        The account, membership pass, purchases and library stay in place.
+        Community removal does not give a refund and does not shorten a paid
+        pass.
+      </p>
       <h2>Changes and ending access</h2>
       <p>
-        We may update these terms and will show the date above. If we end a paid
-        service early, we will give a fair refund for the unused period. Nothing
-        in these terms limits rights you have under Kenyan law.
+        We may update these terms and will show the date above. Nothing in
+        these terms limits rights you have under Kenyan law.
       </p>
       <h2>Contact</h2>
       <p>Questions about these terms can be sent through the contact details on our About page.</p>
@@ -117,31 +138,52 @@ export function PrivacyPolicyPage() {
 
 export function RefundPolicyPage() {
   return (
-    <LegalPage eyebrow="Legal information" title="Refund Policy" updated="18 December 2026">
+    <LegalPage eyebrow="Legal information" title="No Refunds policy" updated="20 December 2026">
       <p>
-        Our content is digital and access starts as soon as your payment is
-        confirmed. Because of this, completed purchases are generally final.
-        This policy explains the fair exceptions.
+        <strong>All sales are final.</strong> We do not give refunds for
+        articles, membership passes, shop items or event tickets. Please read
+        this policy before you pay. Every checkout asks you to agree to it.
       </p>
-      <h2>When we refund</h2>
+      <h2>All sales are final</h2>
       <ul>
-        <li>You were charged but did not receive access due to a fault on our side.</li>
-        <li>You were charged twice for the same purchase.</li>
-        <li>The content or event was cancelled or not delivered as described.</li>
-        <li>Kenyan law gives you a right to a refund in your situation.</li>
+        <li>Article purchases, including time-limited and lifetime access, are final.</li>
+        <li>Membership passes are final once paid, and start when your payment is confirmed.</li>
+        <li>Shop items, including physical and digital goods, are final once paid.</li>
+        <li>Event tickets, including free reservations, are final once issued.</li>
       </ul>
-      <h2>How to ask</h2>
+      <h2>The one exception</h2>
       <p>
-        Contact us with your payment reference within 14 days of the payment.
-        We review each request and respond as soon as we can. Approved refunds
-        go back to the original Paystack payment method.
+        Where the platform failed to deliver what you paid for, or where the
+        owner cancels an event, the owner will handle the matter directly with
+        the buyer. Contact the owner through the details on the About page with
+        your payment reference. This is handled personally and is not recorded
+        as an automatic refund in the system.
       </p>
-      <h2>Effect of a refund</h2>
+      <h2>Events that are cancelled</h2>
       <p>
-        When a refund is approved, the related article access, membership pass,
-        product or ticket is cancelled, and the community pass ends if it came
-        from that payment. Complimentary access granted by the publication is
-        not a payment and has no refund value.
+        If an event is cancelled, the event page shows a cancelled notice and
+        the owner contacts ticket holders directly to agree what happens next.
+        Cancelling an event does not delete it or its records.
+      </p>
+      <h2>Collection</h2>
+      <p>
+        Paid shop orders are prepared for collection at the address and hours
+        in your order receipt. Bring your collection code or order number.
+        Paid orders cannot be cancelled through the site. If there is a problem
+        with an order, the owner resolves it directly with the buyer.
+      </p>
+      <h2>Community membership</h2>
+      <p>
+        Removing a member from the community removes community access only.
+        The account, pass, purchases and library remain untouched. Community
+        removal does not give a refund and does not shorten a paid pass.
+      </p>
+      <h2>Note for the publication owner</h2>
+      <p className="legal-owner-note">
+        This policy is a plain-language statement for the publication. Consumer
+        protection law may give buyers rights that apply regardless of this
+        policy. Have this policy reviewed by a qualified professional before you
+        rely on it.
       </p>
     </LegalPage>
   )
@@ -180,6 +222,13 @@ export function CommunityGuidelinesPage() {
       <p>
         The community is open while your membership pass is active. When a pass
         ends, access pauses and your history returns when you renew.
+      </p>
+      <h2>Removal and passes</h2>
+      <p>
+        Removing a member from the community removes community access only.
+        The account, pass, purchases and library stay untouched. Community
+        removal does not give a refund and does not shorten a paid pass. All
+        sales are final. See our <Link to="/refund-policy">No Refunds policy</Link>.
       </p>
     </LegalPage>
   )

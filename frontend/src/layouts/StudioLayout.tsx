@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
+  Cog,
   CreditCard,
   FileText,
   Gift,
@@ -51,6 +52,7 @@ const navigation: StudioNavigationItem[] = [
     path: '/studio/promotions',
     icon: Gift,
   },
+  { label: 'Settings', path: '/studio/settings', icon: Cog },
 ]
 
 function StudioLayout() {

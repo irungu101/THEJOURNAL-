@@ -48,3 +48,12 @@
 .legal-footer {
   margin-top: 1.5rem;
 }
+
+.legal-owner-note {
+  padding: 14px 16px;
+  border-left: 3px solid var(--color-purple);
+  background: var(--color-lavender);
+  color: var(--color-plum);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}

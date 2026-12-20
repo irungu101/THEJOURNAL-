@@ -922,16 +922,7 @@ def cancel_product_order(order, *, actor=None, reason=""):
         order.save(update_fields=("status", "reservation_expires_at", "updated_at"))
         return order
     if order.status == ProductOrder.Status.SUCCESSFUL:
-        if order.fulfilment_status in (
-            ProductOrder.FulfilmentStatus.SHIPPED,
-            ProductOrder.FulfilmentStatus.COMPLETED,
-        ):
-            raise ValueError("A shipped or completed order cannot be cancelled.")
-        order.status = ProductOrder.Status.CANCELLED
-        if order.product.stock_quantity is not None:
-            order.product.stock_quantity += order.quantity
-            order.product.save(update_fields=("stock_quantity", "updated_at"))
-        order.save(update_fields=("status", "updated_at"))
+        raise ValueError("Paid orders cannot be cancelled. Contact the customer directly.")
     return order
 
 
@@ -943,12 +934,11 @@ def cancel_event_ticket_order(order, *, actor=None, reason=""):
     order = EventTicketOrder.objects.select_for_update().get(pk=order.pk)
     if order.status in (EventTicketOrder.Status.CANCELLED, EventTicketOrder.Status.REFUNDED):
         return order
-    if order.status not in (EventTicketOrder.Status.PENDING, EventTicketOrder.Status.SUCCESSFUL):
-        raise ValueError("This ticket order cannot be cancelled.")
-    if order.event.start_at <= tz.now():
-        raise ValueError("An event that has started cannot be cancelled.")
+    if order.status != EventTicketOrder.Status.PENDING:
+        raise ValueError("Paid ticket orders cannot be cancelled. Contact the creator directly.")
     order.status = EventTicketOrder.Status.CANCELLED
-    order.save(update_fields=("status", "updated_at"))
+    order.reservation_expires_at = None
+    order.save(update_fields=("status", "reservation_expires_at", "updated_at"))
     return order
 
 

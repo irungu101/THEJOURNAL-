@@ -84,9 +84,11 @@ class MembershipPaymentInitializationTests(TestCase):
         if user is not None:
             self.client.force_login(user)
         csrf = self.client.get(reverse("accounts:csrf")).json()["csrf_token"]
+        payload = dict(data or {"plan_id": self.plan.pk})
+        payload.setdefault("terms_accepted", True)
         return self.client.post(
             self.endpoint,
-            json.dumps(data or {"plan_id": self.plan.pk}),
+            json.dumps(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=csrf,
         )
@@ -396,9 +398,11 @@ class ArticlePurchasePaymentInitializationTests(TestCase):
         if user is not None:
             self.client.force_login(user)
         csrf = self.client.get(reverse("accounts:csrf")).json()["csrf_token"]
+        payload = dict(data or {"article_id": self.article.pk})
+        payload.setdefault("terms_accepted", True)
         return self.client.post(
             self.endpoint,
-            json.dumps(data or {"article_id": self.article.pk}),
+            json.dumps(payload),
             content_type="application/json",
             HTTP_X_CSRFTOKEN=csrf,
         )

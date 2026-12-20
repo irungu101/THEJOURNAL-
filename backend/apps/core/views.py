@@ -46,30 +46,60 @@ class SitemapView(View):
         from datetime import timezone as dt_timezone
         from apps.articles.models import Article
 
+        from apps.core.models import SiteSettings
+
+        site_settings = SiteSettings.load()
         base = settings.FRONTEND_URL.rstrip("/")
         urls = [
             (f"{base}/", "1.0"),
             (f"{base}/articles", "0.9"),
             (f"{base}/membership", "0.7"),
-            (f"{base}/events", "0.6"),
-            (f"{base}/products", "0.6"),
             (f"{base}/offers", "0.6"),
             (f"{base}/about", "0.5"),
             (f"{base}/community", "0.4"),
         ]
+        if site_settings.events_enabled:
+            urls.append((f"{base}/events", "0.6"))
+        if site_settings.shop_enabled:
+            urls.append((f"{base}/products", "0.6"))
         articles = Article.objects.publicly_accessible().only("slug", "updated_at")
         lines = [
             '<?xml version="1.0" encoding="UTF-8"?>',
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
         ]
         for loc, priority in urls:
-            lines.append(f"<url><loc>{loc}</loc><priority>{priority}</priority></url>")
+            lines.append(f"<url><loc>{html.escape(loc)}</loc><priority>{priority}</priority></url>")
         for article in articles:
             loc = f"{base}/articles/{article.slug}"
             lastmod = article.updated_at.astimezone(dt_timezone.utc).strftime("%Y-%m-%d")
             lines.append(
-                f"<url><loc>{loc}</loc><lastmod>{lastmod}</lastmod><priority>0.8</priority></url>"
+                f"<url><loc>{html.escape(loc)}</loc><lastmod>{lastmod}</lastmod><priority>0.8</priority></url>"
             )
+        if site_settings.shop_enabled:
+            from apps.products.models import Product
+
+            for product in Product.objects.filter(status=Product.Status.PUBLISHED).only(
+                "slug", "name", "cover_image_url"
+            ):
+                loc = html.escape(f"{base}/products/{product.slug}")
+                image = ""
+                if product.cover_image_url:
+                    image = (
+                        "<image:image><image:loc>"
+                        + html.escape(product.cover_image_url)
+                        + "</image:loc></image:image>"
+                    )
+                lines.append(
+                    f"<url><loc>{loc}</loc><priority>0.5</priority>{image}</url>"
+                )
+        if site_settings.events_enabled:
+            from apps.events.models import Event
+
+            for event in Event.objects.filter(status=Event.Status.PUBLISHED).only(
+                "slug"
+            ):
+                loc = html.escape(f"{base}/events/{event.slug}")
+                lines.append(f"<url><loc>{loc}</loc><priority>0.5</priority></url>")
         lines.append("</urlset>")
         return HttpResponse("\n".join(lines), content_type="application/xml")
 
@@ -85,6 +115,8 @@ class RobotsTxtView(View):
                 "Disallow: /api/",
                 "Disallow: /admin/",
                 "Disallow: /account",
+                "Disallow: /cart",
+                "Disallow: /checkout",
                 "Allow: /",
                 f"Sitemap: {base}/sitemap.xml",
                 "",
@@ -114,6 +146,8 @@ PAGE_META = {
 }
 
 ARTICLE_PATH_RE = re.compile(r"^/articles/([^/]+)/?$")
+PRODUCT_PATH_RE = re.compile(r"^/products/([^/]+)/?$")
+EVENT_PATH_RE = re.compile(r"^/events/([^/]+)/?$")
 
 
 def _absolute_url(value, base):
@@ -155,6 +189,44 @@ def _page_meta(request):
             description = summary[:200] or f"Read {article.title} in The Journal."
             image = _absolute_url(article.featured_image_url, base)
             url = f"{base}/articles/{article.slug}"
+    product_match = PRODUCT_PATH_RE.match(path)
+    if product_match:
+        try:
+            from apps.core.models import SiteSettings
+            from apps.products.models import Product
+
+            product = None
+            if SiteSettings.load().shop_enabled:
+                product = Product.objects.filter(
+                    status=Product.Status.PUBLISHED, slug=product_match.group(1)
+                ).first()
+        except Exception:
+            product = None
+        if product is not None:
+            title = f"{product.name} — The Journal"
+            description = (
+                product.short_description or product.full_description or f"Buy {product.name} from The Journal."
+            )[:200]
+            image = _absolute_url(product.cover_image_url, base)
+            url = f"{base}/products/{product.slug}"
+    event_match = EVENT_PATH_RE.match(path)
+    if event_match:
+        try:
+            from apps.core.models import SiteSettings
+            from apps.events.models import Event
+
+            event = None
+            if SiteSettings.load().events_enabled:
+                event = Event.objects.filter(
+                    status=Event.Status.PUBLISHED, slug=event_match.group(1)
+                ).first()
+        except Exception:
+            event = None
+        if event is not None:
+            title = f"{event.title} — The Journal"
+            description = (event.description or f"{event.title} from The Journal.")[:200]
+            image = _absolute_url(event.cover_image_url, base)
+            url = f"{base}/events/{event.slug}"
     return title, description, image, url
 
 

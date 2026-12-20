@@ -53,6 +53,7 @@ function ProductDetailPage() {
   const [postalCode, setPostalCode] = useState('')
   const [country, setCountry] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrder, setFreeOrder] = useState<ProductCheckoutInitialization | null>(null)
 
   if (productQuery.isLoading) {
@@ -101,6 +102,10 @@ function ProductDetailPage() {
   async function handleCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCheckoutError('')
+    if (!termsAccepted) {
+      setCheckoutError('Please accept the no-refunds policy to continue.')
+      return
+    }
     const parsedQuantity = Number(quantity)
     if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       setCheckoutError('Choose a valid quantity.')
@@ -352,6 +357,17 @@ function ProductDetailPage() {
                 value={quantity}
               />
             </label>
+            <label className="checkout-terms-check">
+              <input
+                checked={termsAccepted}
+                onChange={(event) => setTermsAccepted(event.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                All sales are final. See our{' '}
+                <Link to="/refund-policy">No Refunds policy</Link>.
+              </span>
+            </label>
             {checkoutError && (
               <p className="public-products-state" role="alert">
                 {checkoutError}
@@ -365,7 +381,7 @@ function ProductDetailPage() {
             )}
             <button
               className="button button-primary"
-              disabled={checkout.isPending}
+              disabled={checkout.isPending || !termsAccepted}
               type="submit"
             >
               {checkout.isPending && (

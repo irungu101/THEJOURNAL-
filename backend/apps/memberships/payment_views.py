@@ -48,7 +48,7 @@ from .services import (
 
 class ProductOrderCheckoutSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=False, default=False)
+    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=25, required=False, default=1)
     recipient_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     phone = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
@@ -59,12 +59,19 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
     postal_code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     country = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
 
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Please accept the no-refunds policy to continue."
+            )
+        return value
+
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
             allowed = {
                 "product_id", "quantity", "recipient_name", "phone",
                 "address_line_1", "address_line_2", "city", "region",
-                "postal_code", "country",
+                "postal_code", "country", "terms_accepted",
             }
             unexpected_fields = set(data) - allowed
             if unexpected_fields:
@@ -76,15 +83,23 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
 
 class EventTicketCheckoutSerializer(serializers.Serializer):
     ticket_type_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=False, default=False)
+    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=10, required=False, default=1)
     holder_name = serializers.CharField(max_length=150)
     holder_email = serializers.EmailField(max_length=254)
+
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Please accept the no-refunds policy to continue."
+            )
+        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
             unexpected_fields = set(data) - {
                 "ticket_type_id", "quantity", "holder_name", "holder_email",
+                "terms_accepted",
             }
             if unexpected_fields:
                 raise serializers.ValidationError(
@@ -102,15 +117,22 @@ class IsReaderAccount(IsAuthenticatedReader):
 
 
 class MembershipPaymentInitializeSerializer(serializers.Serializer):
-    terms_accepted = serializers.BooleanField(required=False, default=False)
+    terms_accepted = serializers.BooleanField(required=True)
     plan_id = serializers.PrimaryKeyRelatedField(
         source="plan",
         queryset=MembershipPlan.objects.filter(is_active=True),
     )
 
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Please accept the no-refunds policy to continue."
+            )
+        return value
+
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
-            unexpected_fields = set(data) - {"plan_id"}
+            unexpected_fields = set(data) - {"plan_id", "terms_accepted"}
             if unexpected_fields:
                 raise serializers.ValidationError(
                     {
@@ -139,11 +161,18 @@ class MembershipPaymentVerificationSerializer(serializers.Serializer):
 
 class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
     article_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=False, default=False)
+    terms_accepted = serializers.BooleanField(required=True)
+
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Please accept the no-refunds policy to continue."
+            )
+        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
-            unexpected_fields = set(data) - {"article_id"}
+            unexpected_fields = set(data) - {"article_id", "terms_accepted"}
             if unexpected_fields:
                 raise serializers.ValidationError(
                     {
@@ -811,6 +840,7 @@ class ProductOrderCheckoutView(APIView):
     throttle_scope = "payment_initialize"
 
     def post(self, request):
+        from apps.core.models import SiteSettings
         from apps.products.services import (
             ProductCheckoutError,
             ProductNotFound,
@@ -819,6 +849,11 @@ class ProductOrderCheckoutView(APIView):
             checkout_product,
             fail_pending_product_order,
         )
+        if not SiteSettings.load().shop_enabled:
+            return Response(
+                {"detail": "The shop is taking a short break. Check back soon."},
+                status=409,
+            )
         serializer = ProductOrderCheckoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -975,6 +1010,7 @@ class EventTicketCheckoutView(APIView):
     throttle_scope = "payment_initialize"
 
     def post(self, request):
+        from apps.core.models import SiteSettings
         from apps.events.services import (
             TicketCheckoutError,
             TicketPaymentStateError,
@@ -984,6 +1020,11 @@ class EventTicketCheckoutView(APIView):
             checkout_ticket,
             fail_pending_ticket_order,
         )
+        if not SiteSettings.load().events_enabled:
+            return Response(
+                {"detail": "Events are taking a break. Check back soon."},
+                status=409,
+            )
         serializer = EventTicketCheckoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -1503,10 +1544,18 @@ class ShopCheckoutSerializer(serializers.Serializer):
     items = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=50)
     customer = serializers.DictField(required=False, default=dict)
     fulfilment_method = serializers.CharField(required=False, default="COLLECTION")
+    terms_accepted = serializers.BooleanField(required=True)
+
+    def validate_terms_accepted(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Please accept the no-refunds policy to continue."
+            )
+        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
-            unexpected = set(data) - {"items", "customer", "fulfilment_method"}
+            unexpected = set(data) - {"items", "customer", "fulfilment_method", "terms_accepted"}
             if unexpected:
                 raise serializers.ValidationError(
                     {field: "This field is not accepted." for field in sorted(unexpected)}
@@ -1520,12 +1569,18 @@ class ShopCheckoutView(APIView):
     throttle_scope = "payment_initialize"
 
     def post(self, request):
+        from apps.core.models import SiteSettings
         from apps.products.shop_services import (
             ShopError,
             checkout_cart,
             fail_pending_shop_order,
         )
 
+        if not SiteSettings.load().shop_enabled:
+            return Response(
+                {"detail": "The shop is taking a short break. Check back soon."},
+                status=409,
+            )
         serializer = ShopCheckoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

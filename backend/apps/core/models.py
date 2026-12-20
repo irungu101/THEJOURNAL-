@@ -1,3 +1,39 @@
 from django.db import models
 
-# Create your models here.
+
+class SiteSettings(models.Model):
+    """Single-row public site settings owned by the publication owner."""
+
+    site_name = models.CharField(max_length=120, default="The Journal")
+    tagline = models.CharField(max_length=200, default="A space for the in-between")
+    events_enabled = models.BooleanField(default=True)
+    shop_enabled = models.BooleanField(default=True)
+    announcement_text = models.CharField(max_length=300, blank=True, default="")
+    announcement_link = models.CharField(max_length=500, blank=True, default="")
+    announcement_enabled = models.BooleanField(default=False)
+    announcement_end_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "site settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def announcement_is_active(self, now=None):
+        from django.utils import timezone
+
+        if not self.announcement_enabled:
+            return False
+        if not (self.announcement_text or "").strip():
+            return False
+        now = now or timezone.now()
+        if self.announcement_end_at and self.announcement_end_at <= now:
+            return False
+        return True

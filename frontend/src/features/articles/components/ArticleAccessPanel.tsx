@@ -30,6 +30,7 @@ function ArticleAccessPanel({
   const initializePayment = useInitializeArticlePurchase()
   const plansQuery = usePublicMembershipPlans()
   const [checkoutError, setCheckoutError] = useState('')
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const returnTo = `${location.pathname}${location.search}#article-content`
   const membershipPath = requiredMembershipPlan
     ? `/membership?plan=${encodeURIComponent(requiredMembershipPlan)}#plan-${encodeURIComponent(requiredMembershipPlan)}`
@@ -49,6 +50,10 @@ function ArticleAccessPanel({
   async function handlePurchase() {
     if (user?.role !== 'READER') return
     setCheckoutError('')
+    if (!termsAccepted) {
+      setCheckoutError('Please accept the no-refunds policy to continue.')
+      return
+    }
 
     try {
       const initialization = await initializePayment.mutateAsync(articleId)
@@ -89,9 +94,22 @@ function ArticleAccessPanel({
       <p>Buy this article or get all-access to every paid story.</p>
       <div className="article-paywall-actions">
         {user?.role === 'READER' && supportsArticlePurchase && price && (
+          <label className="checkout-terms-check">
+            <input
+              checked={termsAccepted}
+              onChange={(event) => setTermsAccepted(event.target.checked)}
+              type="checkbox"
+            />
+            <span>
+              All sales are final. See our{' '}
+              <Link to="/refund-policy">No Refunds policy</Link>.
+            </span>
+          </label>
+        )}
+        {user?.role === 'READER' && supportsArticlePurchase && price && (
           <button
             className="button button-primary"
-            disabled={initializePayment.isPending}
+            disabled={initializePayment.isPending || !termsAccepted}
             onClick={() => void handlePurchase()}
             type="button"
           >

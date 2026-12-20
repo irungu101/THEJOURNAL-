@@ -138,6 +138,9 @@ class CommercePaymentTests(TestCase):
     def post(self, url, data, user=None):
         if user is not None:
             self.client.force_login(user)
+        if isinstance(data, dict) and "/initialize/" in url:
+            data = dict(data)
+            data.setdefault("terms_accepted", True)
         return self.client.post(
             url,
             json.dumps(data),

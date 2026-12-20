@@ -350,7 +350,7 @@ export const eventApi = {
       authorization_url?: string
       reference: string
       order?: { id: number }
-    }>('/payments/event/initialize/', { ...payload })
+    }>('/payments/event/initialize/', { ...payload, terms_accepted: true })
     return {
       status: response.status,
       free: response.free,

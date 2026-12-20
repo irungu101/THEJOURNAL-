@@ -85,10 +85,11 @@ export function useEventTicketTypes(eventId: number | undefined) {
   })
 }
 
-export function usePublicEvents(page = 1) {
+export function usePublicEvents(page = 1, enabled = true) {
   return useQuery({
     queryKey: eventQueryKeys.publicList(page),
     queryFn: () => eventApi.getPublicEvents(page),
+    enabled,
   })
 }
 
