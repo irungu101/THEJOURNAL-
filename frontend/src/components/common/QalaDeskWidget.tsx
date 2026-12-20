@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 const QALADESK_SCRIPT_ID = 'qaladesk-widget-script'
@@ -14,6 +15,8 @@ const QALADESK_ELEMENT_IDS = [
   'QALADESK-iframe-container',
 ]
 
+type PanelRect = { top: number; left: number; width: number; height: number }
+
 const originalDisplays = new WeakMap<
   HTMLElement,
   { value: string; priority: string }
@@ -23,17 +26,36 @@ let publicLayoutActive = false
 let mobileNavigationOpen = false
 let originalBodyOverflow: string | null = null
 
+function findPanel(): HTMLElement | null {
+  return document.getElementById('QALADESK-iframe-container')
+}
+
+function isPanelOpen(panel: HTMLElement | null): boolean {
+  if (!panel) return false
+  if (panel.classList.contains('open')) return true
+  if (panel.hidden) return false
+  return panel.getBoundingClientRect().width > 0 && panel.style.display !== 'none'
+}
+
+function readPanelRect(panel: HTMLElement | null): PanelRect | null {
+  if (!panel) return null
+  const rect = panel.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  return {
+    top: Math.round(rect.top),
+    left: Math.round(rect.left),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  }
+}
+
 function updateWidgetVisibility() {
   const isVisible = publicLayoutActive && !mobileNavigationOpen
-  const chatPanel = document.getElementById('QALADESK-iframe-container')
+  const chatPanel = findPanel()
 
   if (!isVisible && document.body.style.overflow === 'hidden') {
     document.body.style.overflow = originalBodyOverflow ?? ''
-  } else if (
-    isVisible
-    && window.innerWidth <= 480
-    && chatPanel?.classList.contains('open')
-  ) {
+  } else if (isVisible && chatPanel && isPanelOpen(chatPanel)) {
     document.body.style.overflow = 'hidden'
   }
 
@@ -49,6 +71,12 @@ function updateWidgetVisibility() {
     if (!element) continue
 
     if (alwaysHidden.has(id)) {
+      if (
+        element.style.getPropertyValue('display') === 'none'
+        && element.style.getPropertyPriority('display') === 'important'
+      ) {
+        continue
+      }
       element.style.setProperty('display', 'none', 'important')
       continue
     }
@@ -59,6 +87,12 @@ function updateWidgetVisibility() {
           value: element.style.getPropertyValue('display'),
           priority: element.style.getPropertyPriority('display'),
         })
+      }
+      if (
+        element.style.getPropertyValue('display') === 'none'
+        && element.style.getPropertyPriority('display') === 'important'
+      ) {
+        continue
       }
       element.style.setProperty('display', 'none', 'important')
       continue
@@ -79,8 +113,33 @@ function updateWidgetVisibility() {
   }
 }
 
+function closeVendorPanel() {
+  const panel = findPanel()
+  const bubble = document.getElementById('QALADESK-bubble')
+
+  if (panel && isPanelOpen(panel)) {
+    // The vendor toggles the panel through its launcher button.
+    if (bubble) {
+      bubble.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      )
+    }
+    // Fallback if the vendor keeps inline styles: hide it ourselves.
+    if (isPanelOpen(panel)) {
+      panel.classList.remove('open')
+      panel.style.setProperty('display', 'none', 'important')
+    }
+  }
+
+  if (document.body.style.overflow === 'hidden') {
+    document.body.style.overflow = originalBodyOverflow ?? ''
+  }
+}
+
 function QalaDeskWidget() {
   const { pathname } = useLocation()
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelRect, setPanelRect] = useState<PanelRect | null>(null)
   const isPrivateWorkflow = [
     '/account',
     '/article-payment/return',
@@ -92,6 +151,14 @@ function QalaDeskWidget() {
     '/register',
   ].includes(pathname)
 
+  const syncPanel = useCallback(() => {
+    const panel = findPanel()
+    const open = publicLayoutActive && isPanelOpen(panel)
+    setPanelOpen(open)
+    setPanelRect(open ? readPanelRect(panel) : null)
+    updateWidgetVisibility()
+  }, [])
+
   useEffect(() => {
     publicLayoutActive = !isPrivateWorkflow
     if (originalBodyOverflow === null) {
@@ -100,6 +167,7 @@ function QalaDeskWidget() {
 
     if (isPrivateWorkflow) {
       mobileNavigationOpen = false
+      setPanelOpen(false)
       updateWidgetVisibility()
       return () => {
         publicLayoutActive = false
@@ -160,15 +228,99 @@ function QalaDeskWidget() {
       document.body.appendChild(script)
     }
 
+    // Watch for the vendor script adding or opening the panel.
+    let widgetObserver: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined') {
+      widgetObserver = new MutationObserver(syncPanel)
+      widgetObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden'],
+      })
+    }
+
+    const handleResize = () => syncPanel()
+    window.addEventListener('resize', handleResize)
+    window.visualViewport?.addEventListener('resize', handleResize)
+    syncPanel()
+
     return () => {
       navigationObserver?.disconnect()
+      widgetObserver?.disconnect()
+      window.removeEventListener('resize', handleResize)
+      window.visualViewport?.removeEventListener('resize', handleResize)
       publicLayoutActive = false
       mobileNavigationOpen = false
       updateWidgetVisibility()
     }
-  }, [isPrivateWorkflow])
+  }, [isPrivateWorkflow, syncPanel])
 
-  return null
+  // Escape closes the open chat panel and returns to the round launcher.
+  useEffect(() => {
+    if (!panelOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      closeVendorPanel()
+      setPanelOpen(false)
+      setPanelRect(null)
+      window.setTimeout(() => {
+        const bubble = document.getElementById('QALADESK-bubble')
+        bubble?.focus?.()
+      }, 0)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [panelOpen])
+
+  // Auto-close the chat when a cart drawer or checkout dialog opens.
+  useEffect(() => {
+    if (!panelOpen) return
+    const handleOverlay = () => {
+      closeVendorPanel()
+      setPanelOpen(false)
+      setPanelRect(null)
+    }
+    window.addEventListener('journal:overlay-open', handleOverlay)
+    return () => window.removeEventListener('journal:overlay-open', handleOverlay)
+  }, [panelOpen])
+
+  const handleClose = useCallback(() => {
+    closeVendorPanel()
+    setPanelOpen(false)
+    setPanelRect(null)
+  }, [])
+
+  if (!panelOpen) return null
+
+  const isFullWidth = panelRect && panelRect.width >= window.innerWidth - 2
+  const headerStyle = panelRect
+    ? isFullWidth
+      ? { top: 0, left: 0, width: '100vw' }
+      : {
+          top: panelRect.top,
+          left: panelRect.left,
+          width: panelRect.width,
+        }
+    : undefined
+
+  return (
+    <div
+      className="qaladesk-close-header"
+      data-sticky="true"
+      style={headerStyle}
+    >
+      <span className="qaladesk-close-title">Chat with us</span>
+      <button
+        aria-label="Close chat"
+        className="qaladesk-close-button"
+        onClick={handleClose}
+        type="button"
+      >
+        <X aria-hidden="true" size={22} />
+      </button>
+    </div>
+  )
 }
 
 export default QalaDeskWidget

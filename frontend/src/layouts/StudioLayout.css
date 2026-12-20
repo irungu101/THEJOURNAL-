@@ -1,5 +1,5 @@
 .studio-auth-status {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 2rem;
@@ -8,7 +8,7 @@
 }
 
 .studio-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--color-ivory);
   color: var(--color-ink);
 }
@@ -194,7 +194,7 @@
 }
 
 .studio-main-column {
-  min-height: 100vh;
+  min-height: 100dvh;
   margin-left: 264px;
   display: flex;
   flex-direction: column;
@@ -399,7 +399,7 @@
   }
 
   .studio-main-column {
-    min-height: calc(100vh - 4.1rem);
+    min-height: calc(100dvh - 4.1rem);
     margin-left: 0;
   }
 

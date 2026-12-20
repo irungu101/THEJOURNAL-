@@ -58,12 +58,66 @@ function addWidgetElements() {
   }
 }
 
+function openPanel() {
+  const panel = document.getElementById('QALADESK-iframe-container')!
+  panel.classList.add('open')
+  return panel
+}
+
 afterEach(() => {
   cleanup()
   document.getElementById(scriptId)?.remove()
   for (const id of widgetIds) document.getElementById(id)?.remove()
   document.getElementById('mobile-navigation')?.remove()
   document.body.style.overflow = ''
+})
+
+it('shows a close button in the open panel header and closes the panel on click', async () => {
+  const user = userEvent.setup()
+  render(<TestRoutes />)
+  await waitFor(() => {
+    expect(document.getElementById(scriptId)).not.toBeNull()
+  })
+  addWidgetElements()
+  const panel = openPanel()
+
+  const closeButton = await screen.findByRole('button', { name: 'Close chat' })
+  expect(closeButton).toBeVisible()
+  expect(closeButton.closest('.qaladesk-close-header')).toHaveAttribute(
+    'data-sticky',
+    'true',
+  )
+
+  await user.click(closeButton)
+  await waitFor(() => {
+    expect(panel.style.display).toBe('none')
+  })
+  expect(panel.classList.contains('open')).toBe(false)
+  expect(document.getElementById('QALADESK-bubble')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
+})
+
+it('closes the open panel on Escape and never renders a teaser, dot, or halo', async () => {
+  render(<TestRoutes />)
+  await waitFor(() => {
+    expect(document.getElementById(scriptId)).not.toBeNull()
+  })
+  addWidgetElements()
+  const panel = openPanel()
+
+  const closeButton = await screen.findByRole('button', { name: 'Close chat' })
+  expect(closeButton).toBeVisible()
+
+  // Teaser, dot, and pulse elements stay hidden.
+  for (const id of ['QALADESK-pulse', 'QALADESK-pulse2', 'QALADESK-dot', 'QALADESK-tip']) {
+    expect(document.getElementById(id)).toHaveStyle({ display: 'none' })
+  }
+
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => {
+    expect(panel.style.display).toBe('none')
+  })
+  expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
 })
 
 describe('QalaDeskWidget', () => {
