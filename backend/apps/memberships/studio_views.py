@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.studio.views import StudioPagination
 
 from .models import PaymentTransaction
@@ -124,7 +124,7 @@ def reconcile_payment(payment, *, provider_status="abandoned"):
 class StudioPaymentListView(APIView):
     """Owner payment screen with lazy reconciliation of old pending payments."""
 
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         cutoff = timezone.now() - LAZY_RECONCILE_AFTER
@@ -164,7 +164,7 @@ class StudioPaymentListView(APIView):
 class StudioPaymentReverifyView(APIView):
     """Owner action: re-check one pending payment with Paystack."""
 
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "studio_payment_reverify"
 

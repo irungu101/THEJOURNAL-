@@ -3,7 +3,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 
 from .models import SiteSettings
 
@@ -70,7 +70,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
 
 
 class StudioSiteSettingsView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         return Response(SiteSettingsSerializer(SiteSettings.load()).data)

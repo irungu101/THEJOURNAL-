@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 
 from .models import NewsletterActionToken, NewsletterSubscriber
 from .newsletter import (
@@ -101,7 +101,7 @@ class NewsletterUnsubscribeView(NewsletterActionView):
 
 
 class StudioNewsletterSubscriberExportView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         response = HttpResponse(content_type="text/csv; charset=utf-8")

@@ -1301,7 +1301,10 @@ def paystack_webhook(request):
     is_product_purchase = (
         payment.transaction_type
         == PaymentTransaction.TransactionType.PRODUCT_PURCHASE
-        and payment.related_product_order_id is not None
+        and (
+            payment.related_product_order_id is not None
+            or payment.related_shop_order_id is not None
+        )
     )
     is_event_ticket = (
         payment.transaction_type
@@ -1496,11 +1499,11 @@ class CancelReaderOrderView(APIView):
         return Response({"detail": "Unsupported order type."}, status=400)
 
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 
 
 class StudioRefundApproveView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, payment_id):
         payment = PaymentTransaction.objects.select_related("reader").filter(pk=payment_id).first()
@@ -1552,7 +1555,7 @@ class StudioRefundApproveView(APIView):
 
 
 class StudioRefundRejectView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, payment_id):
         payment = PaymentTransaction.objects.filter(pk=payment_id).first()

@@ -342,7 +342,12 @@ def activate_membership_from_transaction(payment, period_start=None, period_end=
     ).first()
     if existing:
         existing.period_start = min(existing.period_start or period_start, period_start)
-        existing.period_end = max(existing.period_end or period_end, period_end)
+        current_end = existing.period_end or period_end
+        if period_start < current_end:
+            # Early renewal stacks the new period onto the current end date.
+            existing.period_end = current_end + period_duration
+        else:
+            existing.period_end = max(current_end, period_end)
         existing.status = Membership.Status.ACTIVE
         existing.cancelled_at = None
         existing.save(

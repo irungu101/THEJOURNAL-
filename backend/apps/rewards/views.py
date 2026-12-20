@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.articles.models import Article
 from apps.memberships.models import Membership, MembershipPlan
 from .models import GiftCode, RewardGrant
@@ -54,7 +54,7 @@ def _grant_payload(grant):
 
 
 class OwnerGrantView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         grants = RewardGrant.objects.select_related("user", "plan", "granted_by").prefetch_related("articles")
@@ -115,7 +115,7 @@ class OwnerGrantView(APIView):
 
 
 class OwnerGrantRevokeView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, pk):
         grant = RewardGrant.objects.filter(pk=pk).first()
@@ -127,7 +127,7 @@ class OwnerGrantRevokeView(APIView):
 
 
 class OwnerGiftCodeView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         codes = GiftCode.objects.select_related("plan")
@@ -191,7 +191,7 @@ class OwnerGiftCodeView(APIView):
 
 
 class OwnerGiftCodeDetailView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def patch(self, request, pk):
         code = GiftCode.objects.filter(pk=pk).first()
@@ -204,7 +204,7 @@ class OwnerGiftCodeDetailView(APIView):
 
 
 class OwnerTopMembersView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         period = request.query_params.get("period", "month")

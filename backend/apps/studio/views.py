@@ -14,7 +14,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationManager, IsPublicationOwnerOrSuperuser
 from apps.articles.models import Article, ArticleComment
 from apps.memberships.models import (
     ArticlePurchase,
@@ -311,7 +311,7 @@ class StudioReaderDetailView(APIView):
 class StudioComplimentaryMembershipView(APIView):
     """Owner-only complimentary pass grant. Never touches Paystack or revenue."""
 
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, reader_id):
         from datetime import timedelta
@@ -378,7 +378,7 @@ class StudioComplimentaryMembershipView(APIView):
 class StudioComplimentaryArticleView(APIView):
     """Owner-only complimentary article access. Never touches Paystack or revenue."""
 
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, reader_id):
         from datetime import timedelta
@@ -434,7 +434,7 @@ class StudioComplimentaryArticleView(APIView):
 
 
 class StudioComplimentaryRevokeView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def post(self, request, reader_id):
         from apps.memberships.models import MembershipPlan  # noqa: F401

@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.events.models import EventSettlement
 from apps.memberships.models import PaymentTransaction
 from apps.products.models import Order as ShopOrder, OrderItem, Product, ShopSettings
@@ -56,7 +56,7 @@ def category_lines(transaction_type):
 
 
 class StudioFinancialSummaryView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         categories = {
@@ -187,7 +187,7 @@ def _source_for_payment(payment):
 
 
 class StudioFinanceDashboardView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         range_key = request.query_params.get("range", "30d")
@@ -504,7 +504,7 @@ def _transaction_rows(range_key, start, end, search="", tx_type=""):
 
 
 class StudioFinanceTransactionsView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         range_key = request.query_params.get("range", "30d")
