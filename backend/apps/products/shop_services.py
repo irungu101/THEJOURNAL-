@@ -117,6 +117,7 @@ def generate_collection_code() -> str:
     raise ShopError("Could not create a collection code. Please try again.")
 
 
+@transaction.atomic
 def next_order_number(now=None) -> str:
     now = now or timezone.now()
     year = now.astimezone(NAIROBI).year
