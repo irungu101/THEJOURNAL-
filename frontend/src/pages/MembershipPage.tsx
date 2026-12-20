@@ -14,6 +14,7 @@ import { formatMembershipAmount } from '../features/memberships/membershipUtils'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './MembershipExperience.css'
+import { RedeemCodeBox } from '../features/rewards/RewardsPanel'
 
 function billingIntervalLabel(value: MembershipPlan['billingInterval']) {
   return value === 'ANNUAL' ? 'Annual' : 'Monthly'
@@ -95,6 +96,10 @@ function MembershipPage() {
           publication after payment verification.
         </p>
       </header>
+
+      <div className="section-wrap" style={{ marginTop: 16 }}>
+        <RedeemCodeBox />
+      </div>
 
       <section
         aria-labelledby="membership-options-title"

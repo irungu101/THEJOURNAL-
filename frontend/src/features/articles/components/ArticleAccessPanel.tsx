@@ -1,5 +1,6 @@
 import { ArrowRight, LockKeyhole } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../auth/apiClient'
 import { useAuth } from '../../auth/useAuth'
@@ -8,6 +9,7 @@ import type { ArticleAccessType } from '../articleTypes'
 import { usePublicMembershipPlans } from '../../memberships/membershipQueries'
 import { useInitializeArticlePurchase } from '../articleQueries'
 import * as checkoutNavigation from '../../memberships/paystackCheckout'
+import { rewardsApi } from '../../rewards/rewardsApi'
 
 interface ArticleAccessPanelProps {
   articleId: number
@@ -31,10 +33,42 @@ function ArticleAccessPanel({
   const plansQuery = usePublicMembershipPlans()
   const [checkoutError, setCheckoutError] = useState('')
   const [termsAccepted, setTermsAccepted] = useState(false)
+  const [creditBalance, setCreditBalance] = useState(0)
+  const [creditError, setCreditError] = useState('')
+  const [usingCredit, setUsingCredit] = useState(false)
+  const queryClient = useQueryClient()
   const returnTo = `${location.pathname}${location.search}#article-content`
   const membershipPath = requiredMembershipPlan
     ? `/membership?plan=${encodeURIComponent(requiredMembershipPlan)}#plan-${encodeURIComponent(requiredMembershipPlan)}`
     : '/membership'
+
+  useEffect(() => {
+    if (user?.role !== 'READER') return
+    let active = true
+    rewardsApi
+      .myRewards()
+      .then((value) => {
+        if (active) setCreditBalance(value.credit_balance)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  async function handleUseCredit() {
+    setCreditError('')
+    setUsingCredit(true)
+    try {
+      await rewardsApi.useCredit(articleId)
+      setCreditBalance((current) => Math.max(0, current - 1))
+      await queryClient.invalidateQueries()
+    } catch (error) {
+      setCreditError(error instanceof ApiError ? error.message : 'The credit could not be used right now.')
+    } finally {
+      setUsingCredit(false)
+    }
+  }
 
   const plan = plansQuery.data?.[0]
   const planLabel = accessDurationDays
@@ -93,6 +127,17 @@ function ArticleAccessPanel({
       <h2 id="article-access-title">This article requires individual access</h2>
       <p>Buy this article or get all-access to every paid story.</p>
       <div className="article-paywall-actions">
+        {user?.role === 'READER' && creditBalance > 0 && (
+          <button
+            className="button button-primary"
+            disabled={usingCredit}
+            onClick={() => void handleUseCredit()}
+            type="button"
+          >
+            {usingCredit ? 'Unlocking…' : `Use a credit (${creditBalance} available)`}
+          </button>
+        )}
+        {creditError && <p className="article-access-error" role="alert">{creditError}</p>}
         {user?.role === 'READER' && supportsArticlePurchase && price && (
           <label className="checkout-terms-check">
             <input

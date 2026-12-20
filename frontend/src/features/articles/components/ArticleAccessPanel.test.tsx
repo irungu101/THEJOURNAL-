@@ -8,6 +8,7 @@ import type { AuthContextValue } from '../../auth/authTypes'
 import { articleApi } from '../articleApi'
 import * as checkoutNavigation from '../../memberships/paystackCheckout'
 import ArticleAccessPanel from './ArticleAccessPanel'
+import { rewardsApi } from '../../rewards/rewardsApi'
 
 const reader: AuthContextValue['user'] = {
   id: 4,
@@ -145,6 +146,28 @@ describe('ArticleAccessPanel', () => {
       )
     })
     expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it('offers to use an article credit beside the buy option when credits are available', async () => {
+    vi.spyOn(rewardsApi, 'myRewards').mockResolvedValue({
+      pass_days_granted: 0,
+      active_pass_expires_at: null,
+      active_pass_complimentary: false,
+      credit_balance: 2,
+      credit_expires_at: null,
+      history: [],
+      credit_uses: [],
+    })
+    const useCredit = vi.spyOn(rewardsApi, 'useCredit').mockResolvedValue({
+      unlocked: true,
+      detail: 'Article unlocked with one credit.',
+    })
+    renderAccessPanel('ONE_TIME_PURCHASE', reader)
+
+    const creditButton = await screen.findByRole('button', { name: /Use a credit \(2 available\)/i })
+    fireEvent.click(creditButton)
+    await waitFor(() => expect(useCredit).toHaveBeenCalledWith(21))
+    expect(useCredit).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to redirect to a non-Paystack checkout URL', async () => {

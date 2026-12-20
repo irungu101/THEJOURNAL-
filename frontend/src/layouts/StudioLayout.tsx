@@ -46,6 +46,7 @@ const navigation: StudioNavigationItem[] = [
     path: '/studio/events',
     icon: CalendarDays,
   },
+  { label: 'Rewards', path: '/studio/rewards', icon: Gift },
   { label: 'Products', path: '/studio/products', icon: Gift },
   {
     label: 'Promotions',

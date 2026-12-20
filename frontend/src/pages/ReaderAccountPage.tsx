@@ -38,6 +38,7 @@ import { useReaderTicketOrders } from '../features/events/eventQueries'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
 import { ShopOrdersList } from '../features/cart/ShopOrdersList'
+import { RewardsPanel } from '../features/rewards/RewardsPanel'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -686,12 +687,7 @@ function ReaderAccountPage() {
           >
             <span className="eyebrow">Rewards</span>
             <h2 id="reader-rewards-title">My rewards</h2>
-            <div className="reader-empty-state">
-              <p>Rewards and gift codes from the publication will appear here.</p>
-              <Link className="text-link" to="/membership">
-                View membership options <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
+            <RewardsPanel />
           </section>
 
           <section

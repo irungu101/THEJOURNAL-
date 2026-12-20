@@ -214,6 +214,7 @@ INSTALLED_APPS = [
     "apps.promotions.apps.PromotionsConfig",
     "apps.studio.apps.StudioConfig",
     "apps.community.apps.CommunityConfig",
+    "apps.rewards.apps.RewardsConfig",
 ]
 
 MIDDLEWARE = [
@@ -362,3 +363,5 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = False
     SECURE_SSL_REDIRECT = get_bool_setting("SECURE_SSL_REDIRECT", True)
     SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
+
+REWARD_REDEEM_PER_HOUR = 10
