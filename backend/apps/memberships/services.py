@@ -93,6 +93,7 @@ class VerifiedPaymentConfirmation:
     membership_plan_id: int | None = None
     article_id: int | None = None
     product_order_id: int | None = None
+    shop_order_id: int | None = None
     ticket_order_id: int | None = None
     provider_fees: Decimal | None = None
 
@@ -237,10 +238,19 @@ def confirm_payment_transaction(confirmation):
         if payment.related_article_id != confirmation.article_id:
             raise ValueError("Payment confirmation article does not match the transaction.")
     elif payment.transaction_type == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
-        if confirmation.product_order_id is None:
-            raise ValueError("A product confirmation must identify its product order.")
-        if payment.related_product_order_id != confirmation.product_order_id:
-            raise ValueError("Payment confirmation product order does not match the transaction.")
+        if payment.related_shop_order_id:
+            if (
+                confirmation.shop_order_id is not None
+                and payment.related_shop_order_id != confirmation.shop_order_id
+            ):
+                raise ValueError(
+                    "Payment confirmation shop order does not match the transaction."
+                )
+        else:
+            if confirmation.product_order_id is None:
+                raise ValueError("A product confirmation must identify its product order.")
+            if payment.related_product_order_id != confirmation.product_order_id:
+                raise ValueError("Payment confirmation product order does not match the transaction.")
     elif payment.transaction_type == PaymentTransaction.TransactionType.EVENT_TICKET:
         if confirmation.ticket_order_id is None:
             raise ValueError("A ticket confirmation must identify its ticket order.")
@@ -332,7 +342,12 @@ def activate_membership_from_transaction(payment, period_start=None, period_end=
     ).first()
     if existing:
         existing.period_start = min(existing.period_start or period_start, period_start)
-        existing.period_end = max(existing.period_end or period_end, period_end)
+        current_end = existing.period_end or period_end
+        if period_start < current_end:
+            # Early renewal stacks the new period onto the current end date.
+            existing.period_end = current_end + period_duration
+        else:
+            existing.period_end = max(current_end, period_end)
         existing.status = Membership.Status.ACTIVE
         existing.cancelled_at = None
         existing.save(
@@ -912,16 +927,7 @@ def cancel_product_order(order, *, actor=None, reason=""):
         order.save(update_fields=("status", "reservation_expires_at", "updated_at"))
         return order
     if order.status == ProductOrder.Status.SUCCESSFUL:
-        if order.fulfilment_status in (
-            ProductOrder.FulfilmentStatus.SHIPPED,
-            ProductOrder.FulfilmentStatus.COMPLETED,
-        ):
-            raise ValueError("A shipped or completed order cannot be cancelled.")
-        order.status = ProductOrder.Status.CANCELLED
-        if order.product.stock_quantity is not None:
-            order.product.stock_quantity += order.quantity
-            order.product.save(update_fields=("stock_quantity", "updated_at"))
-        order.save(update_fields=("status", "updated_at"))
+        raise ValueError("Paid orders cannot be cancelled. Contact the customer directly.")
     return order
 
 
@@ -933,12 +939,11 @@ def cancel_event_ticket_order(order, *, actor=None, reason=""):
     order = EventTicketOrder.objects.select_for_update().get(pk=order.pk)
     if order.status in (EventTicketOrder.Status.CANCELLED, EventTicketOrder.Status.REFUNDED):
         return order
-    if order.status not in (EventTicketOrder.Status.PENDING, EventTicketOrder.Status.SUCCESSFUL):
-        raise ValueError("This ticket order cannot be cancelled.")
-    if order.event.start_at <= tz.now():
-        raise ValueError("An event that has started cannot be cancelled.")
+    if order.status != EventTicketOrder.Status.PENDING:
+        raise ValueError("Paid ticket orders cannot be cancelled. Contact the creator directly.")
     order.status = EventTicketOrder.Status.CANCELLED
-    order.save(update_fields=("status", "updated_at"))
+    order.reservation_expires_at = None
+    order.save(update_fields=("status", "reservation_expires_at", "updated_at"))
     return order
 
 

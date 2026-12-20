@@ -1,5 +1,17 @@
 from django.urls import path
 
+from .extended_views import (
+    CommunityAuditLogView,
+    CommunityBadgeView,
+    CommunityChannelManageView,
+    CommunityHouseRulesView,
+    CommunityInboxResolveView,
+    CommunityMemberSearchView,
+    CommunityPollView,
+    CommunityPollVoteView,
+    CommunitySettingsView,
+    CommunityWarningsView,
+)
 from .views import (
     CommunityChannelListView,
     CommunityGuidelinesAcceptView,
@@ -35,4 +47,15 @@ urlpatterns = [
     path("owner/reports/<int:report_id>/", CommunityReportsView.as_view(), name="owner-report-detail"),
     path("owner/members/", CommunityMembersView.as_view(), name="owner-members"),
     path("owner/stats/", CommunityStatsView.as_view(), name="owner-stats"),
+    path("settings/", CommunitySettingsView.as_view(), name="settings"),
+    path("house-rules/", CommunityHouseRulesView.as_view(), name="house-rules"),
+    path("members/search/", CommunityMemberSearchView.as_view(), name="member-search"),
+    path("owner/channels/", CommunityChannelManageView.as_view(), name="channel-manage"),
+    path("owner/channels/<int:channel_id>/", CommunityChannelManageView.as_view(), name="channel-manage-detail"),
+    path("owner/audit/", CommunityAuditLogView.as_view(), name="owner-audit"),
+    path("owner/warnings/", CommunityWarningsView.as_view(), name="owner-warnings"),
+    path("owner/badges/", CommunityBadgeView.as_view(), name="owner-badges"),
+    path("owner/inbox/<slug:slug>/resolve/", CommunityInboxResolveView.as_view(), name="inbox-resolve"),
+    path("channels/<slug:slug>/polls/", CommunityPollView.as_view(), name="channel-polls"),
+    path("polls/<int:poll_id>/vote/", CommunityPollVoteView.as_view(), name="poll-vote"),
 ]

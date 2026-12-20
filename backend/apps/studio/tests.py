@@ -20,9 +20,6 @@ from apps.memberships.models import (
 from apps.promotions.models import Promotion
 from .models import (
     NewsletterActionToken,
-    NewsletterCampaign,
-    NewsletterDelivery,
-    NewsletterDraft,
     NewsletterSubscriber,
 )
 

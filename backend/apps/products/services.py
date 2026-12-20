@@ -215,6 +215,10 @@ def checkout_product(reader, product_id, quantity=1, delivery=None):
 @transaction.atomic
 def fail_pending_product_order(payment_id):
     payment = PaymentTransaction.objects.select_for_update().get(pk=payment_id)
+    if payment.related_shop_order_id is not None:
+        from .shop_services import fail_pending_shop_order
+
+        return fail_pending_shop_order(payment)
     if payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
         raise ProductPaymentStateError
     if payment.status == PaymentTransaction.Status.PENDING:
@@ -268,6 +272,12 @@ def process_verified_product_order(reference, provider_verification=None, *, rea
     )
     if payment is None or (reader_id is not None and payment.reader_id != reader_id):
         raise PaymentTransaction.DoesNotExist
+    if payment.related_shop_order_id is not None:
+        from .shop_services import process_verified_shop_order
+
+        return process_verified_shop_order(
+            reference, provider_verification, reader_id=reader_id
+        )
     if (
         payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE
         or payment.related_product_order_id is None

@@ -246,3 +246,76 @@
 .membership-community-teaser .button {
   min-height: 44px;
 }
+
+/* Announcement banner */
+.announcement-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--color-plum);
+  color: var(--color-white);
+  font-size: 13px;
+  text-align: center;
+}
+
+.announcement-banner p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.announcement-banner a {
+  color: var(--color-lavender);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.announcement-close {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.announcement-close:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+/* Required no-refunds agreement at every checkout */
+.checkout-terms-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--color-ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.checkout-terms-check input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  accent-color: var(--color-purple);
+}
+
+.checkout-terms-check a {
+  color: var(--color-purple);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

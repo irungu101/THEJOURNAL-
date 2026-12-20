@@ -138,6 +138,9 @@ class CommercePaymentTests(TestCase):
     def post(self, url, data, user=None):
         if user is not None:
             self.client.force_login(user)
+        if isinstance(data, dict) and "/initialize/" in url:
+            data = dict(data)
+            data.setdefault("terms_accepted", True)
         return self.client.post(
             url,
             json.dumps(data),
@@ -228,7 +231,7 @@ class CommercePaymentTests(TestCase):
         self.assertEqual(payload["currency"], "KES")
         self.assertEqual(payload["email"], self.reader.email)
         self.assertEqual(payload["reference"], payment.internal_reference)
-        self.assertEqual(payload["callback_url"], "http://localhost:5173/product-payment/return")
+        self.assertEqual(payload["callback_url"], "http://localhost:5173/membership/payment/return")
         self.assertEqual(request.get_header("Authorization"), "Bearer sk_test_secret")
 
         self.client.force_login(self.reader)
@@ -427,7 +430,7 @@ class CommercePaymentTests(TestCase):
         order = EventTicketOrder.objects.get(pk=payment.related_ticket_order_id)
         self.assertEqual(order.status, EventTicketOrder.Status.PENDING)
         self.assertEqual(captured[0][1]["amount"], "100000")
-        self.assertEqual(captured[0][1]["callback_url"], "http://localhost:5173/event-payment/return")
+        self.assertEqual(captured[0][1]["callback_url"], "http://localhost:5173/membership/payment/return")
 
         sold_out = self.post(
             self.event_endpoint,

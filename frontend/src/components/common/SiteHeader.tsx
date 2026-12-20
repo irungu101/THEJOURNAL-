@@ -4,6 +4,7 @@ import {
   LogOut,
   Menu,
   Search,
+  ShoppingBag,
   UserRound,
   X,
 } from 'lucide-react'
@@ -14,17 +15,21 @@ import { ApiError } from '../../features/auth/apiClient'
 import { useAuth } from '../../features/auth/useAuth'
 import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
+import { useSiteSettings } from '../../features/site/SiteSettingsContext'
+import { useCart } from '../../features/cart/CartContext'
+import { NotificationBell } from './NotificationBell'
+import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
-  { label: 'Home', to: '/' },
-  { label: 'Articles', to: '/articles' },
-  { label: 'Events', to: '/events' },
-  { label: 'Products', to: '/products' },
-  { label: 'About', to: '/about' },
-  { label: 'Community', to: '/community' },
-  { label: 'Offers', to: '/offers' },
-  { label: 'Membership', to: '/membership' },
-]
+  { label: 'Home', to: '/', flag: null },
+  { label: 'Articles', to: '/articles', flag: null },
+  { label: 'Events', to: '/events', flag: 'events' },
+  { label: 'Shop', to: '/products', flag: 'shop' },
+  { label: 'About', to: '/about', flag: null },
+  { label: 'Community', to: '/community', flag: null },
+  { label: 'Offers', to: '/offers', flag: null },
+  { label: 'Membership', to: '/membership', flag: null },
+] as const
 
 function accountRoleLabel(user: AuthUser): string {
   if (user.isPlatformOwner) return 'Platform owner'
@@ -47,6 +52,13 @@ function SiteHeader() {
   const accountToggleRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const { authError, isLoading, logout, retrySession, user } = useAuth()
+  const siteSettings = useSiteSettings()
+  const { itemCount } = useCart()
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.flag === 'events') return siteSettings.eventsEnabled
+    if (item.flag === 'shop') return siteSettings.shopEnabled
+    return true
+  })
   const [communityUnread, setCommunityUnread] = useState(0)
   const { pathname } = useLocation()
   const [logoutError, setLogoutError] = useState('')
@@ -193,18 +205,20 @@ function SiteHeader() {
             J
           </span>
           <span className="wordmark-copy">
-            <span className="wordmark-name">The Journal</span>
-            <span className="wordmark-caption">A space for the in-between</span>
+            <span className="wordmark-name">{siteSettings.siteName}</span>
+            <span className="wordmark-caption">{siteSettings.tagline}</span>
           </span>
         </Link>
 
         <nav className="desktop-nav" aria-label="Main navigation">
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <NavLink
               className="nav-link"
               end={item.to === '/'}
               key={item.to}
               onClick={closeOverlays}
+              onMouseEnter={() => prefetchRoute(item.to)}
+              onTouchStart={() => prefetchRoute(item.to)}
               to={item.to}
             >
               {item.label}
@@ -218,6 +232,19 @@ function SiteHeader() {
         </nav>
 
         <div className="header-actions">
+          <NotificationBell />
+          {siteSettings.shopEnabled && (
+            <Link
+              aria-label={`Cart with ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+              className="header-cart-link"
+              onMouseEnter={() => prefetchRoute('/cart')}
+              onTouchStart={() => prefetchRoute('/cart')}
+              to="/cart"
+            >
+              <ShoppingBag aria-hidden="true" size={19} />
+              {itemCount > 0 && <span aria-hidden="true" className="header-cart-count">{itemCount > 99 ? '99+' : itemCount}</span>}
+            </Link>
+          )}
           <button
             className="search-toggle"
             type="button"
@@ -299,6 +326,18 @@ function SiteHeader() {
               Log in
             </Link>
           )}
+          {user?.isPublicationManager && (
+            <Link
+              aria-label="Open Studio"
+              className="studio-switch"
+              onClick={closeOverlays}
+              onMouseEnter={() => prefetchRoute('/studio')}
+              onTouchStart={() => prefetchRoute('/studio')}
+              to="/studio"
+            >
+              Studio
+            </Link>
+          )}
           <Link
             className="button button-primary header-join"
             onClick={closeOverlays}
@@ -372,7 +411,7 @@ function SiteHeader() {
         ref={mobileNavRef}
       >
         <span className="mobile-nav-heading">Explore the journal</span>
-        {navigation.map((item) => (
+        {visibleNavigation.map((item) => (
           <NavLink
             end={item.to === '/'}
             key={item.to}

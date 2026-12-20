@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -18,6 +19,33 @@ from apps.memberships.services import (
 from .models import Event, EventSettlement, EventTicketOrder, IssuedTicket, TicketType
 
 RESERVATION_MINUTES = 30
+
+
+def send_ticket_receipt(order):
+    """Best-effort ticket receipt email; never blocks fulfilment."""
+    try:
+        if not order.holder_email:
+            return False
+        from django.conf import settings as dj_settings
+        from django.core.mail import send_mail
+
+        codes = ", ".join(order.tickets.values_list("code", flat=True))
+        send_mail(
+            subject=f"Your tickets for {order.event_title}",
+            message=(
+                f"Thank you for your order {order.transaction_reference}.\n"
+                f"Event: {order.event_title}\n"
+                f"Tickets: {order.quantity} x {order.ticket_type_name}\n"
+                f"Codes: {codes}\n"
+                "Show your ticket code at the door."
+            ),
+            from_email=getattr(dj_settings, "DEFAULT_FROM_EMAIL", "no-reply@thejournal.local"),
+            recipient_list=[order.holder_email],
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        return False
 
 
 class TicketCheckoutError(ValueError):
@@ -152,6 +180,27 @@ def checkout_ticket(reader, ticket_type_id, quantity, holder_name, holder_email)
     if pending:
         raise TicketCheckoutError("A ticket order is already pending for this ticket type.")
 
+    limit = ticket_type.per_order_limit
+    if limit:
+        already = (
+            event.ticket_orders.filter(reader=reader, ticket_type=ticket_type)
+            .filter(
+                Q(status=EventTicketOrder.Status.SUCCESSFUL)
+                | Q(status=EventTicketOrder.Status.PENDING, reservation_expires_at__gt=now)
+            )
+            .aggregate(total=Sum("quantity"))["total"]
+            or 0
+        )
+        remaining_allowance = limit - already
+        if remaining_allowance <= 0:
+            raise TicketCheckoutError(
+                f"There is a limit of {limit} ticket{'s' if limit != 1 else ''} per person for this ticket type."
+            )
+        if quantity > remaining_allowance:
+            raise TicketCheckoutError(
+                f"You can get {remaining_allowance} more ticket{'s' if remaining_allowance != 1 else ''} for this ticket type."
+            )
+
     currency = ticket_type.currency.strip().upper()
     amount = (ticket_type.price * quantity).quantize(Decimal("0.01"))
     reference = generate_internal_reference(prefix="TKT")
@@ -179,6 +228,7 @@ def checkout_ticket(reader, ticket_type_id, quantity, holder_name, holder_email)
         issue_tickets(order)
         sync_event_entitlement(order)
         recalculate_settlement(event)
+        send_ticket_receipt(order)
         return order, None, None, None
 
     try:
@@ -264,6 +314,7 @@ def activate_ticket_order_from_transaction(payment):
     issue_tickets(order)
     sync_event_entitlement(order, payment)
     recalculate_settlement(order.event)
+    send_ticket_receipt(order)
     return order
 
 

@@ -4,20 +4,23 @@ import {
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
+  Cog,
   CreditCard,
   FileText,
   Gift,
+  Mail,
   Menu,
   MessageCircle,
   Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
 import './StudioLayout.css'
 
 interface StudioNavigationItem {
@@ -44,20 +47,55 @@ const navigation: StudioNavigationItem[] = [
     path: '/studio/events',
     icon: CalendarDays,
   },
+  { label: 'Rewards', path: '/studio/rewards', icon: Gift },
   { label: 'Products', path: '/studio/products', icon: Gift },
   {
     label: 'Promotions',
     path: '/studio/promotions',
     icon: Gift,
   },
+  { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
+  { label: 'Settings', path: '/studio/settings', icon: Cog },
 ]
 
 function StudioLayout() {
   usePageMeta('Studio — The Journal', 'Manage stories, payments and readers for The Journal.')
   const { logout, user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const stripRef = useRef<HTMLElement>(null)
+  const stripItemsRef = useRef<Map<string, HTMLAnchorElement>>(new Map())
+
+  useEffect(() => {
+    return installIdlePrefetch([
+      '/studio/articles',
+      '/studio/events',
+      '/studio/products',
+      '/studio/finance',
+      '/studio/readers',
+      '/studio/community',
+    ])
+  }, [])
+
+  useEffect(() => {
+    const container = stripRef.current
+    if (!container) return
+    let activePath = '/studio'
+    for (const item of navigation) {
+      if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
+        if (activePath === '/studio' || item.path !== '/studio') activePath = item.path
+      }
+    }
+    const activeEl = stripItemsRef.current.get(activePath)
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
+    activeEl?.scrollIntoView?.({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    })
+  }, [location.pathname])
 
   async function handleLogout() {
     setLogoutError('')
@@ -110,6 +148,8 @@ function StudioLayout() {
               end={path === '/studio'}
               key={path}
               onClick={() => setIsNavigationOpen(false)}
+              onMouseEnter={() => prefetchRoute(path)}
+              onTouchStart={() => prefetchRoute(path)}
               to={path}
             >
               <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
@@ -154,12 +194,33 @@ function StudioLayout() {
       )}
 
       <div className="studio-main-column">
+        <nav aria-label="Studio tabs" className="studio-tab-strip" ref={stripRef}>
+          {navigation.map(({ label, path }) => (
+            <NavLink
+              className={({ isActive }) =>
+                `studio-tab${isActive ? ' is-active' : ''}`
+              }
+              end={path === '/studio'}
+              key={path}
+              onClick={() => setIsNavigationOpen(false)}
+              onMouseEnter={() => prefetchRoute(path)}
+              onTouchStart={() => prefetchRoute(path)}
+              ref={(node) => {
+                if (node) stripItemsRef.current.set(path, node)
+                else stripItemsRef.current.delete(path)
+              }}
+              to={path}
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         <header className="studio-topbar">
           <div>
             <span className="studio-workspace-label">PRIVATE WORKSPACE</span>
             <p>For your publication, away from the public site.</p>
           </div>
-          <Link className="studio-topbar-public-link" to="/">Visit publication ↗</Link>
+          <Link className="studio-topbar-public-link" onMouseEnter={() => prefetchRoute('/')} onTouchStart={() => prefetchRoute('/')} to="/">View site ↗</Link>
         </header>
         <main className="studio-content">
           <Outlet />

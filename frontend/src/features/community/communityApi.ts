@@ -174,10 +174,19 @@ export const communityApi = {
     }
   },
 
-  async sendMessage(slug: string, body: string, replyTo?: number | null): Promise<CommunityMessage> {
+  async sendMessage(
+    slug: string,
+    body: string,
+    replyTo?: number | null,
+    mentions?: number[],
+  ): Promise<CommunityMessage> {
     const raw = await postJson<CommunityMessage>(
       `/community/channels/${encodeURIComponent(slug)}/messages/`,
-      { body, ...(replyTo ? { reply_to: replyTo } : {}) },
+      {
+        body,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(mentions && mentions.length ? { mentions } : {}),
+      },
     )
     return mapMessage(raw)
   },

@@ -198,6 +198,18 @@ class CommunityMessageListView(APIView):
         if len(body) > 1000:
             return Response({"detail": "Message is too long."}, status=400)
 
+        # Slow mode: seconds between a member's messages, enforced on the server.
+        if channel.slow_mode_seconds and not is_publication_manager(user):
+            last = CommunityMessage.objects.filter(channel=channel, author=user).order_by("-created_at").first()
+            if last is not None:
+                elapsed = (timezone.now() - last.created_at).total_seconds()
+                if elapsed < channel.slow_mode_seconds:
+                    wait = max(1, int(channel.slow_mode_seconds - elapsed))
+                    return Response(
+                        {"detail": f"Slow mode is on. Please wait {wait} seconds before posting again."},
+                        status=429,
+                    )
+
         # Rate limit: 10 messages per minute.
         from django.core.cache import cache
 
@@ -223,6 +235,20 @@ class CommunityMessageListView(APIView):
             except CommunityMessage.DoesNotExist:
                 reply_to = None
 
+        if "@everyone" in body:
+            if not is_publication_manager(user):
+                return Response(
+                    {"detail": "Only the owner and moderators can use @everyone."}, status=403
+                )
+            day_key = f"community_everyone:{user.id}:{timezone.now().date().isoformat()}"
+            everyone_count = cache.get(day_key, 0)
+            if everyone_count >= 3:
+                return Response(
+                    {"detail": "You have used @everyone three times today. Try again tomorrow."},
+                    status=429,
+                )
+            cache.set(day_key, everyone_count + 1, timeout=86400)
+
         message = CommunityMessage.objects.create(
             channel=channel,
             author=user,
@@ -230,6 +256,46 @@ class CommunityMessageListView(APIView):
             reply_to=reply_to,
             direct_thread_user=user if channel.kind == CommunityChannel.Kind.DIRECT else None,
         )
+
+        from apps.core.notifications import notify
+
+        if reply_to is not None and reply_to.author_id and reply_to.author_id != user.id:
+            notify(
+                reply_to.author,
+                "REPLIED",
+                f"{user.display_name or 'Someone'} replied to your message in #{channel.name}.",
+                f"/community?channel={channel.slug}",
+            )
+        mention_ids = serializer.validated_data.get("mentions") or []
+        if mention_ids:
+            mention_bucket = f"community_mention_rate:{user.id}:{int(timezone.now().timestamp() // 60)}"
+            sent_mentions = cache.get(mention_bucket, 0)
+            if sent_mentions >= 10:
+                return Response(
+                    {"detail": "You are mentioning too many people. Please slow down."}, status=429
+                )
+            cache.set(mention_bucket, sent_mentions + len(mention_ids), timeout=120)
+            from django.contrib.auth import get_user_model
+
+            MentionUser = get_user_model()
+            for mentioned_id in mention_ids[:15]:
+                if mentioned_id == user.id:
+                    continue
+                mentioned = MentionUser.objects.filter(pk=mentioned_id).first()
+                if mentioned is None:
+                    continue
+                entitled = is_publication_manager(mentioned) or has_active_membership(mentioned)
+                if not entitled:
+                    continue
+                mention_state = CommunityMembershipState.objects.filter(user=mentioned).first()
+                if mention_state and (mention_state.removed or mention_state.is_muted()):
+                    continue
+                notify(
+                    mentioned,
+                    "MENTIONED",
+                    f"{user.display_name or 'Someone'} mentioned you in #{channel.name}.",
+                    f"/community?channel={channel.slug}",
+                )
         return Response(
             CommunityMessageSerializer(message, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -315,52 +381,124 @@ class CommunityModerationView(APIView):
     def _owner_required(self, request):
         return is_publication_manager(request.user)
 
+    def _can_act_on(self, actor, target):
+        from apps.accounts.permissions import is_primary_publication_owner, is_platform_owner
+
+        if is_platform_owner(actor) or is_primary_publication_owner(actor):
+            return True
+        if target is None:
+            return True
+        if is_platform_owner(target) or is_publication_manager(target):
+            return False
+        return True
+
+    def _audit(self, request, action, *, target_user=None, target_message_id=None, detail=""):
+        from .extended_views import log_action
+
+        log_action(
+            request.user,
+            action,
+            target_user=target_user,
+            target_message_id=target_message_id,
+            reason=str(request.data.get("reason", ""))[:300],
+            detail=detail,
+        )
+
     def post(self, request, action, message_id=None, user_id=None):
         if not self._owner_required(request):
-            return Response({"detail": "Owner access required."}, status=403)
+            return Response({"detail": "Moderator access required."}, status=403)
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
         if action == "delete" and message_id:
             message = CommunityMessage.objects.filter(pk=message_id).first()
             if message is None:
                 return Response({"detail": "Message not found."}, status=404)
+            if message.author_id and not self._can_act_on(request.user, message.author):
+                return Response(
+                    {"detail": "Moderators cannot act on the owner or other moderators."}, status=403
+                )
             message.deleted_at = timezone.now()
             message.save(update_fields=["deleted_at"])
+            self._audit(
+                request,
+                "message_deleted",
+                target_user=message.author,
+                target_message_id=message.id,
+                detail=message.body[:1000],
+            )
             return Response({"deleted": True})
-        if action == "pin" and message_id:
+        if action in ("pin", "unpin") and message_id:
             message = CommunityMessage.objects.filter(pk=message_id).first()
             if message is None:
                 return Response({"detail": "Message not found."}, status=404)
-            message.pinned = True
+            message.pinned = action == "pin"
             message.save(update_fields=["pinned"])
-            return Response({"pinned": True})
-        if action == "unpin" and message_id:
-            message = CommunityMessage.objects.filter(pk=message_id).first()
-            if message is None:
-                return Response({"detail": "Message not found."}, status=404)
-            message.pinned = False
-            message.save(update_fields=["pinned"])
-            return Response({"unpinned": True})
-        if action == "mute" and user_id:
-            try:
-                minutes = int(request.data.get("minutes", 60))
-            except (TypeError, ValueError):
-                return Response({"detail": "Enter a valid number of minutes."}, status=400)
-            if minutes < 1 or minutes > 525600:
-                return Response({"detail": "Mute duration must be between 1 minute and 1 year."}, status=400)
-            state = get_or_create_state_for_user_id(user_id)
-            state.muted_until = timezone.now() + timedelta(minutes=minutes)
-            state.save(update_fields=["muted_until", "updated_at"])
-            return Response({"muted": True})
-        if action == "remove" and user_id:
-            state = get_or_create_state_for_user_id(user_id)
-            state.removed = True
-            state.save(update_fields=["removed", "updated_at"])
-            return Response({"removed": True})
-        if action == "readmit" and user_id:
-            state = get_or_create_state_for_user_id(user_id)
-            state.removed = False
-            state.muted_until = None
-            state.save(update_fields=["removed", "muted_until", "updated_at"])
-            return Response({"readmitted": True})
+            self._audit(
+                request,
+                "message_pinned" if action == "pin" else "message_unpinned",
+                target_user=message.author,
+                target_message_id=message.id,
+            )
+            return Response({"pinned": message.pinned})
+        if action in ("mute", "unmute", "remove", "readmit", "warn") and user_id:
+            target = User.objects.filter(pk=user_id).first()
+            if target is None:
+                return Response({"detail": "Member not found."}, status=404)
+            if not self._can_act_on(request.user, target):
+                return Response(
+                    {"detail": "Moderators cannot act on the owner or other moderators."}, status=403
+                )
+            state = get_or_create_state(target)
+            if action == "mute":
+                try:
+                    minutes = int(request.data.get("minutes", 60))
+                except (TypeError, ValueError):
+                    return Response({"detail": "Enter a valid number of minutes."}, status=400)
+                if minutes < 1 or minutes > 525600:
+                    return Response({"detail": "Mute duration must be between 1 minute and 1 year."}, status=400)
+                state.muted_until = timezone.now() + timedelta(minutes=minutes)
+                state.save(update_fields=["muted_until", "updated_at"])
+                from apps.core.notifications import notify
+
+                notify(
+                    target,
+                    "MODERATION",
+                    f"You are muted in the community for {minutes} minute{'s' if minutes != 1 else ''}.",
+                    "/community",
+                )
+                self._audit(request, "member_muted", target_user=target, detail=f"{minutes} minutes")
+                return Response({"muted": True, "muted_until": state.muted_until})
+            if action == "unmute":
+                state.muted_until = None
+                state.save(update_fields=["muted_until", "updated_at"])
+                self._audit(request, "member_unmuted", target_user=target)
+                return Response({"unmuted": True})
+            if action == "remove":
+                state.removed = True
+                state.save(update_fields=["removed", "updated_at"])
+                from apps.core.notifications import notify
+
+                notify(target, "MODERATION", "You have been removed from the community.", "/community")
+                self._audit(request, "member_removed", target_user=target)
+                return Response({"removed": True})
+            if action == "readmit":
+                state.removed = False
+                state.muted_until = None
+                state.save(update_fields=["removed", "muted_until", "updated_at"])
+                self._audit(request, "member_readmitted", target_user=target)
+                return Response({"readmitted": True})
+            if action == "warn":
+                reason = str(request.data.get("reason", "")).strip()
+                if not reason:
+                    return Response({"detail": "Add a short reason for the warning."}, status=400)
+                from .models import CommunityWarning
+                from apps.core.notifications import notify
+
+                CommunityWarning.objects.create(user=target, issued_by=request.user, reason=reason[:500])
+                notify(target, "MODERATION", "A moderator sent you a friendly reminder about the community guidelines.", "/community")
+                self._audit(request, "member_warned", target_user=target, detail=reason[:1000])
+                return Response({"warned": True})
         return Response({"detail": "Unsupported action."}, status=400)
 
 
@@ -406,7 +544,27 @@ class CommunityOwnerInboxView(APIView):
                 }
             )
         data.sort(key=lambda item: item["last_message_id"], reverse=True)
-        return Response({"results": data})
+        search = request.query_params.get("search", "").strip().lower()
+        if search:
+            data = [
+                item
+                for item in data
+                if search in item["member_name"].lower()
+                or search in item["member_email"].lower()
+                or search in (item["last_message"] or "").lower()
+            ]
+        resolved_by_slug = {
+            channel.slug: channel.owner_resolved
+            for channel in CommunityChannel.objects.filter(kind=CommunityChannel.Kind.DIRECT)
+        }
+        for item in data:
+            item["resolved"] = bool(resolved_by_slug.get(item["channel_slug"], False))
+        return Response(
+            {
+                "results": data,
+                "unread_threads": sum(1 for item in data if item["unread_count"] > 0),
+            }
+        )
 
 
 class CommunityReportsView(APIView):
@@ -467,14 +625,19 @@ class CommunityMembersView(APIView):
             if search and search not in user.email.lower() and search not in (user.display_name or "").lower():
                 continue
             state = CommunityMembershipState.objects.filter(user=user).first()
+            from .extended_views import member_activity_payload
+
+            activity = member_activity_payload(user, now)
             data.append(
                 {
                     "user_id": user.id,
                     "email": user.email,
                     "display_name": user.display_name,
                     "pass_expires_at": membership.period_end,
-                    "muted": bool(state and state.is_muted()),
+                    "muted": bool(state and state.is_muted(now)),
+                    "muted_until": state.muted_until if state and state.is_muted(now) else None,
                     "removed": bool(state and state.removed),
+                    **activity,
                 }
             )
         return Response({"results": data})
@@ -496,12 +659,31 @@ class CommunityStatsView(APIView):
         ).filter(
             models.Q(period_start__isnull=True) | models.Q(period_start__lte=now)
         ).values("reader_id").distinct().count()
+        active_this_week = (
+            CommunityMessage.objects.filter(created_at__gte=week_ago, deleted_at__isnull=True)
+            .exclude(author__isnull=True)
+            .values("author_id")
+            .annotate(total=Count("id"))
+            .order_by("-total")[:10]
+        )
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        names = {
+            user.id: (user.display_name or user.email)
+            for user in User.objects.filter(id__in=[row["author_id"] for row in active_this_week])
+        }
         return Response(
             {
                 "active_members": active_members,
+                "active_members_this_week": len({row["author_id"] for row in active_this_week}),
                 "messages_this_week": CommunityMessage.objects.filter(
                     created_at__gte=week_ago, deleted_at__isnull=True
                 ).count(),
+                "most_active_members": [
+                    {"user_id": row["author_id"], "display_name": names.get(row["author_id"], ""), "messages": row["total"]}
+                    for row in active_this_week
+                ],
                 "reports_open": MessageReport.objects.filter(
                     status=MessageReport.Status.OPEN
                 ).count(),
@@ -559,6 +741,10 @@ class CommunityStatusView(APIView):
                 "muted": bool(state and state.is_muted(now)),
                 "muted_until": state.muted_until if state and state.is_muted(now) else None,
                 "removed": bool(state and state.removed),
+                "warnings": [
+                    {"reason": warning.reason, "created_at": warning.created_at}
+                    for warning in user.community_warnings.all()[:5]
+                ],
             }
         )
 

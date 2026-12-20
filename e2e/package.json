@@ -1,0 +1,9 @@
+{
+  "name": "journal-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Headless layout checks for the built frontend. Separate from the Render build.",
+  "scripts": {
+    "check": "node check.mjs"
+  }
+}

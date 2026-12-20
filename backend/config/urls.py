@@ -21,6 +21,7 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path, re_path
 
+from apps.core.settings_views import PublicSiteSettingsView
 from apps.core.views import FrontendAppView, RobotsTxtView, SitemapView
 
 
@@ -40,6 +41,7 @@ urlpatterns = [
     path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots"),
     path(f"{ADMIN_PATH}/", admin.site.urls),
+    path("api/v1/site/settings/", PublicSiteSettingsView.as_view(), name="site-settings"),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/newsletter/", include("apps.studio.newsletter_urls")),
     path("api/v1/payments/", include("apps.memberships.payment_urls")),
@@ -47,8 +49,11 @@ urlpatterns = [
     path("api/v1/promotions/", include("apps.promotions.urls")),
     path("api/v1/events/", include("apps.events.urls")),
     path("api/v1/products/", include("apps.products.urls")),
+    path("api/v1/shop/", include("apps.products.shop_urls")),
     path("api/v1/studio/", include("apps.studio.urls")),
     path("api/v1/community/", include("apps.community.urls")),
+    path("api/v1/notifications/", include("apps.core.notification_urls")),
+    path("api/v1/rewards/", include("apps.rewards.urls")),
     path("api/v1/", include("apps.articles.urls")),
     path("api/", include("apps.core.urls")),
     re_path(

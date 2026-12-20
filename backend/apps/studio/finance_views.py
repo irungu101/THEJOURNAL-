@@ -1,16 +1,19 @@
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.db.models import Count, Sum
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.events.models import EventSettlement
 from apps.memberships.models import PaymentTransaction
-
-from .serializers import StudioReaderSerializer  # noqa: F401
-
+from apps.products.models import Order as ShopOrder, OrderItem, Product, ShopSettings
+from apps.events.models import Event, EventTicketOrder
+from apps.memberships.models import ArticlePurchase
+from apps.articles.models import Article
 
 TYPE_CATEGORIES = {
     PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE: "memberships",
@@ -18,6 +21,8 @@ TYPE_CATEGORIES = {
     PaymentTransaction.TransactionType.PRODUCT_PURCHASE: "products",
     PaymentTransaction.TransactionType.EVENT_TICKET: "event_tickets",
 }
+
+NAIROBI = ZoneInfo("Africa/Nairobi")
 
 
 def money(value):
@@ -31,11 +36,7 @@ def category_lines(transaction_type):
             status=PaymentTransaction.Status.SUCCESSFUL,
         )
         .values("currency")
-        .annotate(
-            gross=Sum("amount"),
-            fees=Sum("provider_fees"),
-            count=Count("pk"),
-        )
+        .annotate(gross=Sum("amount"), fees=Sum("provider_fees"), count=Count("pk"))
         .order_by("currency")
     )
     lines = []
@@ -55,7 +56,7 @@ def category_lines(transaction_type):
 
 
 class StudioFinancialSummaryView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
         categories = {
@@ -73,22 +74,15 @@ class StudioFinancialSummaryView(APIView):
             return [
                 {
                     "transaction_type": row["transaction_type"],
-                    "category": TYPE_CATEGORIES.get(row["transaction_type"], row["transaction_type"].lower()),
+                    "category": TYPE_CATEGORIES.get(
+                        row["transaction_type"], row["transaction_type"].lower()
+                    ),
                     "currency": row["currency"],
                     "amount": money(row["amount"]),
                     "transaction_count": row["count"],
                 }
                 for row in rows
             ]
-
-        refund_rows = (
-            PaymentTransaction.objects.filter(
-                status=PaymentTransaction.Status.REFUNDED
-            )
-            .values("currency")
-            .annotate(amount=Sum("amount"), count=Count("pk"))
-            .order_by("currency")
-        )
 
         settlements = []
         for settlement in EventSettlement.objects.select_related("event").order_by(
@@ -102,13 +96,7 @@ class StudioFinancialSummaryView(APIView):
                     "organizer_email": settlement.event.organizer_email,
                     "decision": settlement.decision,
                     "commission_percent": str(settlement.commission_percent),
-                    "currency": next(
-                        (
-                            order.currency
-                            for order in settlement.event.ticket_orders.all()
-                        ),
-                        "KES",
-                    ),
+                    "currency": "KES",
                     "gross_amount": money(settlement.gross_amount),
                     "provider_fees": money(settlement.provider_fees),
                     "net_amount": money(settlement.net_amount),
@@ -128,20 +116,442 @@ class StudioFinancialSummaryView(APIView):
             {
                 "generated_at": timezone.now(),
                 "categories": categories,
-                "refunds": [
-                    {
-                        "currency": row["currency"],
-                        "amount": money(row["amount"]),
-                        "transaction_count": row["count"],
-                    }
-                    for row in refund_rows
-                ],
+                "refunds": [],
                 "pending": status_lines(PaymentTransaction.Status.PENDING),
                 "failed": status_lines(PaymentTransaction.Status.FAILED),
                 "organiser_settlements": settlements,
-                "notes": {
-                    "fees": "Provider fees are recorded from verified Paystack responses when supplied; older payments show zero until reconciled.",
-                    "customer_fee_surcharge": "Disabled. Paystack automatic customer fee pass-through is not available for Kenyan merchants.",
+            }
+        )
+
+
+def _nairobi_day_bounds(now=None):
+    now = now or timezone.now()
+    local = now.astimezone(NAIROBI)
+    start_local = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    end_local = start_local + timedelta(days=1)
+    return start_local.astimezone(dt_timezone.utc), end_local.astimezone(dt_timezone.utc)
+
+
+def _range_bounds(range_key, start=None, end=None):
+    now = timezone.now()
+    local_now = now.astimezone(NAIROBI)
+    if range_key == "today":
+        start_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_local = start_local + timedelta(days=1)
+    elif range_key == "7d":
+        end_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        start_local = end_local - timedelta(days=7)
+    elif range_key == "30d":
+        end_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        start_local = end_local - timedelta(days=30)
+    elif range_key == "this_month":
+        start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if start_local.month == 12:
+            end_local = start_local.replace(year=start_local.year + 1, month=1)
+        else:
+            end_local = start_local.replace(month=start_local.month + 1)
+    elif range_key == "last_month":
+        first_this = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        end_local = first_this
+        if first_this.month == 1:
+            start_local = first_this.replace(year=first_this.year - 1, month=12)
+        else:
+            start_local = first_this.replace(month=first_this.month - 1)
+    elif range_key == "this_year":
+        start_local = local_now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+        end_local = start_local.replace(year=start_local.year + 1)
+    elif range_key == "custom" and start and end:
+        try:
+            s = datetime.fromisoformat(start).replace(tzinfo=NAIROBI)
+            e = datetime.fromisoformat(end).replace(tzinfo=NAIROBI) + timedelta(days=1)
+            start_local, end_local = s, e
+        except ValueError:
+            start_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+            end_local = start_local + timedelta(days=1)
+    else:
+        start_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_local = start_local + timedelta(days=1)
+    return start_local.astimezone(dt_timezone.utc), end_local.astimezone(dt_timezone.utc)
+
+
+def _source_for_payment(payment):
+    if payment.transaction_type == PaymentTransaction.TransactionType.ARTICLE_PURCHASE:
+        return "articles"
+    if payment.transaction_type == PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE:
+        return "memberships"
+    if payment.transaction_type == PaymentTransaction.TransactionType.EVENT_TICKET:
+        return "events"
+    if payment.transaction_type == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
+        return "shop"
+    return "other"
+
+
+class StudioFinanceDashboardView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def get(self, request):
+        range_key = request.query_params.get("range", "30d")
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        range_start, range_end = _range_bounds(range_key, start, end)
+
+        successful = PaymentTransaction.objects.filter(
+            status=PaymentTransaction.Status.SUCCESSFUL,
+            created_at__gte=range_start,
+            created_at__lt=range_end,
+        )
+
+        # No refunds policy: net always equals revenue.
+        refunds_total = Decimal("0")
+
+        source_totals = {
+            "articles": Decimal("0"),
+            "memberships": Decimal("0"),
+            "shop": Decimal("0"),
+            "events": Decimal("0"),
+        }
+        source_counts = {"articles": 0, "memberships": 0, "shop": 0, "events": 0}
+        for payment in successful.only("transaction_type", "amount"):
+            src = _source_for_payment(payment)
+            if src in source_totals:
+                source_totals[src] += payment.amount or Decimal("0")
+                source_counts[src] += 1
+        total_revenue = sum(source_totals.values(), Decimal("0"))
+
+        sources = []
+        for key, label in (
+            ("articles", "Articles"),
+            ("memberships", "Memberships"),
+            ("shop", "Shop orders"),
+            ("events", "Event tickets"),
+        ):
+            amount = source_totals[key]
+            sources.append(
+                {
+                    "source": key,
+                    "label": label,
+                    "amount": money(amount),
+                    "count": source_counts[key],
+                    "share": (
+                        float(amount / total_revenue * 100) if total_revenue else 0.0
+                    ),
+                }
+            )
+
+        pending_total = (
+            PaymentTransaction.objects.filter(
+                status=PaymentTransaction.Status.PENDING,
+                created_at__gte=range_start,
+                created_at__lt=range_end,
+            ).aggregate(total=Sum("amount"))["total"]
+            or Decimal("0")
+        )
+
+        top_readers = (
+            successful.values("reader__id", "reader__email", "reader__display_name")
+            .annotate(total=Sum("amount"), count=Count("pk"))
+            .order_by("-total")[:10]
+        )
+        top_readers_data = [
+            {
+                "reader_id": r["reader__id"],
+                "email": r["reader__email"],
+                "name": r["reader__display_name"],
+                "amount": money(r["total"]),
+                "count": r["count"],
+            }
+            for r in top_readers
+        ]
+
+        daily = {}
+        for payment in successful.only("created_at", "amount"):
+            d = payment.created_at.astimezone(NAIROBI).date().isoformat()
+            daily[d] = daily.get(d, Decimal("0")) + (payment.amount or Decimal("0"))
+        chart = []
+        current = range_start.astimezone(NAIROBI).date()
+        end_day = range_end.astimezone(NAIROBI).date()
+        while current <= end_day:
+            chart.append(
+                {
+                    "date": current.isoformat(),
+                    "amount": money(daily.get(current.isoformat(), Decimal("0"))),
+                }
+            )
+            current = current + timedelta(days=1)
+
+        today_s, today_e = _nairobi_day_bounds()
+        cards = {
+            "today": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL,
+                    created_at__gte=today_s,
+                    created_at__lt=today_e,
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "this_week": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL,
+                    created_at__gte=_range_bounds("7d")[0],
+                    created_at__lt=_range_bounds("7d")[1],
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "this_month": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL,
+                    created_at__gte=_range_bounds("this_month")[0],
+                    created_at__lt=_range_bounds("this_month")[1],
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "all_time": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL,
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "net_after_refunds": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.SUCCESSFUL
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+            "pending": money(
+                PaymentTransaction.objects.filter(
+                    status=PaymentTransaction.Status.PENDING,
+                ).aggregate(total=Sum("amount"))["total"]
+            ),
+        }
+
+        try:
+            threshold = ShopSettings.load().low_stock_threshold
+            low_stock = Product.objects.filter(
+                status=Product.Status.PUBLISHED,
+                stock_quantity__isnull=False,
+                stock_quantity__lte=threshold,
+            ).count()
+        except Exception:
+            low_stock = 0
+
+        top_articles = [
+            {
+                "title": row["article__title"],
+                "slug": row["article__slug"],
+                "count": row["count"],
+                "amount": money(row["amount"]),
+            }
+            for row in ArticlePurchase.objects.filter(
+                status=ArticlePurchase.Status.SUCCESSFUL,
+                is_complimentary=False,
+                purchased_at__gte=range_start,
+                purchased_at__lt=range_end,
+            )
+            .values("article__title", "article__slug")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("-amount")[:5]
+        ]
+        paid_order_ids = ShopOrder.objects.filter(
+            status__in=(
+                ShopOrder.Status.PAID,
+                ShopOrder.Status.READY,
+                ShopOrder.Status.COLLECTED,
+                ShopOrder.Status.DELIVERED,
+            ),
+            paid_at__gte=range_start,
+            paid_at__lt=range_end,
+        ).values_list("id", flat=True)
+        top_products = [
+            {
+                "name": row["product_name"],
+                "quantity": row["quantity"],
+                "amount": money(row["amount"]),
+            }
+            for row in OrderItem.objects.filter(order_id__in=list(paid_order_ids))
+            .annotate(amount=Sum("unit_price"))
+            .values("product_name", "quantity", "amount")
+            .order_by("-amount")[:5]
+        ]
+        top_events = [
+            {
+                "title": row["event_title"],
+                "orders": row["orders"],
+                "tickets": row["tickets"],
+                "amount": money(row["amount"]),
+            }
+            for row in EventTicketOrder.objects.filter(
+                status=EventTicketOrder.Status.SUCCESSFUL,
+                created_at__gte=range_start,
+                created_at__lt=range_end,
+            )
+            .values("event_title")
+            .annotate(orders=Count("id"), tickets=Sum("quantity"), amount=Sum("amount"))
+            .order_by("-amount")[:5]
+        ]
+        upcoming = []
+        for event in Event.objects.filter(start_at__gte=timezone.now()).exclude(
+            status="CANCELLED"
+        ).order_by("start_at")[:5]:
+            tickets_sold = (
+                EventTicketOrder.objects.filter(
+                    event=event, status=EventTicketOrder.Status.SUCCESSFUL
+                ).aggregate(total=Sum("quantity"))["total"]
+                or 0
+            )
+            upcoming.append(
+                {
+                    "id": event.id,
+                    "title": event.title,
+                    "start_at": event.start_at,
+                    "tickets_sold": tickets_sold,
+                }
+            )
+        from apps.rewards.services import value_given_away
+
+        return Response(
+            {
+                "range": {"key": range_key, "start": range_start, "end": range_end},
+                "range_total": money(total_revenue),
+                "range_refunds": money(refunds_total),
+                "range_net": money(total_revenue - refunds_total),
+                "range_pending": money(pending_total),
+                "sources": sources,
+                "chart": chart,
+                "top_readers": top_readers_data,
+                "top_articles": top_articles,
+                "top_products": top_products,
+                "top_events": top_events,
+                "cards": cards,
+                "operational": {
+                    "orders_awaiting_collection": ShopOrder.objects.filter(
+                        status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
+                    ).count(),
+                    "payments_needing_attention": PaymentTransaction.objects.filter(
+                        status__in=(
+                            PaymentTransaction.Status.PENDING,
+                            PaymentTransaction.Status.MISMATCH,
+                        )
+                    ).count(),
+                    "low_stock_products": low_stock,
+                    "upcoming_events": upcoming,
+                    "value_given_away": money(value_given_away()),
+                    "has_data": bool(
+                        total_revenue
+                        or PaymentTransaction.objects.filter(
+                            status=PaymentTransaction.Status.SUCCESSFUL
+                        ).exists()
+                    ),
                 },
+            }
+        )
+
+
+def _transaction_rows(range_key, start, end, search="", tx_type=""):
+    range_start, range_end = _range_bounds(range_key, start, end)
+    queryset = (
+        PaymentTransaction.objects.filter(
+            status=PaymentTransaction.Status.SUCCESSFUL,
+            created_at__gte=range_start,
+            created_at__lt=range_end,
+        )
+        .select_related("reader", "related_article", "related_membership_plan", "related_shop_order", "related_ticket_order")
+        .order_by("-created_at", "-id")
+    )
+    rows = []
+    for payment in queryset:
+        source = _source_for_payment(payment)
+        if source not in ("articles", "memberships", "shop", "events"):
+            continue
+        if tx_type and tx_type != "all" and source != tx_type:
+            continue
+        if source == "articles":
+            article = payment.related_article or (
+                payment.related_purchase.article if payment.related_purchase_id else None
+            )
+            description = article.title if article else "Article purchase"
+        elif source == "memberships":
+            description = (
+                payment.related_membership_plan.name
+                if payment.related_membership_plan_id
+                else "Membership pass"
+            )
+        elif source == "shop":
+            description = (
+                f"Shop order {payment.related_shop_order.order_number}"
+                if payment.related_shop_order_id
+                else "Shop order"
+            )
+        else:
+            description = (
+                f"Event tickets: {payment.related_ticket_order.event_title}"
+                if payment.related_ticket_order_id
+                else "Event tickets"
+            )
+        customer = payment.reader.email if payment.reader_id else ""
+        search_value = search.strip().lower()
+        if search_value and search_value not in " ".join(
+            [payment.internal_reference or "", description, customer]
+        ).lower():
+            continue
+        rows.append(
+            {
+                "reference": payment.internal_reference,
+                "type": source,
+                "description": description,
+                "customer": customer,
+                "amount": money(payment.amount),
+                "currency": payment.currency,
+                "status": payment.status,
+                "created_at": payment.created_at,
+            }
+        )
+    return rows
+
+
+class StudioFinanceTransactionsView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def get(self, request):
+        range_key = request.query_params.get("range", "30d")
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        search = request.query_params.get("search", "")
+        tx_type = request.query_params.get("type", "all")
+        rows = _transaction_rows(range_key, start, end, search, tx_type)
+        if request.query_params.get("export") == "csv":
+            import csv
+
+            from django.http import HttpResponse
+
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = 'attachment; filename="transactions.csv"'
+            writer = csv.writer(response)
+            writer.writerow(["Reference", "Type", "Description", "Customer", "Amount", "Currency", "Status", "Created at (Nairobi)"])
+            for row in rows:
+                writer.writerow(
+                    [
+                        row["reference"],
+                        row["type"],
+                        row["description"],
+                        row["customer"],
+                        row["amount"],
+                        row["currency"],
+                        row["status"],
+                        row["created_at"].astimezone(NAIROBI).isoformat(),
+                    ]
+                )
+            return response
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+        except (TypeError, ValueError):
+            page = 1
+        page_size = 25
+        total = len(rows)
+        start_index = (page - 1) * page_size
+        page_rows = rows[start_index : start_index + page_size]
+        for row in page_rows:
+            row["created_at"] = row["created_at"].astimezone(NAIROBI).isoformat()
+        return Response(
+            {
+                "count": total,
+                "page": page,
+                "page_size": page_size,
+                "has_more": start_index + page_size < total,
+                "results": page_rows,
             }
         )

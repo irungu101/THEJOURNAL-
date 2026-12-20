@@ -304,6 +304,13 @@ class PaymentTransaction(models.Model):
         blank=True,
         related_name="payment_transactions",
     )
+    related_shop_order = models.ForeignKey(
+        "products.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payment_transactions",
+    )
     related_ticket_order = models.ForeignKey(
         "events.EventTicketOrder",
         on_delete=models.SET_NULL,
@@ -437,3 +444,32 @@ class Entitlement(models.Model):
 
 # Compatibility alias for the pass-based membership purchase model.
 MembershipPurchase = Membership
+
+
+class PaymentRefund(models.Model):
+    payment = models.ForeignKey(
+        "PaymentTransaction",
+        on_delete=models.CASCADE,
+        related_name="refunds",
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    note = models.TextField(blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recorded_refunds",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.amount <= 0:
+            raise ValidationError({"amount": "Refund amount must be more than zero."})
+        if self.payment_id and self.amount > self.payment.amount:
+            raise ValidationError({"amount": "Refund amount cannot exceed the payment amount."})

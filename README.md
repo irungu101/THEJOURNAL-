@@ -75,3 +75,43 @@ npm test
 from the frontend catch-all route.
 
 See [docs/OPERATIONS.md](docs/OPERATIONS.md) for operations details.
+
+
+## Feature notes (branch `feature/shop-events-rewards`)
+
+- **Site settings** (`apps/core/settings_views.py`, `SiteSettings`): one row
+  controlled by the owner in Studio → Settings. Toggles for events and shop, an
+  announcement banner (text, optional link, on/off, optional end date), site
+  name and tagline. A public endpoint exposes only safe flags and banner text.
+  Turning events or shop off hides the public links, shows a friendly paused
+  page, blocks new checkout on the server, and keeps existing tickets and orders
+  viewable. Owner management screens keep working.
+- **No refunds** (`apps/memberships`): refund recording UI and endpoint removed;
+  the `Refunded` order status and net-after-refunds metric are gone. Paid orders
+  cannot be cancelled through the system (only unpaid/pending); oversold paid
+  orders are flagged "Needs attention". All sales are final; every checkout
+  requires a server-checked `terms_accepted` flag.
+- **Shop** (`apps/products`, `frontend/src/features/cart`): product grid and
+  detail, variants, cart (localStorage, merged on login), guest browsing,
+  login-required checkout via the existing Paystack pipeline returning through
+  `/membership/payment/return`, order receipt, collection codes, Studio products
+  manager, orders manager, collect-by-code, low stock, resend receipt.
+- **Events** (`apps/events`): per-ticket-type per-order limit enforced across
+  pending and successful orders, paid checkout and free RSVP, ticket receipt
+  email (best effort, never blocks), reader ticket page with large codes,
+  resend receipt (rate limited), Studio check-in screen, attendee search and
+  CSV export, cancel instead of delete.
+- **Community** (`apps/community`): owner settings and theme presets with
+  contrast validation, channels with slow mode / lock / staff-only posting,
+  polls, mentions and `@everyone`, warnings, badges, moderation audit log,
+  reports queue, private owner inbox.
+- **Rewards** (`apps/rewards`): complimentary passes (stacking on active
+  passes), article credits and specific article grants, gift codes
+  (`XXXX-XXXX-XX`, case-insensitive, usage limit, expiry, redeem rate limit),
+  top-members ranking, "Use a credit" at the paywall. Rewards are never counted
+  as revenue.
+- **Finance** (`apps/studio/finance_views.py`): revenue cards by range and
+  source (Africa/Nairobi day boundaries), revenue over time, top sellers,
+  operational numbers, unified transactions table with search and CSV export.
+- **Notifications** (`apps/core/notifications.py`): in-app only bell, count
+  endpoint, list page, mark all read.

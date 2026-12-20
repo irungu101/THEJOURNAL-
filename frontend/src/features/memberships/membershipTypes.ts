@@ -178,6 +178,11 @@ export interface MembershipPaymentInitialization {
 export interface MembershipPaymentVerification {
   status: 'successful' | 'pending'
   reference: string
+  transactionType?: string
+  order?: {
+    id?: number
+    orderNumber?: string
+  }
   membership?: {
     id: number
     status: MembershipStatus

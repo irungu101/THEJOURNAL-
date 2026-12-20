@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { studioApi } from './studioApi'
 import type {
   StudioCommentStatus,
-  StudioNewsletterDraftPayload,
-  StudioNewsletterSubscriberStatus,
   StudioReaderFilters,
 } from './studioTypes'
 
@@ -31,13 +29,6 @@ export const studioQueryKeys = {
     page?: number
   }) => ['studio', 'community', 'comments', filters] as const,
   communityCommentsAll: ['studio', 'community', 'comments'] as const,
-  newsletterDrafts: (status: 'DRAFT' | 'ARCHIVED' | '') =>
-    ['studio', 'newsletter', 'drafts', status] as const,
-  newsletterDraftsAll: ['studio', 'newsletter', 'drafts'] as const,
-  newsletterSubscribers: (status: StudioNewsletterSubscriberStatus, page: number) =>
-    ['studio', 'newsletter', 'subscribers', status, page] as const,
-  newsletterSubscribersAll: ['studio', 'newsletter', 'subscribers'] as const,
-  newsletterCampaigns: ['studio', 'newsletter', 'campaigns'] as const,
 }
 
 export function useStudioDashboard() {
@@ -150,99 +141,6 @@ export function useModerateStudioCommunityComment() {
         }),
         queryClient.invalidateQueries({
           queryKey: studioQueryKeys.dashboard,
-        }),
-      ]),
-  })
-}
-
-export function useStudioNewsletterDrafts(
-  status: 'DRAFT' | 'ARCHIVED' | '' = '',
-) {
-  return useQuery({
-    queryKey: studioQueryKeys.newsletterDrafts(status),
-    queryFn: () => studioApi.getNewsletterDrafts(status),
-  })
-}
-
-export function useCreateStudioNewsletterDraft() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: StudioNewsletterDraftPayload) =>
-      studioApi.createNewsletterDraft(payload),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: studioQueryKeys.newsletterDraftsAll,
-      }),
-  })
-}
-
-export function useUpdateStudioNewsletterDraft() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: number
-      payload: Partial<StudioNewsletterDraftPayload>
-    }) => studioApi.updateNewsletterDraft(id, payload),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: studioQueryKeys.newsletterDraftsAll,
-      }),
-  })
-}
-
-export function useStudioNewsletterSubscribers(
-  status: StudioNewsletterSubscriberStatus = '',
-  page = 1,
-) {
-  return useQuery({
-    queryKey: studioQueryKeys.newsletterSubscribers(status, page),
-    queryFn: () => studioApi.getNewsletterSubscribers(status, page),
-  })
-}
-
-export function useAddStudioNewsletterSubscriber() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (email: string) => studioApi.addNewsletterSubscriber(email),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: studioQueryKeys.newsletterSubscribersAll,
-      }),
-  })
-}
-
-export function useRemoveStudioNewsletterSubscriber() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => studioApi.removeNewsletterSubscriber(id),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: studioQueryKeys.newsletterSubscribersAll,
-      }),
-  })
-}
-
-export function useStudioNewsletterCampaigns() {
-  return useQuery({
-    queryKey: studioQueryKeys.newsletterCampaigns,
-    queryFn: studioApi.getNewsletterCampaigns,
-  })
-}
-
-export function useSendStudioNewsletterDraft() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (draftId: number) => studioApi.sendNewsletterDraft(draftId),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: studioQueryKeys.newsletterCampaigns,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: studioQueryKeys.newsletterDraftsAll,
         }),
       ]),
   })

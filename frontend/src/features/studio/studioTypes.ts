@@ -119,6 +119,9 @@ export interface StudioDashboard {
     openCommunityReports: number
     upcomingEvents: number
     newReadersThisMonth: number
+    revenueToday?: string
+    ordersToPrepare?: number
+    needsAttention?: Array<{ kind: string; label: string; amount: string; createdAt: string }>
   }
   recentReaders: StudioReader[]
   recentTransactions: Array<{
@@ -158,51 +161,4 @@ export interface StudioCommunityComment {
   moderatedAt: string | null
   moderationNote: string
   createdAt: string
-}
-
-export interface StudioNewsletterDraft {
-  id: number
-  title: string
-  subject: string
-  preheader: string
-  bodyText: string
-  status: 'DRAFT' | 'ARCHIVED'
-  createdAt: string
-  updatedAt: string
-}
-
-export interface StudioNewsletterDraftPayload {
-  title: string
-  subject: string
-  preheader: string
-  bodyText: string
-  status?: 'DRAFT' | 'ARCHIVED'
-}
-
-export type StudioNewsletterSubscriberStatus =
-  | 'PENDING'
-  | 'ACTIVE'
-  | 'UNSUBSCRIBED'
-  | ''
-
-export interface StudioNewsletterSubscriber {
-  id: number
-  email: string
-  status: Exclude<StudioNewsletterSubscriberStatus, ''>
-  requestedAt: string
-  confirmedAt: string | null
-  unsubscribedAt: string | null
-  createdAt: string
-}
-
-export interface StudioNewsletterCampaign {
-  id: number
-  draft: number
-  draftTitle: string
-  status: 'SENDING' | 'SENT' | 'PARTIAL' | 'FAILED'
-  recipientCount: number
-  acceptedCount: number
-  failedCount: number
-  createdAt: string
-  completedAt: string | null
 }

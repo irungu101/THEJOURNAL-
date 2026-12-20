@@ -14,6 +14,7 @@ import { formatMembershipAmount } from '../features/memberships/membershipUtils'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './MembershipExperience.css'
+import { RedeemCodeBox } from '../features/rewards/RewardsPanel'
 
 function billingIntervalLabel(value: MembershipPlan['billingInterval']) {
   return value === 'ANNUAL' ? 'Annual' : 'Monthly'
@@ -30,12 +31,17 @@ function MembershipPage() {
   const initializePayment = useInitializeMembershipPayment()
   const membershipsQuery = useReaderMemberships(user?.id, 1, Boolean(user))
   const [checkoutError, setCheckoutError] = useState('')
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const requestedPlan = searchParams.get('plan')
 
   async function handleJoin(plan: MembershipPlan) {
     setCheckoutError('')
 
     if (!user) return
+    if (!termsAccepted) {
+      setCheckoutError('Please accept the no-refunds policy to continue.')
+      return
+    }
 
     try {
       const initialization = await initializePayment.mutateAsync(plan.id)
@@ -90,6 +96,10 @@ function MembershipPage() {
           publication after payment verification.
         </p>
       </header>
+
+      <div className="section-wrap" style={{ marginTop: 16 }}>
+        <RedeemCodeBox />
+      </div>
 
       <section
         aria-labelledby="membership-options-title"
@@ -193,17 +203,30 @@ function MembershipPage() {
                       Membership checkout is available to reader accounts.
                     </p>
                   ) : (
-                    <button
-                      className="button button-primary"
-                      disabled={initializePayment.isPending}
-                      onClick={() => void handleJoin(plan)}
-                      type="button"
-                    >
-                      {isInitializing ? 'Preparing secure checkout…' : 'Continue to payment'}
-                      {!isInitializing && (
-                        <ArrowRight size={15} aria-hidden="true" />
-                      )}
-                    </button>
+                    <>
+                      <label className="checkout-terms-check">
+                        <input
+                          checked={termsAccepted}
+                          onChange={(event) => setTermsAccepted(event.target.checked)}
+                          type="checkbox"
+                        />
+                        <span>
+                          All sales are final. See our{' '}
+                          <Link to="/refund-policy">No Refunds policy</Link>.
+                        </span>
+                      </label>
+                      <button
+                        className="button button-primary"
+                        disabled={initializePayment.isPending || !termsAccepted}
+                        onClick={() => void handleJoin(plan)}
+                        type="button"
+                      >
+                        {isInitializing ? 'Preparing secure checkout…' : 'Continue to payment'}
+                        {!isInitializing && (
+                          <ArrowRight size={15} aria-hidden="true" />
+                        )}
+                      </button>
+                    </>
                   )}
                 </article>
               )

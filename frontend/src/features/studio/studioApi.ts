@@ -4,11 +4,6 @@ import type {
   StudioCommunityComment,
   StudioCommentStatus,
   StudioDashboard,
-  StudioNewsletterDraft,
-  StudioNewsletterDraftPayload,
-  StudioNewsletterCampaign,
-  StudioNewsletterSubscriber,
-  StudioNewsletterSubscriberStatus,
   StudioPage,
   StudioReader,
   StudioReaderEntitlement,
@@ -132,7 +127,15 @@ interface DashboardResponse {
     open_community_reports: number
     upcoming_events: number
     new_readers_this_month: number
+    revenue_today?: string
+    orders_to_prepare?: number
   }
+  needs_attention?: Array<{
+    kind: string
+    label: string
+    amount: string
+    created_at: string
+  }>
   recent_readers: ReaderResponse[]
   recent_transactions: Array<{
     id: number
@@ -171,39 +174,6 @@ interface CommunityCommentResponse {
   moderated_at: string | null
   moderation_note: string
   created_at: string
-}
-
-interface NewsletterDraftResponse {
-  id: number
-  title: string
-  subject: string
-  preheader: string
-  body_text: string
-  status: 'DRAFT' | 'ARCHIVED'
-  created_at: string
-  updated_at: string
-}
-
-interface NewsletterSubscriberResponse {
-  id: number
-  email: string
-  status: Exclude<StudioNewsletterSubscriberStatus, ''>
-  requested_at: string
-  confirmed_at: string | null
-  unsubscribed_at: string | null
-  created_at: string
-}
-
-interface NewsletterCampaignResponse {
-  id: number
-  draft: number
-  draft_title: string
-  status: StudioNewsletterCampaign['status']
-  recipient_count: number
-  accepted_count: number
-  failed_count: number
-  created_at: string
-  completed_at: string | null
 }
 
 function mapReader(reader: ReaderResponse): StudioReader {
@@ -279,49 +249,6 @@ function mapCommunityComment(item: CommunityCommentResponse): StudioCommunityCom
   }
 }
 
-function mapNewsletterDraft(item: NewsletterDraftResponse): StudioNewsletterDraft {
-  return {
-    id: item.id,
-    title: item.title,
-    subject: item.subject,
-    preheader: item.preheader,
-    bodyText: item.body_text,
-    status: item.status,
-    createdAt: item.created_at,
-    updatedAt: item.updated_at,
-  }
-}
-
-function mapNewsletterSubscriber(
-  item: NewsletterSubscriberResponse,
-): StudioNewsletterSubscriber {
-  return {
-    id: item.id,
-    email: item.email,
-    status: item.status,
-    requestedAt: item.requested_at,
-    confirmedAt: item.confirmed_at,
-    unsubscribedAt: item.unsubscribed_at,
-    createdAt: item.created_at,
-  }
-}
-
-function mapNewsletterCampaign(
-  item: NewsletterCampaignResponse,
-): StudioNewsletterCampaign {
-  return {
-    id: item.id,
-    draft: item.draft,
-    draftTitle: item.draft_title,
-    status: item.status,
-    recipientCount: item.recipient_count,
-    acceptedCount: item.accepted_count,
-    failedCount: item.failed_count,
-    createdAt: item.created_at,
-    completedAt: item.completed_at,
-  }
-}
-
 export const studioApi = {
   async getDashboard(): Promise<StudioDashboard> {
     const response = await getJson<DashboardResponse>('/studio/dashboard/')
@@ -353,6 +280,14 @@ export const studioApi = {
           openCommunityReports: response.summary_extra.open_community_reports,
           upcomingEvents: response.summary_extra.upcoming_events,
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
+          revenueToday: response.summary_extra.revenue_today,
+          ordersToPrepare: response.summary_extra.orders_to_prepare,
+          needsAttention: response.needs_attention?.map((row) => ({
+            kind: row.kind,
+            label: row.label,
+            amount: row.amount,
+            createdAt: row.created_at,
+          })),
         },
       }),
       recentReaders: response.recent_readers.map(mapReader),
@@ -569,86 +504,4 @@ export const studioApi = {
     return mapCommunityComment(response)
   },
 
-  async getNewsletterDrafts(
-    status: 'DRAFT' | 'ARCHIVED' | '' = '',
-  ): Promise<StudioPage<StudioNewsletterDraft>> {
-    const response = await getJson<PageResponse<NewsletterDraftResponse>>(
-      `/studio/newsletter/drafts/${buildQuery({ status })}`,
-    )
-    return mapPage(response, mapNewsletterDraft)
-  },
-
-  async createNewsletterDraft(
-    payload: StudioNewsletterDraftPayload,
-  ): Promise<StudioNewsletterDraft> {
-    const response = await postJson<NewsletterDraftResponse>(
-      '/studio/newsletter/drafts/',
-      {
-        title: payload.title,
-        subject: payload.subject,
-        preheader: payload.preheader,
-        body_text: payload.bodyText,
-        status: payload.status ?? 'DRAFT',
-      },
-    )
-    return mapNewsletterDraft(response)
-  },
-
-  async updateNewsletterDraft(
-    id: number,
-    payload: Partial<StudioNewsletterDraftPayload>,
-  ): Promise<StudioNewsletterDraft> {
-    const response = await patchJson<NewsletterDraftResponse>(
-      `/studio/newsletter/drafts/${id}/`,
-      {
-        ...(payload.title === undefined ? {} : { title: payload.title }),
-        ...(payload.subject === undefined ? {} : { subject: payload.subject }),
-        ...(payload.preheader === undefined ? {} : { preheader: payload.preheader }),
-        ...(payload.bodyText === undefined ? {} : { body_text: payload.bodyText }),
-        ...(payload.status === undefined ? {} : { status: payload.status }),
-      },
-    )
-    return mapNewsletterDraft(response)
-  },
-
-  async getNewsletterSubscribers(
-    status: StudioNewsletterSubscriberStatus = '',
-    page = 1,
-  ): Promise<StudioPage<StudioNewsletterSubscriber>> {
-    const response = await getJson<PageResponse<NewsletterSubscriberResponse>>(
-      `/studio/newsletter/subscribers/${buildQuery({ status, page })}`,
-    )
-    return mapPage(response, mapNewsletterSubscriber)
-  },
-
-  async addNewsletterSubscriber(email: string): Promise<StudioNewsletterSubscriber> {
-    const response = await postJson<NewsletterSubscriberResponse>(
-      '/studio/newsletter/subscribers/add/',
-      { email },
-    )
-    return mapNewsletterSubscriber(response)
-  },
-
-  async removeNewsletterSubscriber(id: number): Promise<StudioNewsletterSubscriber> {
-    const response = await postJson<NewsletterSubscriberResponse>(
-      `/studio/newsletter/subscribers/${id}/remove/`,
-      {},
-    )
-    return mapNewsletterSubscriber(response)
-  },
-
-  async getNewsletterCampaigns(): Promise<StudioPage<StudioNewsletterCampaign>> {
-    const response = await getJson<PageResponse<NewsletterCampaignResponse>>(
-      '/studio/newsletter/campaigns/',
-    )
-    return mapPage(response, mapNewsletterCampaign)
-  },
-
-  async sendNewsletterDraft(draftId: number): Promise<StudioNewsletterCampaign> {
-    const response = await postJson<NewsletterCampaignResponse>(
-      `/studio/newsletter/drafts/${draftId}/send/`,
-      {},
-    )
-    return mapNewsletterCampaign(response)
-  },
 }

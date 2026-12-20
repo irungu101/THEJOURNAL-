@@ -1,0 +1,130 @@
+.ticket-page {
+  width: min(100% - 48px, 760px);
+  margin: 0 auto;
+  padding: 40px 0 80px;
+}
+
+.ticket-back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-purple, #6d4aa6);
+  font-weight: 600;
+}
+
+.ticket-header h1 {
+  margin: 6px 0;
+  color: var(--color-plum, #2d1b45);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 500;
+}
+
+.ticket-status {
+  display: inline-block;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #efe8f8;
+  color: var(--color-purple, #6d4aa6);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ticket-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--color-line, #e6def2);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.ticket-card p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.ticket-codes {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.ticket-code-card {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px dashed #b79be0;
+  border-radius: 16px;
+  background: #faf8fe;
+}
+
+.ticket-code-label {
+  color: var(--color-muted, #736788);
+  font-size: 12px;
+}
+
+.ticket-code {
+  color: var(--color-plum, #2d1b45);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
+.ticket-checked {
+  color: #23613f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ticket-note {
+  margin: 10px 0 0;
+  color: var(--color-muted, #736788);
+  font-size: 13px;
+}
+
+.ticket-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px solid var(--color-line, #e6def2);
+  border-radius: 16px;
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .ticket-page {
+    width: min(100% - 32px, 760px);
+    padding: 24px 0 72px;
+  }
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .announcement-banner,
+  .ticket-actions,
+  .ticket-back {
+    display: none !important;
+  }
+
+  .ticket-page {
+    width: 100%;
+    padding: 0;
+  }
+}

@@ -6,27 +6,17 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.onboarding import deliver_action_email
 
-from .models import (
-    NewsletterActionToken,
-    NewsletterCampaign,
-    NewsletterDelivery,
-    NewsletterDraft,
-    NewsletterSubscriber,
-)
+from .models import NewsletterActionToken, NewsletterSubscriber
 
 logger = logging.getLogger(__name__)
 
 
 class NewsletterActionError(ValueError):
-    pass
-
-
-class NewsletterCampaignError(ValueError):
     pass
 
 
@@ -155,112 +145,3 @@ def complete_newsletter_action(raw_token, purpose):
     token.consumed_at = now
     token.save(update_fields=("consumed_at",))
     return subscriber
-
-
-    try:
-        draft = NewsletterDraft.objects.select_for_update().get(pk=draft_id)
-    except NewsletterDraft.DoesNotExist as exc:
-        raise NewsletterCampaignError("Newsletter draft was not found.") from exc
-    if draft.status != NewsletterDraft.Status.DRAFT:
-        raise NewsletterCampaignError("Only a draft can be sent.")
-    if NewsletterCampaign.objects.filter(draft=draft).exists():
-        raise NewsletterCampaignError("This draft has already been sent.")
-
-    subscribers = list(
-        NewsletterSubscriber.objects.filter(
-            status=NewsletterSubscriber.Status.ACTIVE
-        ).order_by("pk")
-    )
-    if not subscribers:
-        raise NewsletterCampaignError(
-            "There are no confirmed subscribers to receive this newsletter."
-        )
-
-    try:
-        campaign = NewsletterCampaign.objects.create(
-            draft=draft,
-            created_by=actor,
-            status=NewsletterCampaign.Status.SENDING,
-            recipient_count=len(subscribers),
-        )
-    except IntegrityError as exc:
-        raise NewsletterCampaignError(
-            "This draft has already been sent or is being sent."
-        ) from exc
-    NewsletterDelivery.objects.bulk_create(
-        [
-            NewsletterDelivery(campaign=campaign, subscriber=subscriber)
-            for subscriber in subscribers
-        ]
-    )
-    return campaign
-
-
-def send_newsletter_campaign(draft_id, actor):
-    campaign = _create_campaign(draft_id, actor)
-    draft = campaign.draft
-    deliveries = list(
-        campaign.deliveries.select_related("subscriber").order_by("pk")
-    )
-
-    for delivery in deliveries:
-        _, raw_token = _create_token(
-            delivery.subscriber,
-            NewsletterActionToken.Purpose.UNSUBSCRIBE,
-            timedelta(days=3650),
-        )
-        unsubscribe_url = (
-            f"{settings.FRONTEND_URL}/newsletter/unsubscribe#token={raw_token}"
-        )
-        message = (
-            f"{draft.body_text.rstrip()}\n\n"
-            "To stop receiving these messages, use this unsubscribe link:\n"
-            f"{unsubscribe_url}\n"
-        )
-        try:
-            deliver_action_email(
-                email=delivery.subscriber.email,
-                subject=draft.subject,
-                message=message,
-            )
-        except (
-            ImproperlyConfigured,
-            OSError,
-            RuntimeError,
-            smtplib.SMTPException,
-        ):
-            logger.exception(
-                "Newsletter delivery failed for campaign %s and subscriber %s.",
-                campaign.pk,
-                delivery.subscriber_id,
-            )
-            delivery.status = NewsletterDelivery.Status.FAILED
-            delivery.failure_reason = "The email provider did not accept the message."
-            delivery.save(update_fields=("status", "failure_reason"))
-        else:
-            delivery.status = NewsletterDelivery.Status.ACCEPTED
-            delivery.accepted_at = timezone.now()
-            delivery.save(update_fields=("status", "accepted_at"))
-
-    campaign.accepted_count = campaign.deliveries.filter(
-        status=NewsletterDelivery.Status.ACCEPTED
-    ).count()
-    campaign.failed_count = campaign.deliveries.filter(
-        status=NewsletterDelivery.Status.FAILED
-    ).count()
-    if campaign.failed_count == 0:
-        campaign.status = NewsletterCampaign.Status.SENT
-    elif campaign.accepted_count:
-        campaign.status = NewsletterCampaign.Status.PARTIAL
-    else:
-        campaign.status = NewsletterCampaign.Status.FAILED
-    campaign.completed_at = timezone.now()
-    campaign.save(
-        update_fields=(
-            "accepted_count",
-            "failed_count",
-            "status",
-            "completed_at",
-        )
-    )
-    return campaign

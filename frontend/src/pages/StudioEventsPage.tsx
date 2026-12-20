@@ -281,6 +281,12 @@ function StudioEventsPage() {
                       >
                         <Pencil aria-hidden="true" size={15} /> Edit
                       </Link>
+                      <Link
+                        className="studio-secondary-action"
+                        to={`/studio/events/${event.id}/checkin`}
+                      >
+                        <Ticket aria-hidden="true" size={15} /> Check in
+                      </Link>
                       {event.status === 'PUBLISHED' && (
                         <a
                           className="studio-secondary-action"

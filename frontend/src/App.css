@@ -1,5 +1,5 @@
 .site-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: clip;
 }
 
@@ -2461,7 +2461,9 @@
   position: fixed;
   inset: 0;
   width: min(540px, calc(100vw - 32px));
-  max-width: none;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   margin: auto;
   padding: 42px;
   border: 1px solid var(--color-lavender);
@@ -3861,5 +3863,31 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Owner switch between the public site and Studio. */
+.studio-switch {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--color-plum);
+  border-radius: 2px;
+  color: var(--color-plum);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.studio-switch:hover {
+  background: var(--color-plum);
+  color: var(--color-white);
+}
+
+@media (max-width: 760px) {
+  .studio-switch {
+    display: none;
   }
 }

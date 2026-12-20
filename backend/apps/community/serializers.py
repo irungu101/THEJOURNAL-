@@ -14,7 +14,7 @@ class CommunityChannelSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityChannel
-        fields = ("id", "slug", "name", "kind", "owner_only_post", "unread_count")
+        fields = ("id", "slug", "name", "kind", "description", "emoji", "owner_only_post", "slow_mode_seconds", "display_order", "is_archived", "unread_count")
 
 
 class CommunityMessageSerializer(serializers.ModelSerializer):
@@ -93,6 +93,7 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
 class CommunityMessageCreateSerializer(serializers.Serializer):
     body = serializers.CharField(min_length=1, max_length=1000, trim_whitespace=True)
     reply_to = serializers.IntegerField(required=False, allow_null=True)
+    mentions = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=True)
 
 
 class ReactionSerializer(serializers.Serializer):

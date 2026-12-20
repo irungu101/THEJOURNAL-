@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import {
   ArrowDown,
   ArrowRight,
@@ -32,6 +33,9 @@ import {
 } from '../features/community/communityQueries'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './CommunityPage.css'
+import { communityExtras } from '../features/community/communityExtras'
+import type { CommunityThemeSettings } from '../features/community/communityExtras'
+import { CommunityPolls } from '../features/community/CommunityPolls'
 
 function nairobiTime(value: string): string {
   const date = new Date(value)
@@ -394,12 +398,28 @@ function CommunityPage() {
   )
   const { isLoading: authLoading, user } = useAuth()
   const queryClient = useQueryClient()
+  const [themeSettings, setThemeSettings] = useState<CommunityThemeSettings | null>(null)
+  const [mentionResults, setMentionResults] = useState<Array<{ id: number; display_name: string }>>([])
+  const [mentionIds, setMentionIds] = useState<number[]>([])
   const [searchParams, setSearchParams] = useSearchParams()
   const statusQuery = useCommunityStatus(Boolean(user))
   const status = statusQuery.data
   const isMember = Boolean(status?.isMember)
   const channelsQuery = useCommunityChannels(Boolean(user && isMember))
   const channels: CommunityChannel[] = channelsQuery.data ?? []
+
+  useEffect(() => {
+    let active = true
+    communityExtras
+      .getSettings()
+      .then((value) => {
+        if (active) setThemeSettings(value)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const requestedSlug = searchParams.get('channel') || 'general'
   const activeSlug = channels.some((channel) => channel.slug === requestedSlug)
@@ -495,6 +515,27 @@ function CommunityPage() {
     }
   }
 
+  function handleDraftChange(value: string) {
+    setDraft(value)
+    const match = /(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/.exec(value)
+    if (!match) {
+      setMentionResults([])
+      return
+    }
+    communityExtras
+      .searchMembers(match[1])
+      .then((data) => setMentionResults(data.results))
+      .catch(() => setMentionResults([]))
+  }
+
+  function insertMention(member: { id: number; display_name: string }) {
+    setDraft((current) =>
+      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${member.display_name} `),
+    )
+    setMentionIds((current) => (current.includes(member.id) ? current : [...current, member.id]))
+    setMentionResults([])
+  }
+
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const body = draft.trim()
@@ -528,11 +569,19 @@ function CommunityPage() {
     updateMessages((current) => [...current, optimistic])
     setDraft('')
     const sentReply = replyTarget
+    const sentMentions = mentionIds
     setReplyTarget(null)
+    setMentionIds([])
+    setMentionResults([])
     setSending(true)
     scrollToBottom()
     try {
-      const saved = await communityApi.sendMessage(activeSlug, body, sentReply?.id)
+      const saved = await communityApi.sendMessage(
+        activeSlug,
+        body,
+        sentReply?.id,
+        ...(sentMentions.length ? [sentMentions] : []),
+      )
       updateMessages((current) =>
         current.map((message) => (message.id === tempId ? saved : message)),
       )
@@ -645,7 +694,7 @@ function CommunityPage() {
 
   if (!user) {
     return (
-      <section className="community-page section-wrap">
+      <section className="community-page section-wrap" style={themeSettings ? ({ '--community-accent': themeSettings.theme.accent, '--community-bg': themeSettings.theme.background, '--community-surface': themeSettings.theme.surface, '--community-text': themeSettings.theme.text } as CSSProperties) : undefined}>
         <header className="community-hero">
           <span className="eyebrow">Members’ community</span>
           <h1>A quiet room for members.</h1>
@@ -674,7 +723,7 @@ function CommunityPage() {
   }
 
   return (
-    <section className="community-page section-wrap">
+    <section className="community-page section-wrap" style={themeSettings ? ({ '--community-accent': themeSettings.theme.accent, '--community-bg': themeSettings.theme.background, '--community-surface': themeSettings.theme.surface, '--community-text': themeSettings.theme.text } as CSSProperties) : undefined}>
       <header className="community-hero">
         <span className="eyebrow">Members’ community</span>
         <h1>Welcome to the room.</h1>
@@ -840,6 +889,7 @@ function CommunityPage() {
                 </button>
               )}
 
+              <CommunityPolls canCreate={Boolean(status.isManager)} slug={activeSlug} />
               <form className="community-composer" onSubmit={(event) => void handleSend(event)}>
                 {replyTarget && (
                   <div className="community-reply-preview">
@@ -869,6 +919,22 @@ function CommunityPage() {
                     Only the creator can post in this channel.
                   </p>
                 ) : (
+                  <>
+                  {mentionResults.length > 0 && (
+                    <div aria-label="Mention suggestions" className="community-mentions" role="listbox">
+                      {mentionResults.map((member) => (
+                        <button
+                          key={member.id}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => insertMention(member)}
+                          role="option"
+                          type="button"
+                        >
+                          @{member.display_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="community-composer-row">
                     <label className="sr-only" htmlFor="community-composer-input">
                       Write a message
@@ -876,7 +942,7 @@ function CommunityPage() {
                     <textarea
                       id="community-composer-input"
                       maxLength={1000}
-                      onChange={(event) => setDraft(event.target.value)}
+                      onChange={(event) => handleDraftChange(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.shiftKey) {
                           event.preventDefault()
@@ -900,6 +966,7 @@ function CommunityPage() {
                       <span>Send</span>
                     </button>
                   </div>
+                  </>
                 )}
                 <p className="community-composer-hint">
                   Plain text and emoji only. {draft.length}/1000 · Times shown in Nairobi (EAT).

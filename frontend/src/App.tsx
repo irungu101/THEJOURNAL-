@@ -13,6 +13,13 @@ import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 const AboutPage = lazy(() => import('./pages/AboutPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
+const OrderReceiptPage = lazy(() => import('./pages/OrderReceiptPage'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
+const StudioRewardsPage = lazy(() => import('./pages/StudioRewardsPage'))
+const TicketPage = lazy(() => import('./pages/TicketPage'))
+const StudioEventCheckInPage = lazy(() => import('./pages/StudioEventCheckInPage'))
 const AccountActionPage = lazy(() => import('./pages/AccountActionPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturnPage'))
@@ -27,7 +34,9 @@ const ReaderAccountPage = lazy(() => import('./pages/ReaderAccountPage'))
 const MembershipPage = lazy(() => import('./pages/MembershipPage'))
 const MembershipPaymentReturnPage = lazy(() => import('./pages/MembershipPaymentReturnPage'))
 const NewsletterActionPage = lazy(() => import('./pages/NewsletterActionPage'))
+const StudioNewsletterPage = lazy(() => import('./pages/StudioNewsletterPage'))
 const StudioSectionPage = lazy(() => import('./pages/StudioSectionPage'))
+const StudioSettingsPage = lazy(() => import('./pages/StudioSettingsPage'))
 const StudioEventsPage = lazy(() => import('./pages/StudioEventsPage'))
 const StudioEventFormPage = lazy(() => import('./pages/StudioEventFormPage'))
 const EventsPage = lazy(() => import('./pages/EventsPage'))
@@ -96,8 +105,10 @@ function App() {
                   <Route element={<StudioReadersPage />} path="readers" />
                   <Route element={<StudioReaderDetailRoute />} path="readers/:readerId" />
                   <Route element={<StudioCommunityPage />} path="community" />
+                  <Route element={<StudioRewardsPage />} path="rewards" />
+                  <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />
                   <Route element={<DemoChecklistPage />} path="demo" />
-                  <Route element={<StudioSectionPage section="coming-soon" />} path="newsletter" />
+                  <Route element={<StudioNewsletterPage />} path="newsletter" />
                   <Route element={<StudioEventsPage />} path="events" />
                   <Route element={<StudioEventFormPage />} path="events/new" />
                   <Route element={<StudioEventFormPage />} path="events/:id/edit" />
@@ -107,7 +118,7 @@ function App() {
                   <Route element={<StudioPromotionsPage />} path="promotions" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="sponsorships" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="analytics" />
-                  <Route element={<StudioSectionPage section="coming-soon" />} path="settings" />
+                  <Route element={<StudioSettingsPage />} path="settings" />
                   <Route element={<StudioSectionPage section="unavailable" />} path="*" />
                 </Route>
               </Route>
@@ -119,6 +130,7 @@ function App() {
                 <Route path="/events/:slug" element={<EventDetailPage />} />
                 <Route path="/products" element={<ProductsPage />} />
                 <Route path="/products/:slug" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
                 <Route path="/offers" element={<OffersPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/community" element={<CommunityPage />} />
@@ -142,6 +154,10 @@ function App() {
                 <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
                 <Route element={<RequireAuth />}>
                   <Route path="/account" element={<ReaderAccountPage />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/orders/:orderId" element={<OrderReceiptPage />} />
+                  <Route path="/notifications" element={<NotificationsPage />} />
+                  <Route path="/tickets/:ticketId" element={<TicketPage />} />
                   <Route
                     path="/membership/payment/return"
                     element={<MembershipPaymentReturnPage />}
