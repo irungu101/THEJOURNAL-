@@ -47,7 +47,7 @@ class SitemapView(View):
         from apps.articles.models import Article
 
         from apps.core.models import SiteSettings
-
+        from django.utils import timezone
         site_settings = SiteSettings.load()
         base = settings.FRONTEND_URL.rstrip("/")
         urls = [
@@ -95,9 +95,10 @@ class SitemapView(View):
         if site_settings.events_enabled:
             from apps.events.models import Event
 
-            for event in Event.objects.filter(status=Event.Status.PUBLISHED).only(
-                "slug"
-            ):
+            for event in Event.objects.filter(
+                status=Event.Status.PUBLISHED,
+                start_at__gte=timezone.now(),
+            ).only("slug"):
                 loc = html.escape(f"{base}/events/{event.slug}")
                 lines.append(f"<url><loc>{loc}</loc><priority>0.5</priority></url>")
         lines.append("</urlset>")

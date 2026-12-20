@@ -456,7 +456,9 @@ describe('AuthProvider authentication lifecycle', () => {
         'reader@example.test',
       ),
     )
-    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument(),
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'Protected request' }))
 
