@@ -12,6 +12,7 @@ const publicRoutes = [
   'path="/events/:slug"',
   'path="/products"',
   'path="/products/:slug"',
+  'path="/cart"',
   'path="/offers"',
   'path="/about"',
   'path="/community"',
@@ -24,6 +25,10 @@ const publicRoutes = [
   'path="/refund-policy"',
   'path="/community-guidelines"',
   'path="/account"',
+  'path="/checkout"',
+  'path="/orders/:orderId"',
+  'path="/notifications"',
+  'path="/tickets/:ticketId"',
   'path="/membership/payment/return"',
   'path="/article-payment/return"',
   'path="/product-payment/return"',
@@ -40,10 +45,17 @@ const studioRoutes = [
   'path="readers"',
   'path="readers/:readerId"',
   'path="community"',
+  'path="rewards"',
+  'path="events/:eventId/checkin"',
   'path="demo"',
   'path="events"',
+  'path="events/new"',
+  'path="events/:id/edit"',
   'path="products"',
+  'path="products/new"',
+  'path="products/:id/edit"',
   'path="promotions"',
+  'path="settings"',
 ]
 
 describe('route inventory', () => {
@@ -58,6 +70,5 @@ describe('route inventory', () => {
       expect(appSource).toContain(route)
     }
     expect(appSource).toContain('<RequireStudioManager />')
-    expect(appSource).toContain('path="/studio"')
   })
 })

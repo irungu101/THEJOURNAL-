@@ -43,6 +43,7 @@ from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
 from .newsletter_views import (
     StudioNewsletterCampaignListView,
+    StudioNewsletterDraftSendView,
     StudioNewsletterSubscriberCreateView,
     StudioNewsletterSubscriberExportView,
     StudioNewsletterSubscriberListView,
@@ -159,6 +160,11 @@ urlpatterns = [
         "newsletter/drafts/<int:pk>/",
         StudioNewsletterDraftDetailView.as_view(),
         name="newsletter-draft-detail",
+    ),
+    path(
+        "newsletter/drafts/<int:pk>/send/",
+        StudioNewsletterDraftSendView.as_view(),
+        name="newsletter-draft-send",
     ),
     path(
         "newsletter/campaigns/",

@@ -120,3 +120,116 @@ Before launch changes were tagged `pre-launch-backup` at commit `cd92e7f`. To
 roll back code, deploy that tag (or revert the specific commits). No force-push
 or history rewrite is allowed. Database migrations are additive; roll back code
 only and restore data from the Supabase backup if a data change must be undone.
+
+
+## Shop, events, rewards, community and finance (branch `feature/shop-events-rewards`)
+
+### Environment variables
+
+No new required variables were added by this branch. Storage uploads use these
+existing names (set them in Render; without them Studio image upload shows a
+friendly "storage not configured" note and the URL fallback works):
+
+| Name | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Supabase project URL used for Storage REST uploads. |
+| `SUPABASE_SERVICE_KEY` | Supabase service-role key, server-side only. |
+| `SUPABASE_STORAGE_BUCKET` | Storage bucket name for article, product and community images. |
+
+Other variables this branch reads: `FRONTEND_URL` (receipt links and email
+links), `EMAIL_*` / `DEFAULT_FROM_EMAIL` (transactional receipts only),
+`PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_CALLBACK_URL`
+(all payment callbacks stay on `/membership/payment/return`),
+`DATABASE_URL`, `SECRET_KEY`, `ALLOWED_HOSTS`. Reward redemption rate limit is
+the setting `REWARD_REDEEM_PER_HOUR` (default 10, in `config/settings.py`).
+
+### Site settings and toggles
+
+Studio → Settings edits the single `SiteSettings` row: events on/off, shop
+on/off, announcement banner (text, optional link, on/off, optional end date),
+site name and tagline. When a toggle is off the nav/footer links hide, `/events`
+or `/products` shows a friendly paused page, and new checkout/RSVP requests are
+rejected by the server. Existing tickets, orders and receipts remain viewable;
+Studio management screens stay available.
+
+### No-refunds policy
+
+All sales are final for articles, passes, shop items and event tickets. There
+is no refund recording UI or endpoint. Paid orders cannot be cancelled in the
+system; only unpaid/pending orders can. Oversold paid orders are marked
+"Needs attention" for the owner to resolve directly with the buyer. Every
+checkout requires an "All sales are final" checkbox, enforced server-side via
+`terms_accepted`. The owner should have the policy reviewed by a professional,
+because consumer law may give buyers rights regardless.
+
+### Orders and collection
+
+Shop orders get a unique order number (`JNL-YYYY-NNNN`) and an 8-character
+collection code. Stock is reserved lazily for 15 minutes and decremented
+atomically at payment; duplicate or concurrent webhooks fulfil once. Studio →
+Orders lists and filters orders, moves them to Ready for collection (buyer gets
+an in-app notification), and checks them out at the "Collect order" screen by
+code or order number. Collection details live in Studio → Shop settings. Never
+hard-delete a product that has orders; archive it instead.
+
+### Tickets and check-in
+
+Paid tickets use the same Paystack pipeline, verify through
+`/membership/payment/return` and redirect to the ticket page. Free RSVP needs
+login and issues tickets without Paystack. Each ticket has a unique code shown
+large on `/tickets/:id`, with resend receipt (60-second rate limit) and a
+best-effort receipt email that never blocks fulfilment. Studio → Events shows
+the Check-in screen (`/studio/events/:id/checkin`): type or paste a code,
+duplicate check-ins show "Already checked in at <time>". Attendees can be
+searched and exported to CSV. Cancel an event instead of deleting it when
+tickets are paid; the owner contacts buyers directly.
+
+### Rewards and gift codes
+
+Studio → Rewards grants passes (stacking on an active pass), article credits
+(spendable on any paid article, one per article, expiry honoured) and specific
+articles to one or many readers, with an audit trail. Revoking removes unused
+credits, keeps unlocked articles, and ends a revoked pass immediately. Gift
+codes are shown as `XXXX-XXXX-XX`, case-insensitive, with usage limit, expiry
+and label; redemption is rate-limited and logged. Rewards are complimentary
+(amount 0) and never counted as revenue. Readers redeem codes on Account and
+Membership pages and use credits from the article paywall.
+
+### Community moderation
+
+Owner controls settings, theme (contrast >= 4.5:1, rejected with a suggested
+alternative), channels, slow mode, locks and staff-only posting. Owner and
+staff delete messages (soft delete, original kept in the audit log), pin, mute,
+remove/re-admit, warn, and handle reports. Staff cannot act on the owner or
+other staff, and cannot change settings, channels, roles, plans, rewards or
+money. Removing a member removes only community access; pass, library and
+purchases stay, with no refund. Every action is recorded in the moderation
+audit log.
+
+### Finance numbers
+
+Revenue excludes complimentary access, failed and pending payments, and uses
+Africa/Nairobi day boundaries. Cards cover all time, month, week, today and
+pending; revenue by source covers Articles, Memberships, Shop orders and Event
+tickets; the date filter applies to the whole page. Top articles, products,
+events and paying readers, operational numbers (orders awaiting collection,
+payments needing attention, low stock, upcoming events with tickets sold,
+value given away at list prices) and a unified transactions table with search,
+filters, pagination and CSV export are all owner-only.
+
+### Route inventory and tests
+
+`backend/apps/core/test_route_inventory.py` checks that frontend API calls
+resolve to backend URLs, internal links match frontend routes, and key routes
+exist. `frontend/src/routes.test.ts` keeps the route list in sync.
+
+### Merge and rollback
+
+The branch must only be pushed to `feature/shop-events-rewards`; never merge it
+without a green backend suite, frontend suite and production build. Open a pull
+request into `main` for review. All migrations are additive; run
+`python manage.py migrate` after deploy. Before merging, `pre-shop-backup` marks
+the pre-shop state (and `pre-launch-backup` the earlier launch state). To roll
+back after merge, prefer GitHub's **Revert** button on the pull request. Do not
+force-push or rewrite history. Roll back code only; keep additive database
+columns and restore from a Supabase backup only if data itself must be undone.

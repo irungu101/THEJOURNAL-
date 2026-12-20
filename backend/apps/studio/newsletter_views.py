@@ -27,6 +27,7 @@ from .newsletter import (
     NewsletterCampaignError,
     complete_newsletter_action,
     request_newsletter_subscription,
+    send_newsletter_campaign,
 )
 from .serializers import (
     NewsletterActionTokenSerializer,
@@ -234,3 +235,17 @@ class StudioNewsletterCampaignListView(ListAPIView):
     pagination_class = StudioPagination
     queryset = NewsletterCampaign.objects.select_related("draft").all()
 
+
+
+class StudioNewsletterDraftSendView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def post(self, request, pk):
+        try:
+            campaign = send_newsletter_campaign(pk, request.user)
+        except NewsletterCampaignError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            NewsletterCampaignSerializer(campaign).data,
+            status=status.HTTP_201_CREATED,
+        )
