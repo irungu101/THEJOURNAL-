@@ -309,3 +309,36 @@ html body #QALADESK-iframe-container iframe {
     overflow-x: hidden;
   }
 }
+
+/* Part 1d: tables, dialogs and sheets fit small phones (320px and up). */
+dialog {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .studio-data-table-wrap {
+    position: relative;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .studio-data-table-wrap::before {
+    position: sticky;
+    left: 0;
+    display: block;
+    padding: 6px 10px;
+    border-bottom: 1px solid #eee9ef;
+    background: #f8f5f9;
+    color: var(--color-muted);
+    content: 'Swipe sideways to see more →';
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .studio-data-table {
+    min-width: 560px;
+  }
+}
