@@ -545,6 +545,15 @@ def transition_order(order_id, next_status, note=""):
     if next_status == Order.Status.READY:
         order.ready_at = now
         update_fields.append("ready_at")
+        if order.reader_id:
+            from apps.core.notifications import notify_user_id
+
+            notify_user_id(
+                order.reader_id,
+                "ORDER_READY",
+                f"Your order {order.order_number} is ready for collection.",
+                "/account?tab=orders",
+            )
     elif next_status in (Order.Status.COLLECTED, Order.Status.DELIVERED):
         order.completed_at = now
         update_fields.append("completed_at")

@@ -17,6 +17,7 @@ import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
 import { useSiteSettings } from '../../features/site/SiteSettingsContext'
 import { useCart } from '../../features/cart/CartContext'
+import { NotificationBell } from './NotificationBell'
 import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
@@ -231,6 +232,7 @@ function SiteHeader() {
         </nav>
 
         <div className="header-actions">
+          <NotificationBell />
           {siteSettings.shopEnabled && (
             <Link
               aria-label={`Cart with ${itemCount} item${itemCount === 1 ? '' : 's'}`}

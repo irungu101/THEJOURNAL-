@@ -11,4 +11,9 @@ class IsCommunityMember(BasePermission):
             return False
         if is_publication_manager(user):
             return True
+        from .models import CommunityMembershipState
+
+        state = CommunityMembershipState.objects.filter(user=user).first()
+        if state and state.removed:
+            return False
         return has_active_membership(user)

@@ -52,6 +52,7 @@ urlpatterns = [
     path("api/v1/shop/", include("apps.products.shop_urls")),
     path("api/v1/studio/", include("apps.studio.urls")),
     path("api/v1/community/", include("apps.community.urls")),
+    path("api/v1/notifications/", include("apps.core.notification_urls")),
     path("api/v1/", include("apps.articles.urls")),
     path("api/", include("apps.core.urls")),
     re_path(

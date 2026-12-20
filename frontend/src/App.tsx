@@ -16,6 +16,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
 const OrderReceiptPage = lazy(() => import('./pages/OrderReceiptPage'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const AccountActionPage = lazy(() => import('./pages/AccountActionPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturnPage'))
@@ -149,6 +150,7 @@ function App() {
                   <Route path="/account" element={<ReaderAccountPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/orders/:orderId" element={<OrderReceiptPage />} />
+                  <Route path="/notifications" element={<NotificationsPage />} />
                   <Route
                     path="/membership/payment/return"
                     element={<MembershipPaymentReturnPage />}
