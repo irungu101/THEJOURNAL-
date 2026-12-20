@@ -57,6 +57,16 @@ export interface ProductPage<T> {
   results: T[]
 }
 
+export interface PublicProductVariant {
+  id: number
+  name: string
+  value: string
+  sku: string
+  priceOverride: string | null
+  stockQuantity: number | null
+  isActive: boolean
+}
+
 export interface PublicProduct {
   id: number
   name: string
@@ -72,6 +82,12 @@ export interface PublicProduct {
   availability: ProductAvailability
   isFeatured: boolean
   publishedAt: string | null
+  categoryName?: string
+  categorySlug?: string
+  salePrice?: string | null
+  compareAtPrice?: string | null
+  variants?: PublicProductVariant[]
+  images?: Array<{ id: number; imageUrl: string; altText: string }>
 }
 
 export interface ProductCheckoutPayload {

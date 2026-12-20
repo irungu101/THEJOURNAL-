@@ -37,6 +37,7 @@ import { useReaderProductOrders } from '../features/products/productQueries'
 import { useReaderTicketOrders } from '../features/events/eventQueries'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
+import { ShopOrdersList } from '../features/cart/ShopOrdersList'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -512,6 +513,7 @@ function ReaderAccountPage() {
             data-tab="orders"
             id="product-orders"
           >
+            <ShopOrdersList />
             <span className="eyebrow">Shop</span>
             <h2 id="reader-product-orders-title">Product orders</h2>
             {productOrdersQuery.isPending && (

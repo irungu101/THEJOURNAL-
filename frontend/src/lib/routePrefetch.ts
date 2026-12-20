@@ -3,6 +3,8 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   '/articles': () => import('../pages/ArticlesPage'),
   '/events': () => import('../pages/EventsPage'),
   '/products': () => import('../pages/ProductsPage'),
+  '/cart': () => import('../pages/CartPage'),
+  '/checkout': () => import('../pages/CheckoutPage'),
   '/offers': () => import('../pages/OffersPage'),
   '/about': () => import('../pages/AboutPage'),
   '/community': () => import('../pages/CommunityPage'),

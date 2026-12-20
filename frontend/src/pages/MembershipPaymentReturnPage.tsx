@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
@@ -16,12 +16,15 @@ import './MembershipExperience.css'
 function MembershipPaymentReturnPage() {
   const { user } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const reference = getPaymentReference(location.search)
   const readerId = user?.role === 'READER' ? user.id : undefined
   const verification = useVerifyMembershipPayment(readerId)
   const { mutate: verifyPayment } = verification
+  const paymentType = verification.data?.transactionType
+  const isOtherPayment = Boolean(paymentType && paymentType !== 'MEMBERSHIP_PURCHASE')
   const paymentConfirmed =
-    verification.isSuccess && verification.data.status === 'successful'
+    verification.isSuccess && verification.data.status === 'successful' && !isOtherPayment
   const membershipsQuery = useReaderMemberships(readerId, 1, paymentConfirmed)
   const entitlementsQuery = useReaderEntitlements(readerId, 1, paymentConfirmed)
   const startedVerification = useRef<string | null>(null)
@@ -33,6 +36,20 @@ function MembershipPaymentReturnPage() {
     startedVerification.current = requestKey
     verifyPayment(reference)
   }, [readerId, reference, verifyPayment])
+
+  useEffect(() => {
+    if (!verification.isSuccess || !isOtherPayment) return
+    const order = verification.data?.order
+    if (paymentType === 'PRODUCT_PURCHASE' && order?.id && order?.orderNumber) {
+      navigate(`/orders/${order.id}`, { replace: true })
+    } else if (paymentType === 'EVENT_TICKET') {
+      navigate('/account?tab=tickets', { replace: true })
+    } else if (paymentType === 'ARTICLE_PURCHASE') {
+      navigate('/account?tab=library', { replace: true })
+    } else {
+      navigate('/account?tab=orders', { replace: true })
+    }
+  }, [verification.isSuccess, verification.data, isOtherPayment, paymentType, navigate])
 
   const verifiedMembership = verification.data?.membership
   const membership = verifiedMembership
@@ -117,6 +134,18 @@ function MembershipPaymentReturnPage() {
             The publication is verifying the transaction securely. This page
             does not rely on a browser success message.
           </p>
+        </section>
+      </main>
+    )
+  }
+
+  if (verification.isSuccess && isOtherPayment) {
+    return (
+      <main className="membership-return-page">
+        <section className="membership-return-panel">
+          <Clock3 size={25} aria-hidden="true" />
+          <h1>Payment received</h1>
+          <p>Taking you to your receipt…</p>
         </section>
       </main>
     )

@@ -154,6 +154,8 @@ interface MembershipPaymentInitializationResponse {
 interface MembershipPaymentVerificationResponse {
   status: MembershipPaymentVerification['status']
   reference: string
+  transaction_type?: string
+  order?: { id?: number; order_number?: string }
   membership?: {
     id: number
     status: ReaderMembership['status']
@@ -434,6 +436,10 @@ export const membershipApi = {
     return {
       status: response.status,
       reference: response.reference,
+      ...(response.transaction_type && { transactionType: response.transaction_type }),
+      ...(response.order && {
+        order: { id: response.order.id, orderNumber: response.order.order_number },
+      }),
       ...(response.membership && {
         membership: {
           id: response.membership.id,

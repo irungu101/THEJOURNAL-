@@ -76,7 +76,25 @@ function toCreatorProduct(product: ProductResponse): CreatorProduct {
   }
 }
 
-function toPublicProduct(product: ProductResponse): PublicProduct {
+interface PublicProductExtras {
+  category_name?: string
+  category_slug?: string
+  sale_price?: string | null
+  compare_at_price?: string | null
+  variants?: Array<{
+    id: number
+    name: string
+    value: string
+    sku: string
+    price_override: string | null
+    stock_quantity: number | null
+    is_active: boolean
+  }>
+  images?: Array<{ id: number; image_url: string; alt_text: string }>
+}
+
+function toPublicProduct(input: ProductResponse): PublicProduct {
+  const product = input as ProductResponse & PublicProductExtras
   return {
     id: product.id,
     name: product.name,
@@ -92,6 +110,24 @@ function toPublicProduct(product: ProductResponse): PublicProduct {
     availability: product.availability,
     isFeatured: product.is_featured,
     publishedAt: product.published_at,
+    categoryName: product.category_name ?? '',
+    categorySlug: product.category_slug ?? '',
+    salePrice: product.sale_price ?? null,
+    compareAtPrice: product.compare_at_price ?? null,
+    variants: (product.variants ?? []).map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      value: variant.value,
+      sku: variant.sku,
+      priceOverride: variant.price_override ?? null,
+      stockQuantity: variant.stock_quantity ?? null,
+      isActive: variant.is_active,
+    })),
+    images: (product.images ?? []).map((image) => ({
+      id: image.id,
+      imageUrl: image.image_url,
+      altText: image.alt_text ?? '',
+    })),
   }
 }
 

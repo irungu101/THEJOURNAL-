@@ -14,6 +14,7 @@ import type {
   ProductType,
 } from '../features/products/productTypes'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
+import { useCart } from '../features/cart/CartContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioProducts.css'
 
@@ -55,6 +56,9 @@ function ProductDetailPage() {
   const [checkoutError, setCheckoutError] = useState('')
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrder, setFreeOrder] = useState<ProductCheckoutInitialization | null>(null)
+  const [selectedVariantId, setSelectedVariantId] = useState('')
+  const [cartMessage, setCartMessage] = useState('')
+  const { addItem } = useCart()
 
   if (productQuery.isLoading) {
     return (
@@ -161,6 +165,38 @@ function ProductDetailPage() {
             : 'Checkout could not be started. Please try again.',
       )
     }
+  }
+
+  const activeVariants = (product.variants ?? []).filter((variant) => variant.isActive)
+  const selectedVariant = activeVariants.find((variant) => String(variant.id) === selectedVariantId)
+  const unitPrice = Number(selectedVariant?.priceOverride ?? product.salePrice ?? product.price)
+
+  function handleAddToCart() {
+    if (activeVariants.length > 0 && !selectedVariant) {
+      setCartMessage('Choose an option before adding to cart.')
+      return
+    }
+    const quantityNumber = Math.max(1, Math.floor(Number(quantity) || 1))
+    const variantStock = selectedVariant?.stockQuantity ?? null
+    const availableStock = variantStock ?? (isPhysical ? stock ?? null : null)
+    if (typeof availableStock === 'number' && availableStock <= 0) {
+      setCartMessage('This item is sold out.')
+      return
+    }
+    addItem(
+      {
+        productId: product.id,
+        variantId: selectedVariant?.id ?? null,
+        slug: product.slug,
+        name: product.name,
+        variantName: selectedVariant ? `${selectedVariant.name}: ${selectedVariant.value}` : undefined,
+        price: Number.isFinite(unitPrice) ? unitPrice : 0,
+        imageUrl: product.coverImageUrl,
+        stock: availableStock,
+      },
+      quantityNumber,
+    )
+    setCartMessage('Added to cart.')
   }
 
   return (
@@ -345,6 +381,28 @@ function ProductDetailPage() {
                 </label>
               </div>
             )}
+            {activeVariants.length > 0 && (
+              <label>
+                Option
+                <select
+                  onChange={(event) => setSelectedVariantId(event.target.value)}
+                  required
+                  value={selectedVariantId}
+                >
+                  <option value="">Choose an option</option>
+                  {activeVariants.map((variant) => (
+                    <option
+                      disabled={variant.stockQuantity !== null && variant.stockQuantity <= 0}
+                      key={variant.id}
+                      value={variant.id}
+                    >
+                      {variant.name}: {variant.value}
+                      {variant.stockQuantity !== null && variant.stockQuantity <= 0 ? ' (Sold out)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Quantity
               <input
@@ -357,6 +415,10 @@ function ProductDetailPage() {
                 value={quantity}
               />
             </label>
+            <button className="button button-outline" onClick={handleAddToCart} type="button">
+              Add to cart
+            </button>
+            {cartMessage && <p role="status">{cartMessage}</p>}
             <label className="checkout-terms-check">
               <input
                 checked={termsAccepted}

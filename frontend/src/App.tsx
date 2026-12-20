@@ -13,6 +13,9 @@ import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 const AboutPage = lazy(() => import('./pages/AboutPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
+const OrderReceiptPage = lazy(() => import('./pages/OrderReceiptPage'))
 const AccountActionPage = lazy(() => import('./pages/AccountActionPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturnPage'))
@@ -120,6 +123,7 @@ function App() {
                 <Route path="/events/:slug" element={<EventDetailPage />} />
                 <Route path="/products" element={<ProductsPage />} />
                 <Route path="/products/:slug" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
                 <Route path="/offers" element={<OffersPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/community" element={<CommunityPage />} />
@@ -143,6 +147,8 @@ function App() {
                 <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
                 <Route element={<RequireAuth />}>
                   <Route path="/account" element={<ReaderAccountPage />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/orders/:orderId" element={<OrderReceiptPage />} />
                   <Route
                     path="/membership/payment/return"
                     element={<MembershipPaymentReturnPage />}

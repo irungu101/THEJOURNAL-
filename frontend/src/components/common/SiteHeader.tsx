@@ -4,6 +4,7 @@ import {
   LogOut,
   Menu,
   Search,
+  ShoppingBag,
   UserRound,
   X,
 } from 'lucide-react'
@@ -15,6 +16,7 @@ import { useAuth } from '../../features/auth/useAuth'
 import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
 import { useSiteSettings } from '../../features/site/SiteSettingsContext'
+import { useCart } from '../../features/cart/CartContext'
 import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
@@ -50,6 +52,7 @@ function SiteHeader() {
   const navigate = useNavigate()
   const { authError, isLoading, logout, retrySession, user } = useAuth()
   const siteSettings = useSiteSettings()
+  const { itemCount } = useCart()
   const visibleNavigation = navigation.filter((item) => {
     if (item.flag === 'events') return siteSettings.eventsEnabled
     if (item.flag === 'shop') return siteSettings.shopEnabled
@@ -228,6 +231,18 @@ function SiteHeader() {
         </nav>
 
         <div className="header-actions">
+          {siteSettings.shopEnabled && (
+            <Link
+              aria-label={`Cart with ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+              className="header-cart-link"
+              onMouseEnter={() => prefetchRoute('/cart')}
+              onTouchStart={() => prefetchRoute('/cart')}
+              to="/cart"
+            >
+              <ShoppingBag aria-hidden="true" size={19} />
+              {itemCount > 0 && <span aria-hidden="true" className="header-cart-count">{itemCount > 99 ? '99+' : itemCount}</span>}
+            </Link>
+          )}
           <button
             className="search-toggle"
             type="button"
