@@ -42,7 +42,24 @@ class ProductCoverImageField(serializers.CharField):
         )
 
 
+class ProductVariantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVariant
+        fields = ("id", "name", "value", "sku", "price_override", "stock_quantity", "position", "is_active")
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ("id", "image_url", "alt_text", "position")
+
+
 class ProductSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source="category.name", read_only=True, default="")
+    category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
+
     class Meta:
         model = Product
         fields = (
@@ -62,6 +79,15 @@ class ProductSerializer(serializers.ModelSerializer):
             "status",
             "is_featured",
             "published_at",
+            "category",
+            "category_name",
+            "category_slug",
+            "sale_price",
+            "compare_at_price",
+            "sale_start_at",
+            "sale_end_at",
+            "variants",
+            "images",
             "created_at",
             "updated_at",
         )
@@ -110,6 +136,19 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         default=Product.Status.DRAFT,
     )
     is_featured = serializers.BooleanField(required=False, default=False)
+    category = serializers.PrimaryKeyRelatedField(
+        queryset=ShopCategory.objects.all(), required=False, allow_null=True
+    )
+    sale_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True
+    )
+    compare_at_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True
+    )
+    sale_start_at = serializers.DateTimeField(required=False, allow_null=True)
+    sale_end_at = serializers.DateTimeField(required=False, allow_null=True)
+    variants = ProductVariantSerializer(many=True, required=False)
+    images = ProductImageSerializer(many=True, required=False)
 
     class Meta:
         model = Product
@@ -128,7 +167,40 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "availability",
             "status",
             "is_featured",
+            "category",
+            "sale_price",
+            "compare_at_price",
+            "sale_start_at",
+            "sale_end_at",
+            "variants",
+            "images",
         )
+
+    def create(self, validated_data):
+        variants = validated_data.pop("variants", None)
+        images = validated_data.pop("images", None)
+        product = super().create(validated_data)
+        self._sync_children(product, variants, images)
+        return product
+
+    def update(self, instance, validated_data):
+        variants = validated_data.pop("variants", None)
+        images = validated_data.pop("images", None)
+        product = super().update(instance, validated_data)
+        self._sync_children(product, variants, images)
+        return product
+
+    def _sync_children(self, product, variants, images):
+        if variants is not None:
+            product.variants.all().delete()
+            for index, item in enumerate(variants):
+                item = {k: v for k, v in item.items() if k != "id"}
+                ProductVariant.objects.create(product=product, position=item.pop("position", index), **item)
+        if images is not None:
+            product.images.all().delete()
+            for index, item in enumerate(images):
+                item = {k: v for k, v in item.items() if k != "id"}
+                ProductImage.objects.create(product=product, position=item.pop("position", index), **item)
 
     def validate_slug(self, value):
         if not value:
@@ -161,6 +233,8 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         instance = self.instance or Product()
         for field, value in attrs.items():
+            if field in ("variants", "images"):
+                continue
             setattr(instance, field, value)
         product_type = attrs.get(
             "product_type",
@@ -179,6 +253,11 @@ class ProductWriteSerializer(serializers.ModelSerializer):
 
 
 class PublicProductSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source="category.name", read_only=True, default="")
+    category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
+
     class Meta:
         model = Product
         fields = (
@@ -196,6 +275,15 @@ class PublicProductSerializer(serializers.ModelSerializer):
             "availability",
             "is_featured",
             "published_at",
+            "category",
+            "category_name",
+            "category_slug",
+            "sale_price",
+            "compare_at_price",
+            "sale_start_at",
+            "sale_end_at",
+            "variants",
+            "images",
         )
         read_only_fields = fields
 

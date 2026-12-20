@@ -440,7 +440,7 @@ class ArticlePurchasePaymentInitializationTests(TestCase):
         self.assertEqual(request.full_url, "https://api.paystack.co/transaction/initialize")
         self.assertEqual(payload["amount"], "550")
         self.assertEqual(payload["currency"], "USD")
-        self.assertEqual(payload["callback_url"], "http://localhost:5173/article-payment/return")
+        self.assertEqual(payload["callback_url"], "http://localhost:5173/membership/payment/return")
         self.assertEqual(payload["reference"], payment.internal_reference)
         self.assertEqual(
             json.loads(payload["metadata"]),

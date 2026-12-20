@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,6 +44,9 @@ class ShopPagination(PageNumberPagination):
 
 
 class PublicShopCategoryListView(APIView):
+    authentication_classes = []
+    permission_classes = (AllowAny,)
+
     def get(self, request):
         categories = ShopCategory.objects.filter(is_active=True).order_by(
             "display_order", "name"
@@ -51,6 +55,9 @@ class PublicShopCategoryListView(APIView):
 
 
 class PublicProductListView(APIView):
+    authentication_classes = []
+    permission_classes = (AllowAny,)
+
     def get(self, request):
         queryset = Product.objects.filter(
             status=Product.Status.PUBLISHED,
@@ -81,6 +88,9 @@ class PublicProductListView(APIView):
 
 
 class PublicProductDetailView(APIView):
+    authentication_classes = []
+    permission_classes = (AllowAny,)
+
     def get(self, request, slug):
         product = (
             Product.objects.select_related("category")
@@ -115,6 +125,51 @@ class ReaderOrderDetailView(APIView):
         if order is None:
             return Response({"detail": "Order not found."}, status=404)
         return Response(OrderSerializer(order).data)
+
+
+class PublicShopSettingsView(APIView):
+    authentication_classes = []
+    permission_classes = (AllowAny,)
+
+    def get(self, request):
+        settings_obj = ShopSettings.load()
+        return Response(
+            {
+                "collection_address": settings_obj.collection_address,
+                "collection_hours": settings_obj.collection_hours,
+                "instructions": settings_obj.instructions,
+                "delivery_enabled": settings_obj.delivery_enabled,
+                "delivery_fee": str(settings_obj.delivery_fee),
+            }
+        )
+
+
+class ReaderResendOrderReceiptView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def post(self, request, pk):
+        from django.core.cache import cache
+        from apps.products.shop_services import send_order_receipt
+
+        order = Order.objects.filter(reader=request.user, pk=pk).prefetch_related("items").first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        if order.status == Order.Status.PENDING:
+            return Response({"detail": "This order is not paid yet."}, status=409)
+        key = f"shop-receipt:{request.user.pk}:{order.pk}"
+        if cache.get(key):
+            return Response(
+                {"detail": "Please wait a minute before resending the receipt again."},
+                status=429,
+            )
+        cache.set(key, 1, 60)
+        sent = send_order_receipt(order)
+        if not sent:
+            return Response(
+                {"detail": "We could not send the receipt right now. Please try again later."},
+                status=503,
+            )
+        return Response({"sent": True})
 
 
 class StudioShopSettingsView(APIView):

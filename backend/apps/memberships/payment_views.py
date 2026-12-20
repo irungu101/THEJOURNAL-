@@ -254,7 +254,7 @@ class ArticlePurchasePaymentInitializeView(APIView):
                     "purchase_id": purchase.pk,
                 },
                 callback_url=(
-                    f"{settings.FRONTEND_URL}/article-payment/return"
+                    f"{settings.FRONTEND_URL}/membership/payment/return"
                 ),
             )
         except PaystackError as error:
@@ -625,11 +625,28 @@ class MembershipPaymentVerifyView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if (
-            payment.transaction_type
-            != PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE
-            or payment.related_membership_plan_id is None
-        ):
+        if payment.transaction_type != PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE:
+            # All payment types return through this endpoint: branch by reference type.
+            tt = payment.transaction_type
+            if tt == PaymentTransaction.TransactionType.ARTICLE_PURCHASE:
+                response = ArticlePurchasePaymentVerifyView().post(request)
+            elif tt == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
+                if payment.related_shop_order_id:
+                    response = ShopPaymentVerifyView().post(request)
+                else:
+                    response = ProductOrderVerifyView().post(request)
+            elif tt == PaymentTransaction.TransactionType.EVENT_TICKET:
+                response = EventTicketVerifyView().post(request)
+            else:
+                return Response(
+                    {"detail": "This transaction cannot be verified here."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if isinstance(response.data, dict):
+                response.data["transaction_type"] = tt
+            return response
+
+        if payment.related_membership_plan_id is None:
             return Response(
                 {"detail": "This transaction cannot activate a membership."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -913,7 +930,7 @@ class ProductOrderCheckoutView(APIView):
                     "product_id": order.product_id,
                     "product_order_id": order.pk,
                 },
-                callback_url=f"{settings.FRONTEND_URL}/product-payment/return",
+                callback_url=f"{settings.FRONTEND_URL}/membership/payment/return",
             )
         except PaystackError as error:
             fail_pending_product_order(payment.pk)
@@ -1071,7 +1088,7 @@ class EventTicketCheckoutView(APIView):
                     "ticket_type_id": order.ticket_type_id,
                     "ticket_order_id": order.pk,
                 },
-                callback_url=f"{settings.FRONTEND_URL}/event-payment/return",
+                callback_url=f"{settings.FRONTEND_URL}/membership/payment/return",
             )
         except PaystackError as error:
             fail_pending_ticket_order(payment.pk)
@@ -1161,6 +1178,21 @@ class EventTicketVerifyView(APIView):
                 },
             }
         )
+
+
+class PaymentReferenceTypeView(APIView):
+    permission_classes = (IsReaderAccount,)
+
+    def get(self, request):
+        reference = str(request.query_params.get("reference", "")).strip()
+        if not reference:
+            return Response({"detail": "Reference is required."}, status=400)
+        payment = PaymentTransaction.objects.filter(
+            internal_reference=reference, reader=request.user
+        ).only("transaction_type").first()
+        if payment is None:
+            return Response({"detail": "Payment transaction was not found."}, status=404)
+        return Response({"transaction_type": payment.transaction_type})
 
 
 @csrf_exempt
@@ -1610,7 +1642,7 @@ class ShopCheckoutView(APIView):
                     "shop_order_id": order.pk,
                     "order_number": order.order_number,
                 },
-                callback_url=f"{settings.FRONTEND_URL}/shop-payment/return",
+                callback_url=f"{settings.FRONTEND_URL}/membership/payment/return",
             )
         except PaystackError as error:
             fail_pending_shop_order(payment)

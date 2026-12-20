@@ -8,6 +8,7 @@ from .payment_views import (
     EventTicketVerifyView,
     MembershipPaymentInitializeView,
     MembershipPaymentVerifyView,
+    PaymentReferenceTypeView,
     ProductOrderCheckoutView,
     ProductOrderVerifyView,
     ShopCheckoutView,
@@ -33,6 +34,7 @@ urlpatterns = [
         MembershipPaymentInitializeView.as_view(),
         name="membership-initialize",
     ),
+    path("reference-type/", PaymentReferenceTypeView.as_view(), name="payment-reference-type"),
     path(
         "verify/",
         MembershipPaymentVerifyView.as_view(),
