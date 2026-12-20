@@ -72,7 +72,9 @@ describe('AccountActionPage', () => {
         }),
       )
     })
-    expect(screen.getByTestId('current-hash')).toHaveTextContent('')
+    await waitFor(() => {
+      expect(screen.getByTestId('current-hash')).toHaveTextContent('')
+    })
   })
 
   it('does not submit a reset without the email link token', async () => {
@@ -125,6 +127,8 @@ describe('AccountActionPage', () => {
         }),
       }),
     )
-    expect(screen.getByTestId('current-hash')).toHaveTextContent('')
+    await waitFor(() => {
+      expect(screen.getByTestId('current-hash')).toHaveTextContent('')
+    })
   })
 })

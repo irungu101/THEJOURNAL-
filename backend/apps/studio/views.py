@@ -26,7 +26,6 @@ from apps.promotions.models import Promotion
 
 from apps.memberships.serializers import ArticlePurchaseSerializer
 from .serializers import (
-    NewsletterDraftSerializer,
     StudioCommunityCommentModerationSerializer,
     StudioCommunityCommentSerializer,
     StudioReaderEntitlementSerializer,
@@ -35,7 +34,6 @@ from .serializers import (
     StudioReaderSerializer,
     StudioReaderTransactionSerializer,
 )
-from .models import NewsletterCampaign, NewsletterDraft
 
 User = get_user_model()
 
@@ -588,37 +586,3 @@ class StudioCommunityCommentModerateView(APIView):
             )
         return Response(StudioCommunityCommentSerializer(comment).data)
 
-
-class StudioNewsletterDraftListCreateView(ListCreateAPIView):
-    permission_classes = (IsPublicationManager,)
-    serializer_class = NewsletterDraftSerializer
-    pagination_class = StudioPagination
-
-    def get_queryset(self):
-        queryset = NewsletterDraft.objects.all()
-        status_filter = self.request.query_params.get("status", "").strip().upper()
-        if status_filter not in ("", *NewsletterDraft.Status.values):
-            raise serializers.ValidationError(
-                {"status": "Choose draft or archived."}
-            )
-        if status_filter:
-            queryset = queryset.filter(status=status_filter)
-        return queryset
-
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
-
-
-class StudioNewsletterDraftDetailView(RetrieveUpdateAPIView):
-    permission_classes = (IsPublicationManager,)
-    serializer_class = NewsletterDraftSerializer
-    queryset = NewsletterDraft.objects.all()
-
-    def update(self, request, *args, **kwargs):
-        draft = self.get_object()
-        if NewsletterCampaign.objects.filter(draft=draft).exists():
-            return Response(
-                {"detail": "A newsletter draft cannot be changed after it is sent."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        return super().update(request, *args, **kwargs)

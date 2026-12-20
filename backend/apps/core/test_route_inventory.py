@@ -128,3 +128,31 @@ class RouteInventoryTests(SimpleTestCase):
             'path="settings"',
         ):
             self.assertIn(route, app_source)
+
+
+class NewsletterSendingRemovedTests(SimpleTestCase):
+    def test_bulk_sending_and_draft_endpoints_do_not_exist(self):
+        from apps.studio import newsletter
+
+        self.assertFalse(hasattr(newsletter, "send_newsletter_campaign"))
+        self.assertFalse(hasattr(newsletter, "_create_campaign"))
+        for path in (
+            "/api/v1/studio/newsletter/drafts/",
+            "/api/v1/studio/newsletter/drafts/1/",
+            "/api/v1/studio/newsletter/drafts/1/send/",
+            "/api/v1/studio/newsletter/campaigns/",
+            "/api/v1/studio/newsletter/subscribers/",
+            "/api/v1/studio/newsletter/subscribers/add/",
+            "/api/v1/studio/newsletter/subscribers/1/remove/",
+        ):
+            with self.assertRaises(Resolver404, msg=path):
+                resolve(path)
+
+    def test_only_signup_and_csv_export_newsletter_endpoints_exist(self):
+        for path in (
+            "/api/v1/newsletter/subscribe/",
+            "/api/v1/newsletter/confirm/",
+            "/api/v1/newsletter/unsubscribe/",
+            "/api/v1/studio/newsletter/subscribers/export/",
+        ):
+            resolve(path)

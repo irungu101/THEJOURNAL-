@@ -8,6 +8,7 @@ import {
   CreditCard,
   FileText,
   Gift,
+  Mail,
   Menu,
   MessageCircle,
   Users,
@@ -53,6 +54,7 @@ const navigation: StudioNavigationItem[] = [
     path: '/studio/promotions',
     icon: Gift,
   },
+  { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
   { label: 'Settings', path: '/studio/settings', icon: Cog },
 ]
 

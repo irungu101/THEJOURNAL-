@@ -7,8 +7,6 @@ from .views import (
     StudioComplimentaryMembershipView,
     StudioComplimentaryRevokeView,
     StudioDashboardView,
-    StudioNewsletterDraftDetailView,
-    StudioNewsletterDraftListCreateView,
     StudioReaderDetailView,
     StudioReaderEntitlementListView,
     StudioReaderListView,
@@ -41,14 +39,7 @@ from .finance_views import (
 from apps.core.settings_views import StudioSiteSettingsView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
-from .newsletter_views import (
-    StudioNewsletterCampaignListView,
-    StudioNewsletterDraftSendView,
-    StudioNewsletterSubscriberCreateView,
-    StudioNewsletterSubscriberExportView,
-    StudioNewsletterSubscriberListView,
-    StudioNewsletterSubscriberRemoveView,
-)
+from .newsletter_views import StudioNewsletterSubscriberExportView
 
 app_name = "studio"
 
@@ -152,44 +143,9 @@ urlpatterns = [
         name="community-comment-moderate",
     ),
     path(
-        "newsletter/drafts/",
-        StudioNewsletterDraftListCreateView.as_view(),
-        name="newsletter-drafts",
-    ),
-    path(
-        "newsletter/drafts/<int:pk>/",
-        StudioNewsletterDraftDetailView.as_view(),
-        name="newsletter-draft-detail",
-    ),
-    path(
-        "newsletter/drafts/<int:pk>/send/",
-        StudioNewsletterDraftSendView.as_view(),
-        name="newsletter-draft-send",
-    ),
-    path(
-        "newsletter/campaigns/",
-        StudioNewsletterCampaignListView.as_view(),
-        name="newsletter-campaign-list",
-    ),
-    path(
-        "newsletter/subscribers/",
-        StudioNewsletterSubscriberListView.as_view(),
-        name="newsletter-subscriber-list",
-    ),
-    path(
-        "newsletter/subscribers/add/",
-        StudioNewsletterSubscriberCreateView.as_view(),
-        name="newsletter-subscriber-create",
-    ),
-    path(
         "newsletter/subscribers/export/",
         StudioNewsletterSubscriberExportView.as_view(),
         name="newsletter-subscriber-export",
-    ),
-    path(
-        "newsletter/subscribers/<int:pk>/remove/",
-        StudioNewsletterSubscriberRemoveView.as_view(),
-        name="newsletter-subscriber-remove",
     ),
     path("readers/", StudioReaderListView.as_view(), name="reader-list"),
     path("readers/<int:pk>/", StudioReaderDetailView.as_view(), name="reader-detail"),

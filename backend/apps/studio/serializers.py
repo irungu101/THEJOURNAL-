@@ -8,7 +8,6 @@ from apps.memberships.models import (
     Membership,
     PaymentTransaction,
 )
-from .models import NewsletterCampaign, NewsletterDraft, NewsletterSubscriber
 
 User = get_user_model()
 
@@ -204,40 +203,6 @@ class StudioCommunityCommentModerationSerializer(serializers.Serializer):
     )
 
 
-class NewsletterDraftSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = NewsletterDraft
-        fields = (
-            "id",
-            "title",
-            "subject",
-            "preheader",
-            "body_text",
-            "status",
-            "created_at",
-            "updated_at",
-        )
-        read_only_fields = ("id", "created_at", "updated_at")
-
-    def validate_title(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Enter a draft title.")
-        return value
-
-    def validate_subject(self, value):
-        value = value.strip()
-        if not value or "\r" in value or "\n" in value:
-            raise serializers.ValidationError("Enter an email subject.")
-        return value
-
-    def validate_body_text(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Enter newsletter content.")
-        return value
-
-
 class NewsletterSubscriberEmailSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
@@ -254,37 +219,3 @@ class NewsletterSubscriberEmailSerializer(serializers.Serializer):
 
 class NewsletterActionTokenSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=128, trim_whitespace=False)
-
-
-class NewsletterSubscriberSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = NewsletterSubscriber
-        fields = (
-            "id",
-            "email",
-            "status",
-            "requested_at",
-            "confirmed_at",
-            "unsubscribed_at",
-            "created_at",
-        )
-        read_only_fields = fields
-
-
-class NewsletterCampaignSerializer(serializers.ModelSerializer):
-    draft_title = serializers.CharField(source="draft.title", read_only=True)
-
-    class Meta:
-        model = NewsletterCampaign
-        fields = (
-            "id",
-            "draft",
-            "draft_title",
-            "status",
-            "recipient_count",
-            "accepted_count",
-            "failed_count",
-            "created_at",
-            "completed_at",
-        )
-        read_only_fields = fields

@@ -3,13 +3,10 @@ import logging
 import smtplib
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db import transaction
 from django.http import HttpResponse
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
-from rest_framework import serializers, status
-from rest_framework.generics import ListAPIView
+from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -17,25 +14,16 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager
 
-from .models import (
-    NewsletterActionToken,
-    NewsletterCampaign,
-    NewsletterSubscriber,
-)
+from .models import NewsletterActionToken, NewsletterSubscriber
 from .newsletter import (
     NewsletterActionError,
-    NewsletterCampaignError,
     complete_newsletter_action,
     request_newsletter_subscription,
-    send_newsletter_campaign,
 )
 from .serializers import (
     NewsletterActionTokenSerializer,
-    NewsletterCampaignSerializer,
     NewsletterSubscriberEmailSerializer,
-    NewsletterSubscriberSerializer,
 )
-from .views import StudioPagination
 
 logger = logging.getLogger(__name__)
 
@@ -106,95 +94,10 @@ class NewsletterConfirmView(NewsletterActionView):
 
 
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(csrf_protect, name="dispatch")
 class NewsletterUnsubscribeView(NewsletterActionView):
     purpose = NewsletterActionToken.Purpose.UNSUBSCRIBE
     success_detail = "You have been unsubscribed from the newsletter."
-
-
-class StudioNewsletterSubscriberListView(ListAPIView):
-    permission_classes = (IsPublicationManager,)
-    serializer_class = NewsletterSubscriberSerializer
-    pagination_class = StudioPagination
-
-    def get_queryset(self):
-        queryset = NewsletterSubscriber.objects.all()
-        status_filter = self.request.query_params.get("status", "").strip().upper()
-        if status_filter not in ("", *NewsletterSubscriber.Status.values):
-            raise serializers.ValidationError(
-                {"status": "Choose pending, active or unsubscribed."}
-            )
-        if status_filter:
-            queryset = queryset.filter(status=status_filter)
-        search = self.request.query_params.get("search", "").strip()
-        if search:
-            queryset = queryset.filter(email__icontains=search)
-        return queryset
-
-
-class StudioNewsletterSubscriberCreateView(APIView):
-    permission_classes = (IsPublicationManager,)
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "account_sensitive"
-
-    def post(self, request):
-        serializer = NewsletterSubscriberEmailSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        try:
-            subscriber = request_newsletter_subscription(
-                serializer.validated_data["email"]
-            )
-        except (
-            ImproperlyConfigured,
-            OSError,
-            RuntimeError,
-            smtplib.SMTPException,
-        ):
-            logger.exception(
-                "Newsletter opt-in confirmation could not be sent by a manager."
-            )
-            return Response(
-                {"detail": "The opt-in confirmation could not be sent."},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-        return Response(
-            NewsletterSubscriberSerializer(subscriber).data,
-            status=status.HTTP_202_ACCEPTED,
-        )
-
-
-class StudioNewsletterSubscriberRemoveView(APIView):
-    permission_classes = (IsPublicationManager,)
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "account_sensitive"
-
-    def post(self, request, pk):
-        if request.data:
-            return Response(
-                {"detail": "Unsubscribing a managed address does not accept a request body."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        with transaction.atomic():
-            try:
-                subscriber = NewsletterSubscriber.objects.select_for_update().get(
-                    pk=pk
-                )
-            except NewsletterSubscriber.DoesNotExist:
-                return Response(
-                    {"detail": "Newsletter subscriber was not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-            now = timezone.now()
-            subscriber.status = NewsletterSubscriber.Status.UNSUBSCRIBED
-            subscriber.unsubscribed_at = now
-            subscriber.save(
-                update_fields=("status", "unsubscribed_at", "updated_at")
-            )
-            NewsletterActionToken.objects.filter(
-                subscriber=subscriber,
-                purpose=NewsletterActionToken.Purpose.CONFIRM_SUBSCRIPTION,
-                consumed_at__isnull=True,
-            ).update(consumed_at=now)
-        return Response(NewsletterSubscriberSerializer(subscriber).data)
 
 
 class StudioNewsletterSubscriberExportView(APIView):
@@ -227,25 +130,3 @@ class StudioNewsletterSubscriberExportView(APIView):
                 )
             )
         return response
-
-
-class StudioNewsletterCampaignListView(ListAPIView):
-    permission_classes = (IsPublicationManager,)
-    serializer_class = NewsletterCampaignSerializer
-    pagination_class = StudioPagination
-    queryset = NewsletterCampaign.objects.select_related("draft").all()
-
-
-
-class StudioNewsletterDraftSendView(APIView):
-    permission_classes = (IsPublicationManager,)
-
-    def post(self, request, pk):
-        try:
-            campaign = send_newsletter_campaign(pk, request.user)
-        except NewsletterCampaignError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(
-            NewsletterCampaignSerializer(campaign).data,
-            status=status.HTTP_201_CREATED,
-        )
