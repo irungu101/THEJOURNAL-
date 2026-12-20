@@ -14,6 +14,7 @@ import { ApiError } from '../../features/auth/apiClient'
 import { useAuth } from '../../features/auth/useAuth'
 import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
+import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
   { label: 'Home', to: '/' },
@@ -205,6 +206,8 @@ function SiteHeader() {
               end={item.to === '/'}
               key={item.to}
               onClick={closeOverlays}
+              onMouseEnter={() => prefetchRoute(item.to)}
+              onTouchStart={() => prefetchRoute(item.to)}
               to={item.to}
             >
               {item.label}
@@ -297,6 +300,18 @@ function SiteHeader() {
           ) : (
             <Link className="login-link" onClick={closeOverlays} to="/login">
               Log in
+            </Link>
+          )}
+          {user?.isPublicationManager && (
+            <Link
+              aria-label="Open Studio"
+              className="studio-switch"
+              onClick={closeOverlays}
+              onMouseEnter={() => prefetchRoute('/studio')}
+              onTouchStart={() => prefetchRoute('/studio')}
+              to="/studio"
+            >
+              Studio
             </Link>
           )}
           <Link

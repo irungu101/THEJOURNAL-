@@ -1,6 +1,20 @@
-import { ArrowRight, ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
-import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Gift,
+  LogOut,
+  MoreHorizontal,
+  Package,
+  Ticket,
+  UserRound,
+  X,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import {
@@ -22,6 +36,7 @@ import type {
 import { useReaderProductOrders } from '../features/products/productQueries'
 import { useReaderTicketOrders } from '../features/events/eventQueries'
 import './MembershipExperience.css'
+import './AccountNavigation.css'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -190,9 +205,37 @@ function PurchaseCard({ purchase }: { purchase: ReaderArticlePurchase }) {
   )
 }
 
+interface AccountTab {
+  id: string
+  label: string
+  shortLabel: string
+  icon: LucideIcon
+}
+
+const accountTabs: AccountTab[] = [
+  { id: 'library', label: 'My library', shortLabel: 'Library', icon: BookOpen },
+  { id: 'orders', label: 'Orders', shortLabel: 'Orders', icon: Package },
+  { id: 'tickets', label: 'Tickets', shortLabel: 'Tickets', icon: Ticket },
+  { id: 'rewards', label: 'Rewards', shortLabel: 'Rewards', icon: Gift },
+  { id: 'account', label: 'Account', shortLabel: 'Account', icon: UserRound },
+]
+
+const moreTabs: AccountTab[] = [
+  { id: 'pass', label: 'My pass', shortLabel: 'Pass', icon: CreditCard },
+  { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: CreditCard },
+]
+
+const allTabIds = [...accountTabs, ...moreTabs].map((tab) => tab.id)
+
 function ReaderAccountPage() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab') ?? 'library'
+  const activeTab = allTabIds.includes(requestedTab) ? requestedTab : 'library'
+  const [moreOpen, setMoreOpen] = useState(false)
+  const scrollMemory = useRef<Record<string, number>>({})
+  const previousTab = useRef(activeTab)
   const [logoutError, setLogoutError] = useState('')
   const [membershipPage, setMembershipPage] = useState(1)
   const [purchasePage, setPurchasePage] = useState(1)
@@ -211,6 +254,27 @@ function ReaderAccountPage() {
       (entitlement) =>
         entitlement.status === 'ACTIVE' && entitlement.isActiveAt,
     ).length ?? 0
+
+  useEffect(() => {
+    if (previousTab.current !== activeTab) {
+      scrollMemory.current[previousTab.current] = window.scrollY
+      previousTab.current = activeTab
+      const target = scrollMemory.current[activeTab] ?? 0
+      window.requestAnimationFrame(() => window.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior }))
+    }
+  }, [activeTab])
+
+  useEffect(() => {
+    document.body.classList.add('has-bottom-tabbar')
+    return () => document.body.classList.remove('has-bottom-tabbar')
+  }, [])
+
+  function selectTab(tabId: string) {
+    setMoreOpen(false)
+    if (tabId === activeTab) return
+    scrollMemory.current[activeTab] = window.scrollY
+    setSearchParams({ tab: tabId })
+  }
 
   async function handleLogout() {
     setLogoutError('')
@@ -286,26 +350,27 @@ function ReaderAccountPage() {
           </p>
         )}
 
-        <nav aria-label="Account sections" className="reader-account-nav">
-          <a href="#memberships">
-            My pass <ArrowRight size={14} aria-hidden="true" />
-          </a>
-          <a href="#purchases">
-            Purchases <ArrowRight size={14} aria-hidden="true" />
-          </a>
-          <a href="#product-orders">
-            Product orders <ArrowRight size={14} aria-hidden="true" />
-          </a>
-          <a href="#event-tickets">
-            Event tickets <ArrowRight size={14} aria-hidden="true" />
-          </a>
-          <a href="#payments">
-            Payments <ArrowRight size={14} aria-hidden="true" />
-          </a>
+        <nav aria-label="Account sections" className="account-top-tabs">
+          {[...accountTabs, ...moreTabs].map((tab) => (
+            <button
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              className={`account-top-tab${activeTab === tab.id ? ' is-active' : ''}`}
+              key={tab.id}
+              onClick={() => selectTab(tab.id)}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          ))}
         </nav>
 
-        <div className="reader-account-sections">
-          <section aria-labelledby="reader-memberships-title" id="memberships">
+        <div className="reader-account-sections" data-active-tab={activeTab}>
+          <section
+            aria-labelledby="reader-memberships-title"
+            className={`account-panel${activeTab === 'pass' ? ' account-tab-active' : ''}`}
+            data-tab="pass"
+            id="memberships"
+          >
             <span className="eyebrow">Reader account</span>
             <div className="reader-section-heading">
               <h2 id="reader-memberships-title">My pass</h2>
@@ -381,7 +446,12 @@ function ReaderAccountPage() {
             )}
           </section>
 
-          <section aria-labelledby="reader-purchases-title" id="purchases">
+          <section
+            aria-labelledby="reader-purchases-title"
+            className={`account-panel${activeTab === 'library' ? ' account-tab-active' : ''}`}
+            data-tab="library"
+            id="purchases"
+          >
             <span className="eyebrow">Reading</span>
             <h2 id="reader-purchases-title">Article purchases</h2>
             {purchasesQuery.isPending && (
@@ -436,7 +506,12 @@ function ReaderAccountPage() {
               )}
           </section>
 
-          <section aria-labelledby="reader-product-orders-title" id="product-orders">
+          <section
+            aria-labelledby="reader-product-orders-title"
+            className={`account-panel${activeTab === 'orders' ? ' account-tab-active' : ''}`}
+            data-tab="orders"
+            id="product-orders"
+          >
             <span className="eyebrow">Shop</span>
             <h2 id="reader-product-orders-title">Product orders</h2>
             {productOrdersQuery.isPending && (
@@ -519,7 +594,12 @@ function ReaderAccountPage() {
             )}
           </section>
 
-          <section aria-labelledby="reader-event-tickets-title" id="event-tickets">
+          <section
+            aria-labelledby="reader-event-tickets-title"
+            className={`account-panel${activeTab === 'tickets' ? ' account-tab-active' : ''}`}
+            data-tab="tickets"
+            id="event-tickets"
+          >
             <span className="eyebrow">Events</span>
             <h2 id="reader-event-tickets-title">Event tickets</h2>
             {ticketOrdersQuery.isPending && (
@@ -596,7 +676,28 @@ function ReaderAccountPage() {
             )}
           </section>
 
-          <section aria-labelledby="reader-payments-title" id="payments">
+          <section
+            aria-labelledby="reader-rewards-title"
+            className={`account-panel${activeTab === 'rewards' ? ' account-tab-active' : ''}`}
+            data-tab="rewards"
+            id="rewards"
+          >
+            <span className="eyebrow">Rewards</span>
+            <h2 id="reader-rewards-title">My rewards</h2>
+            <div className="reader-empty-state">
+              <p>Rewards and gift codes from the publication will appear here.</p>
+              <Link className="text-link" to="/membership">
+                View membership options <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="reader-payments-title"
+            className={`account-panel${activeTab === 'account' ? ' account-tab-active' : ''}`}
+            data-tab="account"
+            id="payments"
+          >
             <span className="eyebrow">Payments</span>
             <h2 id="reader-payments-title">Transaction history</h2>
             {transactionsQuery.isPending && (
@@ -660,6 +761,88 @@ function ReaderAccountPage() {
           Return to the writing <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
+
+      <nav aria-label="Account tabs" className="account-bottom-bar">
+        {accountTabs.map((tab) => {
+          const Icon = tab.icon
+          return (
+            <button
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              className={`account-bottom-tab${activeTab === tab.id ? ' is-active' : ''}`}
+              key={tab.id}
+              onClick={() => selectTab(tab.id)}
+              type="button"
+            >
+              <Icon aria-hidden="true" size={20} strokeWidth={1.8} />
+              <span>{tab.shortLabel}</span>
+            </button>
+          )
+        })}
+        <button
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className={`account-bottom-tab${moreTabs.some((tab) => tab.id === activeTab) ? ' is-active' : ''}`}
+          onClick={() => setMoreOpen(true)}
+          type="button"
+        >
+          <MoreHorizontal aria-hidden="true" size={20} strokeWidth={1.8} />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="account-more-layer">
+          <button
+            aria-label="Close more tabs"
+            className="account-more-backdrop"
+            onClick={() => setMoreOpen(false)}
+            type="button"
+          />
+          <div
+            aria-label="More account tabs"
+            aria-modal="true"
+            className="account-more-sheet"
+            role="dialog"
+          >
+            <div className="account-more-sheet-head">
+              <strong>More</strong>
+              <button
+                aria-label="Close"
+                className="account-more-close"
+                onClick={() => setMoreOpen(false)}
+                type="button"
+              >
+                <X aria-hidden="true" size={20} />
+              </button>
+            </div>
+            {moreTabs.map((tab) => {
+              const Icon = tab.icon
+              return (
+                <button
+                  className={`account-more-item${activeTab === tab.id ? ' is-active' : ''}`}
+                  key={tab.id}
+                  onClick={() => selectTab(tab.id)}
+                  type="button"
+                >
+                  <Icon aria-hidden="true" size={18} />
+                  {tab.label}
+                </button>
+              )
+            })}
+            <button
+              className="account-more-item"
+              onClick={() => {
+                setMoreOpen(false)
+                void handleLogout()
+              }}
+              type="button"
+            >
+              <LogOut aria-hidden="true" size={18} />
+              Log out
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

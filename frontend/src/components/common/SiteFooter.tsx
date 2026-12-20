@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
+import { prefetchRoute } from '../../lib/routePrefetch'
 
 const copyrightYear = new Date().getFullYear()
 
@@ -36,8 +37,8 @@ function SiteFooter() {
             <h2>More from The Journal</h2>
             <nav className="footer-links" aria-label="More information">
               <Link to={user ? '/account' : '/login'}>Reader account</Link>
-              <Link to="/events">Events</Link>
-              <Link to="/products">Products</Link>
+              <Link onMouseEnter={() => prefetchRoute('/events')} onTouchStart={() => prefetchRoute('/events')} to="/events">Events</Link>
+              <Link onMouseEnter={() => prefetchRoute('/products')} onTouchStart={() => prefetchRoute('/products')} to="/products">Products</Link>
             </nav>
           </div>
         </div>
