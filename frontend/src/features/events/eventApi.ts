@@ -26,6 +26,7 @@ interface TicketTypeResponse {
   sales_start_at: string | null
   sales_end_at: string | null
   is_active: boolean
+  per_order_limit?: number
   created_at: string
   updated_at: string
 }
@@ -83,6 +84,7 @@ function toTicketType(ticket: TicketTypeResponse): EventTicketType {
     salesStartAt: ticket.sales_start_at,
     salesEndAt: ticket.sales_end_at,
     isActive: ticket.is_active,
+    perOrderLimit: ticket.per_order_limit ?? 10,
     createdAt: ticket.created_at,
     updatedAt: ticket.updated_at,
   }

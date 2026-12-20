@@ -551,6 +551,9 @@ function ReaderAccountPage() {
                           {membershipStatusLabel(order.status)}
                         </span>
                       </div>
+                      <p>
+                        <Link className="text-link" to={`/tickets/${order.id}`}>Open ticket page</Link>
+                      </p>
                       <dl className="reader-record-details">
                         <div>
                           <dt>Amount</dt>

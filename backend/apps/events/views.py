@@ -182,6 +182,46 @@ class ReaderTicketOrderListView(ListAPIView):
         )
 
 
+class ReaderTicketOrderDetailView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def get(self, request, pk):
+        order = (
+            EventTicketOrder.objects.filter(pk=pk, reader=request.user)
+            .select_related("event", "ticket_type")
+            .prefetch_related("tickets", "payment_transactions")
+            .first()
+        )
+        if order is None:
+            return Response({"detail": "Ticket order not found."}, status=404)
+        return Response(PublicEventTicketOrderSerializer(order).data)
+
+
+class ReaderTicketResendView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def post(self, request, pk):
+        from django.core.cache import cache
+
+        order = EventTicketOrder.objects.filter(pk=pk, reader=request.user).first()
+        if order is None:
+            return Response({"detail": "Ticket order not found."}, status=404)
+        if order.status != EventTicketOrder.Status.SUCCESSFUL:
+            return Response({"detail": "Only paid or confirmed tickets can be resent."}, status=400)
+        key = f"ticket_resend:{request.user.id}:{order.pk}"
+        if cache.get(key):
+            return Response(
+                {"detail": "Please wait a minute before resending this receipt again."}, status=429
+            )
+        cache.set(key, True, timeout=60)
+        from .services import send_ticket_receipt
+
+        sent = send_ticket_receipt(order)
+        if not sent:
+            return Response({"sent": False, "detail": "We could not send the email right now. Please try again later."})
+        return Response({"sent": True, "detail": "Ticket receipt sent to your email."})
+
+
 class StudioTicketOrderListView(ListAPIView):
     serializer_class = PublicEventTicketOrderSerializer
     permission_classes = (IsPublicationManager,)

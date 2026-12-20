@@ -116,6 +116,10 @@ function EventDetailPage() {
       setCheckoutError('Choose a valid ticket quantity.')
       return
     }
+    if (parsedQuantity > (selectedTicket.perOrderLimit ?? 10)) {
+      setCheckoutError(`You can get up to ${selectedTicket.perOrderLimit ?? 10} tickets per person for this ticket type.`)
+      return
+    }
     if (!holderName.trim() || !holderEmail.trim()) {
       setCheckoutError('Enter the ticket holder name and email.')
       return
@@ -230,7 +234,7 @@ function EventDetailPage() {
               <Ticket aria-hidden="true" size={14} /> Your free ticket
               {freeOrderId ? ` (#${freeOrderId})` : ''} has been issued.
             </p>
-            <Link className="text-link" to="/account#event-tickets">
+            <Link className="text-link" to={`/tickets/${freeOrderId}`}>
               View your tickets
             </Link>
           </div>

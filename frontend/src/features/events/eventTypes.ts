@@ -13,6 +13,7 @@ export interface EventTicketType {
   salesStartAt: string | null
   salesEndAt: string | null
   isActive: boolean
+  perOrderLimit?: number
   createdAt: string
   updatedAt: string
 }

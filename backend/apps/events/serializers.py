@@ -227,6 +227,11 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
 
 class PublicEventTicketOrderSerializer(serializers.ModelSerializer):
     event_slug = serializers.CharField(source="event.slug", read_only=True)
+    event_start_at = serializers.DateTimeField(source="event.start_at", read_only=True)
+    event_end_at = serializers.DateTimeField(source="event.end_at", read_only=True)
+    event_venue = serializers.CharField(source="event.venue", read_only=True)
+    event_location = serializers.CharField(source="event.location", read_only=True)
+    event_delivery_mode = serializers.CharField(source="event.delivery_mode", read_only=True)
     payment_fees = serializers.SerializerMethodField()
     tickets = IssuedTicketSerializer(many=True, read_only=True)
 
@@ -237,6 +242,11 @@ class PublicEventTicketOrderSerializer(serializers.ModelSerializer):
             "event",
             "event_slug",
             "event_title",
+            "event_start_at",
+            "event_end_at",
+            "event_venue",
+            "event_location",
+            "event_delivery_mode",
             "tickets",
             "ticket_type_name",
             "quantity",
