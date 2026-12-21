@@ -56,7 +56,6 @@ function EventDetailPage() {
   const [holderNameDraft, setHolderNameDraft] = useState<string | null>(null)
   const [holderEmailDraft, setHolderEmailDraft] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrderId, setFreeOrderId] = useState<number | null>(null)
   const readerDefaults = user?.role === 'READER' ? user : null
   const holderName = holderNameDraft ?? readerDefaults?.displayName ?? ''
@@ -107,10 +106,6 @@ function EventDetailPage() {
     submitEvent.preventDefault()
     setCheckoutError('')
     if (!selectedTicket) return
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
     const parsedQuantity = Number(quantity)
     if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       setCheckoutError('Choose a valid ticket quantity.')
@@ -316,17 +311,9 @@ function EventDetailPage() {
                 </strong>
               </p>
             )}
-            <label className="checkout-terms-check">
-              <input
-                checked={termsAccepted}
-                onChange={(event) => setTermsAccepted(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                All sales are final. See our{' '}
-                <Link to="/refund-policy">No Refunds policy</Link>.
-              </span>
-            </label>
+            <p className="checkout-terms-note">
+              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+            </p>
             {checkoutError && (
               <p className="public-events-state" role="alert">
                 {checkoutError}
@@ -336,7 +323,6 @@ function EventDetailPage() {
               className="button button-primary"
               disabled={
                 checkout.isPending ||
-                !termsAccepted ||
                 !selectedTicket ||
                 remaining(selectedTicket) <= 0
               }

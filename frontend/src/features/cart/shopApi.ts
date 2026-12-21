@@ -59,7 +59,6 @@ export interface ShopCheckoutPayload {
     region?: string
   }
   fulfilment_method: 'COLLECTION' | 'DELIVERY'
-  terms_accepted: boolean
 }
 
 export const shopApi = {
@@ -76,10 +75,7 @@ export const shopApi = {
       authorization_url: string
       reference: string
       order_number: string
-    }>('/payments/shop/initialize/', {
-      ...payload,
-      terms_accepted: true,
-    })
+    }>('/payments/shop/initialize/', { ...payload } as Record<string, unknown>)
     return {
       authorizationUrl: response.authorization_url,
       reference: response.reference,

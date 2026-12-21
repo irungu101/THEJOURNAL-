@@ -54,7 +54,6 @@ function ProductDetailPage() {
   const [postalCode, setPostalCode] = useState('')
   const [country, setCountry] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrder, setFreeOrder] = useState<ProductCheckoutInitialization | null>(null)
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [cartMessage, setCartMessage] = useState('')
@@ -106,10 +105,6 @@ function ProductDetailPage() {
   async function handleCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCheckoutError('')
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
     const parsedQuantity = Number(quantity)
     if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       setCheckoutError('Choose a valid quantity.')
@@ -419,17 +414,9 @@ function ProductDetailPage() {
               Add to cart
             </button>
             {cartMessage && <p role="status">{cartMessage}</p>}
-            <label className="checkout-terms-check">
-              <input
-                checked={termsAccepted}
-                onChange={(event) => setTermsAccepted(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                All sales are final. See our{' '}
-                <Link to="/refund-policy">No Refunds policy</Link>.
-              </span>
-            </label>
+            <p className="checkout-terms-note">
+              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+            </p>
             {checkoutError && (
               <p className="public-products-state" role="alert">
                 {checkoutError}
@@ -443,7 +430,7 @@ function ProductDetailPage() {
             )}
             <button
               className="button button-primary"
-              disabled={checkout.isPending || !termsAccepted}
+              disabled={checkout.isPending}
               type="submit"
             >
               {checkout.isPending && (

@@ -308,7 +308,7 @@ class SiteSettingsTests(TestCase):
             response = self.post(url, {"payment_id": 1, "amount": "10.00"})
             self.assertEqual(response.status_code, 404, url)
 
-    def test_terms_accepted_is_required_for_every_checkout(self):
+    def test_checkout_does_not_require_a_terms_flag(self):
         cases = [
             (reverse("payments:article-purchase-initialize"), {"article_id": 1}),
             (reverse("payments:membership-initialize"), {"plan_id": 1}),
@@ -334,11 +334,17 @@ class SiteSettingsTests(TestCase):
             ),
         ]
         for url, payload in cases:
-            missing = self.post(url, payload, user=self.reader)
-            self.assertEqual(missing.status_code, 400, f"{url} should require terms")
-            self.assertIn("terms_accepted", missing.json())
-            false_flag = self.post(url, {**payload, "terms_accepted": False}, user=self.reader)
-            self.assertEqual(false_flag.status_code, 400, f"{url} should reject false terms")
+            response = self.post(
+                url, {**payload, "terms_accepted": False}, user=self.reader
+            )
+            data = response.json() if response.content else {}
+            if isinstance(data, dict):
+                self.assertNotIn("terms_accepted", data, url)
+                self.assertNotIn(
+                    "no-refunds",
+                    json.dumps(data).lower(),
+                    url,
+                )
 
     def test_paid_orders_cannot_be_cancelled_but_pending_ones_can(self):
         from apps.memberships.services import (

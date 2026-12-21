@@ -38,7 +38,7 @@ describe('articleApi', () => {
       '/api/v1/payments/article/initialize/',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ article_id: 21, terms_accepted: true }),
+        body: JSON.stringify({ article_id: 21 }),
       }),
     )
   })

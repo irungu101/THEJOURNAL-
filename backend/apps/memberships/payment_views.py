@@ -48,7 +48,6 @@ from .services import (
 
 class ProductOrderCheckoutSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=25, required=False, default=1)
     recipient_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     phone = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
@@ -58,13 +57,6 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
     region = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     postal_code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     country = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -83,17 +75,9 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
 
 class EventTicketCheckoutSerializer(serializers.Serializer):
     ticket_type_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=10, required=False, default=1)
     holder_name = serializers.CharField(max_length=150)
     holder_email = serializers.EmailField(max_length=254)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -117,18 +101,10 @@ class IsReaderAccount(IsAuthenticatedReader):
 
 
 class MembershipPaymentInitializeSerializer(serializers.Serializer):
-    terms_accepted = serializers.BooleanField(required=True)
     plan_id = serializers.PrimaryKeyRelatedField(
         source="plan",
         queryset=MembershipPlan.objects.filter(is_active=True),
     )
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -161,14 +137,6 @@ class MembershipPaymentVerificationSerializer(serializers.Serializer):
 
 class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
     article_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -1588,14 +1556,6 @@ class ShopCheckoutSerializer(serializers.Serializer):
     items = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=50)
     customer = serializers.DictField(required=False, default=dict)
     fulfilment_method = serializers.CharField(required=False, default="COLLECTION")
-    terms_accepted = serializers.BooleanField(required=True)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):

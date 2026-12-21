@@ -66,7 +66,7 @@ export function TermsOfServicePage() {
         event tickets. See our <Link to="/refund-policy">No Refunds policy</Link>.
         Where the platform failed to deliver what was paid for, or where an
         event is cancelled, the owner will handle the matter directly with the
-        buyer. Every checkout asks you to agree to this policy.
+        buyer. By paying, you agree to these terms.
       </p>
       <h2>Collection</h2>
       <p>
@@ -140,7 +140,7 @@ export function RefundPolicyPage() {
       <p>
         <strong>All sales are final.</strong> We do not give refunds for
         articles, membership passes, shop items or event tickets. Please read
-        this policy before you pay. Every checkout asks you to agree to it.
+        this policy before you pay. By paying, you agree to our Terms of Service.
       </p>
       <h2>All sales are final</h2>
       <ul>

@@ -54,10 +54,10 @@ function buildAuthValue(
   }
 }
 
-function renderHeader(authValue: AuthContextValue) {
+function renderHeader(authValue: AuthContextValue, path = '/') {
   return render(
     <AuthContext.Provider value={authValue}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <SiteHeader />
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -75,6 +75,21 @@ function openAccountMenu() {
 function openMobileMenu() {
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
 }
+
+describe('SiteHeader cart visibility', () => {
+  it('shows the cart only on shop routes, not on the home page or other areas', () => {
+    for (const path of ['/', '/articles', '/community', '/events', '/account', '/studio', '/membership']) {
+      const view = renderHeader(buildAuthValue({ user: reader }), path)
+      expect(screen.queryByRole('link', { name: /cart with/i })).toBeNull()
+      view.unmount()
+    }
+    for (const path of ['/products', '/products/tote-bag', '/cart', '/checkout']) {
+      const view = renderHeader(buildAuthValue({ user: reader }), path)
+      expect(screen.getByRole('link', { name: /cart with/i })).toBeInTheDocument()
+      view.unmount()
+    }
+  })
+})
 
 describe('SiteHeader authentication state', () => {
   it('shows neither log in nor log out while the session is being checked', () => {

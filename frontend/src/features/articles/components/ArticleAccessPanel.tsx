@@ -32,7 +32,6 @@ function ArticleAccessPanel({
   const initializePayment = useInitializeArticlePurchase()
   const plansQuery = usePublicMembershipPlans()
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [creditBalance, setCreditBalance] = useState(0)
   const [creditError, setCreditError] = useState('')
   const [usingCredit, setUsingCredit] = useState(false)
@@ -84,10 +83,6 @@ function ArticleAccessPanel({
   async function handlePurchase() {
     if (user?.role !== 'READER') return
     setCheckoutError('')
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
 
     try {
       const initialization = await initializePayment.mutateAsync(articleId)
@@ -139,22 +134,9 @@ function ArticleAccessPanel({
         )}
         {creditError && <p className="article-access-error" role="alert">{creditError}</p>}
         {user?.role === 'READER' && supportsArticlePurchase && price && (
-          <label className="checkout-terms-check">
-            <input
-              checked={termsAccepted}
-              onChange={(event) => setTermsAccepted(event.target.checked)}
-              type="checkbox"
-            />
-            <span>
-              All sales are final. See our{' '}
-              <Link to="/refund-policy">No Refunds policy</Link>.
-            </span>
-          </label>
-        )}
-        {user?.role === 'READER' && supportsArticlePurchase && price && (
           <button
             className="button button-primary"
-            disabled={initializePayment.isPending || !termsAccepted}
+            disabled={initializePayment.isPending}
             onClick={() => void handlePurchase()}
             type="button"
           >
@@ -163,6 +145,11 @@ function ArticleAccessPanel({
               : `Buy this article: ${articlePriceText} for ${articleDurationText}`}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
+        )}
+        {user?.role === 'READER' && supportsArticlePurchase && price && (
+          <p className="checkout-terms-note">
+            By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+          </p>
         )}
         {!user && (
           <Link

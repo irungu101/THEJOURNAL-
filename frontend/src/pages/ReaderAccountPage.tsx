@@ -152,7 +152,7 @@ function TransactionCard({
         )}
         {transaction.refundedAt && (
           <div>
-            <dt>Refunded</dt>
+            <dt>Reversed</dt>
             <dd>{formatMembershipDate(transaction.refundedAt)}</dd>
           </div>
         )}

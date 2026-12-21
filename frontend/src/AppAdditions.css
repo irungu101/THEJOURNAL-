@@ -293,7 +293,7 @@
   background: rgb(255 255 255 / 16%);
 }
 
-/* Required no-refunds agreement at every checkout */
+/* Small neutral terms note shown at checkout */
 .checkout-terms-check {
   display: flex;
   align-items: flex-start;

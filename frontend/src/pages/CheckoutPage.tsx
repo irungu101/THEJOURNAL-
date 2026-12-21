@@ -30,7 +30,6 @@ function CheckoutPage() {
   const [address, setAddress] = useState('')
   const [city, setCity] = useState('')
   const [region, setRegion] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -65,7 +64,6 @@ function CheckoutPage() {
     if (method === 'DELIVERY' && (!address.trim() || !city.trim())) {
       return setError('Enter the delivery address and town or city.')
     }
-    if (!termsAccepted) return setError('Please accept the no-refunds policy to continue.')
     if (items.length === 0) return setError('Your cart is empty.')
     setSubmitting(true)
     try {
@@ -83,7 +81,6 @@ function CheckoutPage() {
           ...(method === 'DELIVERY' ? { address: address.trim(), city: city.trim(), region: region.trim() } : {}),
         },
         fulfilment_method: method,
-        terms_accepted: true,
       })
       const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(result.authorizationUrl)
       if (!authorizationUrl) {
@@ -194,19 +191,12 @@ function CheckoutPage() {
             </div>
           )}
 
-          <label className="checkout-terms-check">
-            <input
-              checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
-              type="checkbox"
-            />
-            <span>
-              All sales are final. See our <Link to="/refund-policy">No Refunds policy</Link>.
-            </span>
-          </label>
+          <p className="checkout-terms-note">
+            By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+          </p>
 
           {error && <p className="shop-error" role="alert">{error}</p>}
-          <button className="button button-primary" disabled={submitting || !termsAccepted} type="submit">
+          <button className="button button-primary" disabled={submitting} type="submit">
             {submitting ? 'Starting secure payment…' : `Pay ${formatKes(total)}`}
           </button>
         </form>

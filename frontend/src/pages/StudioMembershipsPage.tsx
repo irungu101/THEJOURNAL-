@@ -74,7 +74,7 @@ const purchaseStatuses: Array<{ value: ArticlePurchaseStatus | ''; label: string
   { value: 'PENDING', label: 'Pending' },
   { value: 'SUCCESSFUL', label: 'Successful' },
   { value: 'FAILED', label: 'Failed' },
-  { value: 'REFUNDED', label: 'Refunded' },
+  { value: 'REFUNDED', label: 'Reversed' },
 ]
 
 const tabs: Array<{ key: MembershipView; label: string }> = [

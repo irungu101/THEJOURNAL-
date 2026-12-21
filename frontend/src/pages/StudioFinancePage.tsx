@@ -261,8 +261,8 @@ function StudioFinancePage() {
         <p>
           Gross sales, provider fees, net receipts, pending and failed
           payments, product orders and external-organiser settlements. Amounts
-          are shown separately per currency; no conversion is applied. All
-          sales are final, so net equals revenue.
+          are shown separately per currency; no conversion is applied. Net
+          equals revenue.
         </p>
       </header>
 
@@ -322,7 +322,7 @@ function StudioFinancePage() {
               </tbody>
             </table>
           </div>
-          <p>No refunds are recorded. Net equals revenue.</p>
+          <p>Net equals revenue.</p>
           <p>
             Pending: {(summary.pending ?? []).length === 0
               ? 'none'

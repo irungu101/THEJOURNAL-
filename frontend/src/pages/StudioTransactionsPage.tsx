@@ -28,7 +28,7 @@ const transactionStatuses: Array<{ value: PaymentTransactionStatus | ''; label: 
   { value: 'MISMATCH', label: 'Held for review' },
   { value: 'FAILED', label: 'Failed' },
   { value: 'ABANDONED', label: 'Abandoned' },
-  { value: 'REFUNDED', label: 'Refunded' },
+  { value: 'REFUNDED', label: 'Reversed' },
 ]
 
 const transactionTypes: Array<{ value: PaymentTransactionType | ''; label: string }> = [
@@ -37,7 +37,7 @@ const transactionTypes: Array<{ value: PaymentTransactionType | ''; label: strin
   { value: 'ARTICLE_PURCHASE', label: 'Article' },
   { value: 'PRODUCT_PURCHASE', label: 'Shop order' },
   { value: 'EVENT_TICKET', label: 'Event ticket' },
-  { value: 'REFUND', label: 'Refund' },
+  { value: 'REFUND', label: 'Reversal' },
   { value: 'OTHER', label: 'Other' },
 ]
 
@@ -47,7 +47,7 @@ const statusLabels: Record<PaymentTransactionStatus, string> = {
   MISMATCH: 'Held for review',
   FAILED: 'Failed',
   ABANDONED: 'Abandoned',
-  REFUNDED: 'Refunded',
+  REFUNDED: 'Reversed',
 }
 
 const statusTooltips: Record<PaymentTransactionStatus, string> = {
@@ -56,7 +56,7 @@ const statusTooltips: Record<PaymentTransactionStatus, string> = {
   MISMATCH: 'Paystack returned different details. Review before granting access.',
   FAILED: 'Paystack reports this payment did not go through.',
   ABANDONED: 'The buyer left checkout before paying.',
-  REFUNDED: 'This payment was refunded.',
+  REFUNDED: 'This payment was reversed.',
 }
 
 const outcomeMessages: Record<StudioReverifyOutcome, string> = {
@@ -274,7 +274,7 @@ function StudioTransactionsPage() {
                           <small>Confirmed {formatMembershipDate(transaction.confirmedAt)}</small>
                         )}
                         {transaction.refundedAt && (
-                          <small>Refunded {formatMembershipDate(transaction.refundedAt)}</small>
+                          <small>Reversed {formatMembershipDate(transaction.refundedAt)}</small>
                         )}
                       </td>
                       <td>

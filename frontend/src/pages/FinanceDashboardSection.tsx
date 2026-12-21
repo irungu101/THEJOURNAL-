@@ -215,7 +215,7 @@ export default function FinanceDashboardSection() {
           <FinanceCards cards={dashboard.cards} />
 
           <p className="finance-note">
-            All sales are final, so net equals revenue. Complimentary access, failed, and pending payments are
+            Net equals revenue. Complimentary access, failed, and pending payments are
             excluded from revenue totals. Days follow Africa/Nairobi time.
           </p>
 

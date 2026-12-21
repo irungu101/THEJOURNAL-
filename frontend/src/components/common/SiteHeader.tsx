@@ -61,6 +61,7 @@ function SiteHeader() {
   })
   const [communityUnread, setCommunityUnread] = useState(0)
   const { pathname } = useLocation()
+  const isShopRoute = /^\/(products|product|category|cart|checkout)(\/|$)/.test(pathname)
   const [logoutError, setLogoutError] = useState('')
   const isReaderProtectedRoute = [
     '/account',
@@ -233,7 +234,7 @@ function SiteHeader() {
 
         <div className="header-actions">
           <NotificationBell />
-          {siteSettings.shopEnabled && (
+          {siteSettings.shopEnabled && isShopRoute && (
             <Link
               aria-label={`Cart with ${itemCount} item${itemCount === 1 ? '' : 's'}`}
               className="header-cart-link"

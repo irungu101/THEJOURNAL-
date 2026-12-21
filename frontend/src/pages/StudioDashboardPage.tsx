@@ -211,7 +211,7 @@ function StudioDashboardPage() {
               </div>
             </div>
             <p className="studio-dashboard-footnote">
-              Totals include successful, unrefunded transactions confirmed
+              Totals include successful transactions confirmed
               during this period. Amounts are shown separately by currency.
             </p>
           </section>

@@ -115,7 +115,7 @@ describe('MembershipPage', () => {
       .mockImplementation(() => undefined)
     renderMembershipPage(reader)
 
-    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     fireEvent.click(
       await screen.findByRole('button', { name: /continue to payment/i }),
     )
@@ -140,7 +140,7 @@ describe('MembershipPage', () => {
       .mockImplementation(() => undefined)
     renderMembershipPage(reader)
 
-    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     fireEvent.click(
       await screen.findByRole('button', { name: /continue to payment/i }),
     )
