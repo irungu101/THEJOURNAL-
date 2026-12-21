@@ -34,16 +34,6 @@ function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {
         {order.productName} · Quantity {order.quantity} · Total{' '}
         {formatAmount(order.amount, order.currency)}
       </p>
-      {order.productType === 'DIGITAL' && order.digitalDeliveryUrl && (
-        <a
-          className="button button-primary"
-          href={order.digitalDeliveryUrl}
-          rel="noreferrer"
-          target="_blank"
-        >
-          Open your digital product <ArrowRight size={15} aria-hidden="true" />
-        </a>
-      )}
       {order.productType === 'PHYSICAL' && (
         <p>
           The publication will arrange delivery using the address in your order.

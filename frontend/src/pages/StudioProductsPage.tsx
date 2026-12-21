@@ -42,7 +42,7 @@ const statusLabels: Record<ProductStatus, string> = {
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -136,9 +136,8 @@ function StudioProductsPage() {
           <span className="studio-eyebrow">Products</span>
           <h1 id="studio-page-title">Products</h1>
           <p>
-            Manage books, merchandise, digital downloads and services. Publish
-            them when ready, mark them available and feature your best
-            offerings.
+            Manage books, merchandise and editions. Publish them when ready,
+            mark them available and feature your best offerings.
           </p>
         </div>
         <Link className="studio-primary-action" to="/studio/products/new">

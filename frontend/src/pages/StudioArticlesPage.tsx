@@ -252,8 +252,7 @@ function StudioArticlesPage() {
       </header>
 
       <div className="studio-articles-note">
-        Scheduled articles publish when the deployment runs the scheduled-publication
-        command; this project does not configure that runner.
+        Scheduled stories go live automatically at the time you choose.
       </div>
 
       <div

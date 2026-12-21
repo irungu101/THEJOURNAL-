@@ -894,10 +894,6 @@ class ProductOrderCheckoutView(APIView):
                         "product_id": order.product_id,
                         "product_name": order.product_name,
                         "product_type": order.product_type,
-                        "digital_delivery_url": (
-                            order.product.digital_delivery_url
-                            if order.product_type == "DIGITAL" else ""
-                        ),
                     },
                 }
             )
@@ -998,10 +994,6 @@ class ProductOrderVerifyView(APIView):
                 "quantity": order.quantity,
                 "amount": str(order.amount),
                 "currency": order.currency,
-                "digital_delivery_url": (
-                    order.product.digital_delivery_url
-                    if order.product_type == "DIGITAL" else ""
-                ),
             },
         })
 

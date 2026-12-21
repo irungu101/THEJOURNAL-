@@ -542,9 +542,7 @@ function ReaderAccountPage() {
                     <article className="reader-record-card" key={order.id}>
                       <div className="reader-record-heading">
                         <div>
-                          <span className="eyebrow">
-                            {order.productType === 'DIGITAL' ? 'Digital product' : 'Product order'}
-                          </span>
+                          <span className="eyebrow">Product order</span>
                           <h3>{order.productName}</h3>
                         </div>
                         <span className="reader-record-status">
@@ -567,16 +565,6 @@ function ReaderAccountPage() {
                           <dt>Fulfilment</dt>
                           <dd>{order.fulfilmentStatus.toLowerCase()}</dd>
                         </div>
-                        {order.status === 'SUCCESSFUL' && order.productType === 'DIGITAL' && order.digitalDeliveryUrl && (
-                          <div>
-                            <dt>Digital access</dt>
-                            <dd>
-                              <a className="text-link" href={order.digitalDeliveryUrl} rel="noreferrer" target="_blank">
-                                Open product <ArrowRight size={13} aria-hidden="true" />
-                              </a>
-                            </dd>
-                          </div>
-                        )}
                         {order.productType === 'PHYSICAL' && order.addressLine1 && (
                           <div>
                             <dt>Delivery</dt>

@@ -42,7 +42,6 @@ interface ProductFormValues {
   price: string
   currency: string
   stockQuantity: string
-  digitalDeliveryUrl: string
   sku: string
   availability: ProductAvailability
   isFeatured: boolean
@@ -50,7 +49,7 @@ interface ProductFormValues {
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -99,7 +98,6 @@ function initialValues(product?: CreatorProduct): ProductFormValues {
       product?.stockQuantity !== null && product?.stockQuantity !== undefined
         ? String(product.stockQuantity)
         : '',
-    digitalDeliveryUrl: product?.digitalDeliveryUrl ?? '',
     sku: product?.sku ?? '',
     availability: product?.availability ?? 'AVAILABLE',
     isFeatured: product?.isFeatured ?? false,
@@ -237,9 +235,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       price: numericPrice.toFixed(2),
       currency: normalizedCurrency,
       ...(stockQuantity !== null ? { stockQuantity } : {}),
-      ...(values.digitalDeliveryUrl.trim()
-        ? { digitalDeliveryUrl: values.digitalDeliveryUrl.trim() }
-        : {}),
       sku: values.sku.trim(),
       availability: values.availability,
       status: product?.status ?? 'DRAFT',
@@ -521,11 +516,13 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                 }
                 value={values.productType}
               >
-                {Object.entries(typeLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(typeLabels)
+                  .filter(([value]) => value !== 'DIGITAL')
+                  .map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="studio-product-field is-wide">
@@ -633,20 +630,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                   {errors.stockQuantity}
                 </span>
               )}
-            </label>
-            <label className="studio-product-field">
-              <span>Digital delivery URL (digital products)</span>
-              <input
-                onChange={(event) =>
-                  setValue('digitalDeliveryUrl', event.target.value)
-                }
-                placeholder="https://…"
-                type="url"
-                value={values.digitalDeliveryUrl}
-              />
-              <span className="studio-product-field-error">
-                Shown to readers only after verified purchase or free fulfilment.
-              </span>
             </label>
             <label className="studio-product-field">
               <span>Reference or SKU</span>

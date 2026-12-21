@@ -73,7 +73,6 @@ class ProductSerializer(serializers.ModelSerializer):
             "price",
             "currency",
             "stock_quantity",
-            "digital_delivery_url",
             "sku",
             "availability",
             "status",
@@ -109,11 +108,6 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
         min_value=0,
-    )
-    digital_delivery_url = serializers.URLField(
-        max_length=500,
-        required=False,
-        allow_blank=True,
     )
     sku = serializers.CharField(
         max_length=100,
@@ -162,7 +156,6 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "price",
             "currency",
             "stock_quantity",
-            "digital_delivery_url",
             "sku",
             "availability",
             "status",
@@ -290,7 +283,6 @@ class PublicProductSerializer(serializers.ModelSerializer):
 
 class ProductOrderSerializer(serializers.ModelSerializer):
     product_slug = serializers.CharField(source="product.slug", read_only=True)
-    digital_delivery_url = serializers.SerializerMethodField()
     payment_fees = serializers.SerializerMethodField()
 
     class Meta:
@@ -315,7 +307,6 @@ class ProductOrderSerializer(serializers.ModelSerializer):
             "region",
             "postal_code",
             "country",
-            "digital_delivery_url",
             "payment_fees",
             "fulfilment_status",
             "purchased_at",
@@ -323,11 +314,6 @@ class ProductOrderSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
-
-    def get_digital_delivery_url(self, obj):
-        if obj.status == ProductOrder.Status.SUCCESSFUL and obj.product_type == Product.ProductType.DIGITAL:
-            return obj.product.digital_delivery_url
-        return ""
 
     def get_payment_fees(self, obj):
         payment = obj.payment_transactions.first()

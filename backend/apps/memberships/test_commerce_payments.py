@@ -375,7 +375,7 @@ class CommercePaymentTests(TestCase):
         self.client.force_login(self.reader)
         own = self.client.get(reverse("products:reader-product-orders"))
         self.assertEqual(own.status_code, 200)
-        self.assertEqual(own.json()["results"][0]["digital_delivery_url"], self.digital.digital_delivery_url)
+        self.assertNotIn("digital_delivery_url", own.json()["results"][0])
         self.client.force_login(self.other)
         other = self.client.get(reverse("products:reader-product-orders"))
         self.assertEqual(other.json()["count"], 0)

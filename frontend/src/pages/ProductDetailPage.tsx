@@ -20,7 +20,7 @@ import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -240,12 +240,6 @@ function ProductDetailPage() {
           {product.fullDescription}
         </p>
       )}
-      {product.productType === 'DIGITAL' && (
-        <p className="public-product-note">
-          Digital product. After verified payment, your download link appears
-          in your reader account and on the confirmation screen.
-        </p>
-      )}
       {product.productType === 'PHYSICAL' && (
         <p className="public-product-note">
           Physical product. The publication arranges delivery using the address
@@ -256,23 +250,7 @@ function ProductDetailPage() {
       {freeOrder ? (
         <section className="public-product-note" role="status">
           <h2>Order confirmed</h2>
-          <p>
-            {product.productType === 'DIGITAL'
-              ? 'Your free digital product is ready in your reader account.'
-              : 'Your free order has been recorded in your reader account.'}
-          </p>
-          {freeOrder.order?.digital_delivery_url && (
-            <p>
-              <a
-                className="text-link"
-                href={freeOrder.order.digital_delivery_url}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Open your digital product
-              </a>
-            </p>
-          )}
+          <p>Your free order has been recorded in your reader account.</p>
           <Link className="text-link" to="/account#product-orders">
             View your product orders
           </Link>
@@ -424,7 +402,7 @@ function ProductDetailPage() {
             )}
             {isPhysical && (
               <p className="public-product-meta">
-                Delivery information is stored only to fulfil physical orders.
+                We use your delivery details only to send your order.
                 Shipping and tracking are managed manually by the publication.
               </p>
             )}

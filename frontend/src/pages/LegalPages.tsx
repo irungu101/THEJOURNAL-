@@ -39,7 +39,7 @@ export function TermsOfServicePage() {
       <ul>
         <li>Single-article access for a fixed period or for lifetime, shown at checkout.</li>
         <li>Membership passes that unlock all paid articles and the community for the stated number of days.</li>
-        <li>Physical or digital products and event tickets where offered.</li>
+        <li>Physical products and event tickets where offered.</li>
       </ul>
       <p>
         All payments are one-time payments processed by Paystack. There is no
@@ -146,7 +146,7 @@ export function RefundPolicyPage() {
       <ul>
         <li>Article purchases, including time-limited and lifetime access, are final.</li>
         <li>Membership passes are final once paid, and start when your payment is confirmed.</li>
-        <li>Shop items, including physical and digital goods, are final once paid.</li>
+        <li>Shop items, including physical goods, are final once paid.</li>
         <li>Event tickets, including free reservations, are final once issued.</li>
       </ul>
       <h2>The one exception</h2>
