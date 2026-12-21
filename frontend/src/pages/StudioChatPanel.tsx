@@ -6,7 +6,6 @@ import { communityApi } from '../features/community/communityApi'
 import type {
   CommunityInboxItem,
   CommunityOwnerMember,
-  CommunityOwnerStats,
   CommunityReportItem,
 } from '../features/community/communityApi'
 import { formatMembershipDate } from '../features/memberships/membershipUtils'
@@ -19,7 +18,6 @@ function errorText(error: unknown) {
 
 export function StudioChatPanel() {
   const [tab, setTab] = useState<ChatTab>('members')
-  const [stats, setStats] = useState<CommunityOwnerStats | null>(null)
   const [members, setMembers] = useState<CommunityOwnerMember[]>([])
   const [reports, setReports] = useState<CommunityReportItem[]>([])
   const [inbox, setInbox] = useState<CommunityInboxItem[]>([])
@@ -46,12 +44,7 @@ export function StudioChatPanel() {
     setError('')
     try {
       if (tab === 'members') {
-        const [memberList, statsData] = await Promise.all([
-          communityApi.getOwnerMembers(search),
-          communityApi.getOwnerStats(),
-        ])
-        setMembers(memberList)
-        setStats(statsData)
+        setMembers(await communityApi.getOwnerMembers(search))
       } else if (tab === 'reports') {
         setReports(await communityApi.getOwnerReports())
       } else {
@@ -135,15 +128,6 @@ export function StudioChatPanel() {
         </button>
       </header>
 
-      {stats && tab === 'members' && (
-        <div className="studio-chat-stats">
-          <div><strong>{stats.activeMembers}</strong><span>Active members</span></div>
-          <div><strong>{stats.messagesThisWeek}</strong><span>Messages this week</span></div>
-          <div><strong>{stats.reportsOpen}</strong><span>Open reports</span></div>
-          <div><strong>{stats.newMembersThisWeek}</strong><span>New members this week</span></div>
-        </div>
-      )}
-
       <nav aria-label="Community owner views" className="studio-membership-tabs">
         {(
           [
@@ -194,7 +178,7 @@ export function StudioChatPanel() {
             {members.map((member) => (
               <article className="studio-reader-history-card" key={member.userId}>
                 <div>
-                  <strong>{member.displayName}</strong>
+                  <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
                   <small>{member.email}</small>
                   <small>
                     Pass ends {formatMembershipDate(member.passExpiresAt)}

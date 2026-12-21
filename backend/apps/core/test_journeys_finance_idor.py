@@ -32,7 +32,6 @@ STUDIO_PREFIXES = (
     "api/v1/shop/studio/",
     "api/v1/community/owner/",
     "api/v1/community/settings/",
-    "api/v1/community/house-rules/",
     "api/v1/community/moderate/",
 )
 
@@ -62,15 +61,13 @@ class StudioAccessJourneyTests(CommerceBase):
                 if path.startswith(STUDIO_PREFIXES) and "<" not in path
             }
         )
-        self.assertGreater(len(paths), 25)
+        self.assertGreaterEqual(len(paths), 24)
         for label, user in (("anonymous", None), ("reader", self.normal)):
             client = Client()
             if user is not None:
                 client.force_login(user)
             for path in paths:
-                is_theme = path.startswith(
-                    ("/api/v1/community/settings/", "/api/v1/community/house-rules/")
-                )
+                is_theme = path.startswith("/api/v1/community/settings/")
                 if is_theme:
                     response = client.patch(
                         path, {"name": "Hacked"}, content_type="application/json"

@@ -327,9 +327,7 @@ class CommunityJourneyTests(TestCase):
             403,
         )
         self.assertEqual(
-            self.client.patch(
-                "/api/v1/community/house-rules/", {"body": "Mine"}, content_type="application/json"
-            ).status_code,
+            self.client.get("/api/v1/community/owner/audit/").status_code,
             403,
         )
         # Staff cannot touch rewards, money, or other staff.

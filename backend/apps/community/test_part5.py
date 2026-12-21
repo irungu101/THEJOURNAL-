@@ -14,7 +14,6 @@ from .models import (
     CommunityMessage,
     CommunityModerationLog,
     CommunitySettings,
-    CommunityWarning,
     MessageReport,
 )
 from .views import ensure_channels
@@ -25,21 +24,38 @@ class CommunityPart5Tests(TestCase):
         cache.clear()
         ensure_channels()
         self.owner = User.objects.create_user(
-            email="p5-owner@example.com", password="Owner-pass-123!", display_name="Owner", role=User.Role.CREATOR
+            email="p5-owner@example.com",
+            password="Owner-pass-123!",
+            display_name="Owner",
+            username="owner",
+            role=User.Role.CREATOR,
         )
         PublicationManager.objects.create(user=self.owner, is_primary_owner=True, is_active=True)
         self.staff = User.objects.create_user(
-            email="p5-staff@example.com", password="Staff-pass-123!", display_name="Staff", role=User.Role.CREATOR
+            email="p5-staff@example.com",
+            password="Staff-pass-123!",
+            display_name="Staff",
+            username="staffwriter",
+            role=User.Role.CREATOR,
         )
         PublicationManager.objects.create(user=self.staff, is_primary_owner=False, is_active=True)
         self.member = User.objects.create_user(
-            email="p5-member@example.com", password="Member-pass-123!", display_name="Member One"
+            email="p5-member@example.com",
+            password="Member-pass-123!",
+            display_name="Member One",
+            username="memberone",
         )
         self.other = User.objects.create_user(
-            email="p5-other@example.com", password="Other-pass-123!", display_name="Member Two"
+            email="p5-other@example.com",
+            password="Other-pass-123!",
+            display_name="Member Two",
+            username="membertwo",
         )
         self.outsider = User.objects.create_user(
-            email="p5-outsider@example.com", password="Out-pass-123!", display_name="Outsider"
+            email="p5-outsider@example.com",
+            password="Out-pass-123!",
+            display_name="Outsider",
+            username="outsider",
         )
         self.plan = MembershipPlan.objects.create(
             name="Pass", slug="p5-pass", price=Decimal("500"), currency="KES", duration_days=30, is_active=True
@@ -57,50 +73,73 @@ class CommunityPart5Tests(TestCase):
             )
         self.staff_member_pass = Membership.objects.get(reader=self.staff)
 
-    def post_message(self, body, **extra):
+    def post_message(self, body, slug="general", **extra):
         return self.client.post(
-            "/api/v1/community/channels/general/messages/",
+            f"/api/v1/community/channels/{slug}/messages/",
             data={"body": body, **extra},
             content_type="application/json",
         )
 
-    def test_access_rules_block_non_members_and_expired(self):
+    def test_access_rules_block_non_members_expired_and_article_buyers(self):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get("/api/v1/community/channels/").status_code, 403)
-        self.assertEqual(self.client.get("/api/v1/community/channels/general/messages/").status_code, 403)
+        response = self.client.get("/api/v1/community/channels/general/messages/")
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("results", response.json())
         Membership.objects.filter(reader=self.member).update(
             period_end=timezone.now() - timedelta(days=1)
         )
         self.client.force_login(self.member)
         self.assertEqual(self.client.get("/api/v1/community/channels/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/community/status/").json()["lock_reason"], "expired")
 
-    def test_settings_owner_only_and_contrast_validation(self):
+    def test_settings_owner_only_theme_presets_and_removed_fields(self):
         self.client.force_login(self.staff)
         forbidden = self.client.patch(
             "/api/v1/community/settings/", data={"name": "Hacked"}, content_type="application/json"
         )
         self.assertEqual(forbidden.status_code, 403)
         self.client.force_login(self.owner)
-        low = self.client.patch(
+        bad_theme = self.client.patch(
             "/api/v1/community/settings/",
-            data={"theme_preset": "LILAC", "custom_accent": "#F2EFF7"},
+            data={"theme_preset": "NEON"},
             content_type="application/json",
         )
-        self.assertEqual(low.status_code, 400)
-        self.assertIn("Try", low.json()["detail"])
-        self.assertIn("suggested_accent", low.json())
+        self.assertEqual(bad_theme.status_code, 400)
+        banner = self.client.patch(
+            "/api/v1/community/settings/",
+            data={"banner_image_url": "https://example.com/banner.jpg"},
+            content_type="application/json",
+        )
+        self.assertEqual(banner.status_code, 400)
+        accent = self.client.patch(
+            "/api/v1/community/settings/",
+            data={"custom_accent": "#6D4AA6"},
+            content_type="application/json",
+        )
+        self.assertEqual(accent.status_code, 400)
         good = self.client.patch(
             "/api/v1/community/settings/",
-            data={"theme_preset": "FOREST", "custom_accent": "#1F4D36", "name": "The Reading Room"},
+            data={
+                "theme_preset": "FOREST",
+                "name": "The Reading Room",
+                "tagline": "Quiet talk",
+                "welcome_message": "Welcome, friend.",
+                "emoji": "📚",
+            },
             content_type="application/json",
         )
         self.assertEqual(good.status_code, 200)
-        self.assertEqual(good.json()["theme"]["accent"], "#1F4D36")
+        payload = good.json()
+        self.assertEqual(payload["theme"]["accent"], "#2F6B4F")
+        self.assertNotIn("banner_image_url", payload)
+        self.assertNotIn("custom_accent", payload)
         public = self.client.get("/api/v1/community/settings/")
         self.assertEqual(public.status_code, 200)
         self.assertEqual(public.json()["name"], "The Reading Room")
+        self.assertEqual(self.client.get("/api/v1/community/settings/").json()["welcome_message"], "Welcome, friend.")
 
-    def test_channel_management_owner_only_and_staff_forbidden(self):
+    def test_channel_management_owner_only_and_no_slow_mode(self):
         self.client.force_login(self.staff)
         denied = self.client.post(
             "/api/v1/community/owner/channels/", data={"name": "Staff Channel"}, content_type="application/json"
@@ -109,10 +148,11 @@ class CommunityPart5Tests(TestCase):
         self.client.force_login(self.owner)
         created = self.client.post(
             "/api/v1/community/owner/channels/",
-            data={"name": "Book Club", "emoji": "📚", "slow_mode_seconds": 30, "description": "Monthly reads"},
+            data={"name": "Book Club", "emoji": "📚", "description": "Monthly reads"},
             content_type="application/json",
         )
         self.assertEqual(created.status_code, 201)
+        self.assertNotIn("slow_mode_seconds", created.json())
         channel_id = created.json()["id"]
         renamed = self.client.patch(
             f"/api/v1/community/owner/channels/{channel_id}/",
@@ -122,38 +162,40 @@ class CommunityPart5Tests(TestCase):
         self.assertEqual(renamed.status_code, 200)
         self.assertEqual(renamed.json()["name"], "Reading Club")
         self.assertTrue(renamed.json()["is_archived"])
+        rejected = self.client.patch(
+            f"/api/v1/community/owner/channels/{channel_id}/",
+            data={"slow_mode_seconds": 30},
+            content_type="application/json",
+        )
+        self.assertEqual(rejected.status_code, 400)
 
-    def test_slow_mode_and_read_only_enforced(self):
+    def test_announcements_read_only_and_no_slow_mode_enforcement(self):
         channel = CommunityChannel.objects.get(slug="general")
         channel.slow_mode_seconds = 60
         channel.save(update_fields=["slow_mode_seconds"])
         self.client.force_login(self.member)
-        first = self.post_message("First message")
-        self.assertEqual(first.status_code, 201)
-        second = self.post_message("Second message too soon")
-        self.assertEqual(second.status_code, 429)
+        self.assertEqual(self.post_message("First message").status_code, 201)
+        self.assertEqual(self.post_message("Second message soon").status_code, 201)
         announcements = CommunityChannel.objects.get(slug="announcements")
         announcements.owner_only_post = True
         announcements.save(update_fields=["owner_only_post"])
         self.client.force_login(self.other)
-        blocked = self.client.post(
-            "/api/v1/community/channels/announcements/messages/",
-            data={"body": "Member announcement"},
-            content_type="application/json",
-        )
+        blocked = self.post_message("Member announcement", slug="announcements")
         self.assertEqual(blocked.status_code, 403)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.post_message("Staff announcement", slug="announcements").status_code, 201)
 
-    def test_mentions_notify_entitled_members_and_skip_muted(self):
+    def test_mentions_notify_entitled_members_skip_muted_and_use_usernames(self):
         self.client.force_login(self.member)
-        response = self.post_message(
-            "Hello @Member Two and @Outsider", mentions=[self.other.id, self.outsider.id]
-        )
+        response = self.post_message("Hello @membertwo and @outsider", mentions=[self.other.id, self.outsider.id])
         self.assertEqual(response.status_code, 201)
         self.assertEqual(Notification.objects.filter(user=self.other, kind="MENTIONED").count(), 1)
         self.assertEqual(Notification.objects.filter(user=self.outsider).count(), 0)
-        state = CommunityMembershipState.objects.create(user=self.other, muted_until=timezone.now() + timedelta(hours=1))
-        self.client.force_login(self.staff_member_pass.reader)
-        second = self.post_message("Ping @Member Two", mentions=[self.other.id])
+        state = CommunityMembershipState.objects.create(
+            user=self.other, muted_until=timezone.now() + timedelta(hours=1)
+        )
+        self.client.force_login(self.staff)
+        second = self.post_message("Ping @membertwo", mentions=[self.other.id])
         self.assertEqual(second.status_code, 201)
         self.assertEqual(Notification.objects.filter(user=self.other, kind="MENTIONED").count(), 1)
         state.delete()
@@ -169,77 +211,13 @@ class CommunityPart5Tests(TestCase):
         limited = self.post_message("Too many @everyone")
         self.assertEqual(limited.status_code, 429)
 
-    def test_poll_creation_voting_and_results_visibility(self):
-        self.client.force_login(self.member)
-        denied = self.client.post(
-            "/api/v1/community/channels/general/polls/",
-            data={"question": "Next book?", "options": ["A", "B"]},
-            content_type="application/json",
-        )
-        self.assertEqual(denied.status_code, 403)
-        self.client.force_login(self.staff)
-        too_many = self.client.post(
-            "/api/v1/community/channels/general/polls/",
-            data={"question": "Too many", "options": ["1", "2", "3", "4", "5", "6"]},
-            content_type="application/json",
-        )
-        self.assertEqual(too_many.status_code, 400)
-        created = self.client.post(
-            "/api/v1/community/channels/general/polls/",
-            data={"question": "Next book?", "options": ["Book A", "Book B"]},
-            content_type="application/json",
-        )
-        self.assertEqual(created.status_code, 201)
-        poll = created.json()
-        self.assertEqual(len(poll["options"]), 2)
-        self.client.force_login(self.member)
-        before = self.client.get("/api/v1/community/channels/general/polls/").json()["results"][0]
-        self.assertFalse(before["show_results"])
-        self.assertNotIn("votes", before["options"][0])
-        voted = self.client.post(
-            f"/api/v1/community/polls/{poll['id']}/vote/",
-            data={"option_id": poll["options"][0]["id"]},
-            content_type="application/json",
-        )
-        self.assertEqual(voted.status_code, 201)
-        self.assertTrue(voted.json()["show_results"])
-        self.assertEqual(voted.json()["options"][0]["votes"], 1)
-        again = self.client.post(
-            f"/api/v1/community/polls/{poll['id']}/vote/",
-            data={"option_id": poll["options"][1]["id"]},
-            content_type="application/json",
-        )
-        self.assertEqual(again.status_code, 400)
-
-    def test_poll_closed_at_is_evaluated_at_request_time(self):
-        self.client.force_login(self.owner)
-        created = self.client.post(
-            "/api/v1/community/channels/general/polls/",
-            data={"question": "Closing", "options": ["Yes", "No"], "closes_at": (timezone.now() + timedelta(hours=1)).isoformat()},
-            content_type="application/json",
-        )
-        self.assertEqual(created.status_code, 201)
-        poll = created.json()
-        from apps.community.models import CommunityPoll
-
-        CommunityPoll.objects.filter(pk=poll["id"]).update(closes_at=timezone.now() - timedelta(seconds=5))
-        self.client.force_login(self.member)
-        vote = self.client.post(
-            f"/api/v1/community/polls/{poll['id']}/vote/",
-            data={"option_id": poll["options"][0]["id"]},
-            content_type="application/json",
-        )
-        self.assertEqual(vote.status_code, 400)
-        listing = self.client.get("/api/v1/community/channels/general/polls/").json()["results"][0]
-        self.assertTrue(listing["closed"])
-
     def test_staff_cannot_act_on_owner_or_staff_and_actions_are_audited(self):
         self.client.force_login(self.owner)
         self.post_message("Owner message")
         self.client.force_login(self.staff)
-        staff_pass_post = self.post_message("Staff message")
-        self.assertEqual(staff_pass_post.status_code, 201)
-        staff_message_id = staff_pass_post.json()["id"]
+        staff_post = self.post_message("Staff message")
+        self.assertEqual(staff_post.status_code, 201)
+        staff_message_id = staff_post.json()["id"]
         owner_message_id = CommunityMessage.objects.filter(author=self.owner).first().id
         for message_id in (owner_message_id, staff_message_id):
             denied = self.client.post(f"/api/v1/community/moderate/delete/{message_id}/", data={}, content_type="application/json")
@@ -249,10 +227,9 @@ class CommunityPart5Tests(TestCase):
         )
         self.assertEqual(denied_mute.status_code, 403)
         denied_settings = self.client.patch(
-            "/api/v1/community/house-rules/", data={"body": "Staff rules"}, content_type="application/json"
+            "/api/v1/community/settings/", data={"name": "Staff rules"}, content_type="application/json"
         )
         self.assertEqual(denied_settings.status_code, 403)
-        # Staff can moderate a member, warn, and everything is logged.
         self.client.force_login(self.member)
         member_message = self.post_message("Member message").json()
         self.client.force_login(self.staff)
@@ -262,13 +239,10 @@ class CommunityPart5Tests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(deleted.status_code, 200)
-        warn = self.client.post(
-            f"/api/v1/community/moderate/warn/user/{self.other.id}/",
-            data={"reason": "Be kind"},
-            content_type="application/json",
+        highlighted = self.client.post(
+            f"/api/v1/community/moderate/pin/{member_message['id']}/", data={}, content_type="application/json"
         )
-        self.assertEqual(warn.status_code, 200)
-        self.assertEqual(CommunityWarning.objects.filter(user=self.other).count(), 1)
+        self.assertEqual(highlighted.status_code, 200)
         message = CommunityMessage.objects.get(pk=member_message["id"])
         self.assertEqual(message.body, "Member message")
         self.assertIsNotNone(message.deleted_at)
@@ -282,7 +256,7 @@ class CommunityPart5Tests(TestCase):
         self.assertEqual(audit.status_code, 200)
         actions = [row["action"] for row in audit.json()["results"]]
         self.assertIn("message_deleted", actions)
-        self.assertIn("member_warned", actions)
+        self.assertIn("message_pinned", actions)
 
     def test_muted_and_removed_members_keep_pass_and_library_and_get_kind_message(self):
         self.client.force_login(self.member)
@@ -311,7 +285,6 @@ class CommunityPart5Tests(TestCase):
         self.assertEqual(self.client.get("/api/v1/community/channels/").status_code, 403)
         status = self.client.get("/api/v1/community/status/").json()
         self.assertEqual(status["lock_reason"], "removed")
-        # Pass is untouched.
         self.assertTrue(Membership.objects.filter(reader=self.member, period_end__gt=timezone.now()).exists())
         self.client.force_login(self.owner)
         readmit = self.client.post(
@@ -320,7 +293,9 @@ class CommunityPart5Tests(TestCase):
         self.assertEqual(readmit.status_code, 200)
 
     def test_member_search_excludes_muted_and_non_entitled(self):
-        state = CommunityMembershipState.objects.create(user=self.other, muted_until=timezone.now() + timedelta(hours=1))
+        state = CommunityMembershipState.objects.create(
+            user=self.other, muted_until=timezone.now() + timedelta(hours=1)
+        )
         self.client.force_login(self.member)
         results = self.client.get("/api/v1/community/members/search/?q=member").json()["results"]
         ids = [row["id"] for row in results]
@@ -329,61 +304,41 @@ class CommunityPart5Tests(TestCase):
         self.assertEqual(results_all, [])
         state.delete()
 
-    def test_private_inbox_isolation_resolve_search_and_house_rules(self):
+    def test_private_inbox_isolation_resolve_and_search(self):
         self.client.force_login(self.member)
-        own = self.client.post(
-            f"/api/v1/community/channels/direct-{self.member.id}/messages/",
-            data={"body": "Private note for the creator"},
-            content_type="application/json",
-        )
+        own = self.post_message("Private note for the creator", slug=f"direct-{self.member.id}")
         self.assertEqual(own.status_code, 201)
         self.client.force_login(self.other)
-        other_thread = self.client.post(
-            f"/api/v1/community/channels/direct-{self.member.id}/messages/",
-            data={"body": "Snooping"},
-            content_type="application/json",
-        )
+        other_thread = self.post_message("Snooping", slug=f"direct-{self.member.id}")
         self.assertEqual(other_thread.status_code, 403)
         messages = self.client.get(f"/api/v1/community/channels/direct-{self.member.id}/messages/")
         self.assertEqual(messages.status_code, 403)
         self.client.force_login(self.owner)
-        inbox = self.client.get("/api/v1/community/owner/inbox/?search=member one").json()
+        inbox = self.client.get("/api/v1/community/owner/inbox/?search=memberone").json()
         self.assertEqual(len(inbox["results"]), 1)
         self.assertGreaterEqual(inbox["unread_threads"], 1)
         slug = inbox["results"][0]["channel_slug"]
         resolved = self.client.post(f"/api/v1/community/owner/inbox/{slug}/resolve/")
         self.assertEqual(resolved.status_code, 200)
         self.assertTrue(resolved.json()["resolved"])
-        rules = self.client.patch(
-            "/api/v1/community/house-rules/", data={"body": "Pinned house rules"}, content_type="application/json"
-        )
-        self.assertEqual(rules.status_code, 200)
-        self.assertEqual(self.client.get("/api/v1/community/house-rules/").json()["body"], "Pinned house rules")
 
-    def test_xss_payload_escaped_and_badges_recent_activity(self):
+    def test_xss_payload_escaped_and_member_list_has_no_badges(self):
         self.client.force_login(self.member)
-        payload = "<script>alert('xss')</script> @Owner"
+        payload = "<script>alert('xss')</script> @owner"
         response = self.post_message(payload, mentions=[self.owner.id])
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["body"], payload)
+        self.assertEqual(response.json()["author"]["username"], "memberone")
         self.assertEqual(Notification.objects.filter(user=self.owner, kind="MENTIONED").count(), 1)
         self.client.force_login(self.owner)
-        badge = self.client.post(
-            "/api/v1/community/owner/badges/",
-            data={"user_id": self.member.id, "badge": "TOP_READER"},
-            content_type="application/json",
-        )
-        self.assertEqual(badge.status_code, 201)
         members = self.client.get("/api/v1/community/owner/members/").json()["results"]
         row = next(item for item in members if item["user_id"] == self.member.id)
-        self.assertIn("TOP_READER", row["badges"])
-        self.assertTrue(row["recently_active"])
-        self.assertGreaterEqual(row["messages_this_week"], 1)
-        stats = self.client.get("/api/v1/community/owner/stats/").json()
-        self.assertIn("most_active_members", stats)
-        self.assertGreaterEqual(stats["active_members_this_week"], 1)
+        self.assertEqual(row["username"], "memberone")
+        self.assertNotIn("badges", row)
+        self.assertNotIn("recently_active", row)
+        self.assertNotIn("messages_this_week", row)
 
-    def test_reports_and_owner_only_audit_access(self):
+    def test_reports_owner_only_audit_and_removed_endpoints_return_404(self):
         self.client.force_login(self.member)
         message = self.post_message("Reported text").json()
         self.client.force_login(self.other)
@@ -400,6 +355,24 @@ class CommunityPart5Tests(TestCase):
         )
         self.assertEqual(acted.status_code, 200)
         self.assertEqual(MessageReport.objects.get(pk=report_id).status, MessageReport.Status.ACTED)
-        self.assertEqual(Notification.objects.filter(user=self.member, kind="MENTIONED").count(), 0)
-        # Settings are shared with tests that check public exposure of defaults.
+        removed_paths = [
+            ("get", "/api/v1/community/channels/general/polls/"),
+            ("post", "/api/v1/community/channels/general/polls/"),
+            ("post", "/api/v1/community/polls/1/vote/"),
+            ("get", "/api/v1/community/owner/stats/"),
+            ("get", "/api/v1/community/owner/warnings/"),
+            ("post", "/api/v1/community/owner/badges/"),
+            ("post", "/api/v1/community/guidelines/accept/"),
+            ("get", "/api/v1/community/house-rules/"),
+            ("patch", "/api/v1/community/house-rules/"),
+        ]
+        for method, path in removed_paths:
+            response = getattr(self.client, method)(path, data={}, content_type="application/json")
+            self.assertEqual(response.status_code, 404, f"{method} {path}")
+        warn = self.client.post(
+            f"/api/v1/community/moderate/warn/user/{self.member.id}/",
+            data={"reason": "Be kind"},
+            content_type="application/json",
+        )
+        self.assertEqual(warn.status_code, 400)
         self.assertEqual(CommunitySettings.load().pk, 1)
