@@ -379,16 +379,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               <Star aria-hidden="true" size={12} /> Featured
             </span>
           )}
-          {status === 'DRAFT' && (
-            <button
-              className="studio-primary-action"
-              disabled={isUpdating}
-              onClick={() => void changeStatus('PUBLISHED')}
-              type="button"
-            >
-              <Send aria-hidden="true" size={15} /> Publish product
-            </button>
-          )}
           {status === 'PUBLISHED' && (
             <>
               <a
@@ -475,6 +465,20 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
         <p className="studio-product-form-error" role="alert">
           {submitError}
         </p>
+      )}
+      {Object.keys(errors).length > 0 && (
+        <div className="studio-form-validation-summary" role="alert">
+          <p>Check these fields before saving:</p>
+          <ul>
+            {Object.keys(errors).map((field) => (
+              <li key={field}>
+                {field
+                  .replace(/([A-Z])/g, ' $1')
+                  .replace(/^./, (letter) => letter.toUpperCase())}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {successMessage && (
         <p className="studio-product-success" role="status">
@@ -669,10 +673,17 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               Feature this product on the public products page
             </label>
           </div>
-          <div
-            className="studio-product-form-actions"
-            style={{ marginTop: '1rem' }}
-          >
+          <div className="studio-form-actionbar studio-product-form-actionbar">
+            {product && status === 'DRAFT' && (
+              <button
+                className="studio-primary-action"
+                disabled={isUpdating}
+                onClick={() => void changeStatus('PUBLISHED')}
+                type="button"
+              >
+                <Send aria-hidden="true" size={15} /> Publish product
+              </button>
+            )}
             <button
               className="studio-primary-action"
               disabled={isSaving}

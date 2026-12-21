@@ -104,7 +104,7 @@ class EventApiTests(TestCase):
             "currency": "USD",
             "quantity_available": 50,
             "sales_start_at": (now + timedelta(days=1)).isoformat(),
-            "sales_end_at": (now + timedelta(days=4)).isoformat(),
+            "sales_end_at": (now + timedelta(days=2)).isoformat(),
             "is_active": True,
         }
         values.update(overrides)

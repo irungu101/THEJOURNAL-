@@ -48,6 +48,7 @@ interface EventFormValues {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string
+  stopSalesAtStart: boolean
   timezone: string
   organizerType: EventOrganizerType
   organizerName: string
@@ -84,7 +85,7 @@ function fromDateTimeLocal(value: string): string | null {
   return date.toISOString()
 }
 
-function formatDate(value: string, timezone: string) {
+function formatDate(value: string) {
   if (!value) return 'Not set'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Not set'
@@ -92,7 +93,7 @@ function formatDate(value: string, timezone: string) {
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: timezone || 'UTC',
+      timeZone: 'Africa/Nairobi',
     }).format(date)
   } catch {
     return date.toLocaleString(undefined, {
@@ -133,6 +134,7 @@ function initialValues(event?: CreatorEvent): EventFormValues {
     deliveryMode: event?.deliveryMode ?? 'IN_PERSON',
     startAt: toDateTimeLocal(event?.startAt),
     endAt: toDateTimeLocal(event?.endAt),
+    stopSalesAtStart: event?.stopSalesAtStart ?? false,
     timezone: event?.timezone ?? 'UTC',
     organizerType: event?.organizerType ?? 'CREATOR',
     organizerName: event?.organizerName ?? '',
@@ -199,7 +201,13 @@ function StudioEventFormPage() {
   return <EventEditor event={eventQuery.data} key={id ?? 'new'} />
 }
 
-function TicketTypeManager({ eventId }: { eventId: number }) {
+function TicketTypeManager({
+  eventId,
+  eventEndAt,
+}: {
+  eventId: number
+  eventEndAt?: string | null
+}) {
   const ticketsQuery = useEventTicketTypes(eventId)
   const createTicket = useCreateTicketType(eventId)
   const updateTicket = useUpdateTicketType(eventId)
@@ -256,10 +264,18 @@ function TicketTypeManager({ eventId }: { eventId: number }) {
     const numericPrice = Number(price)
     if (!price.trim() || !Number.isFinite(numericPrice) || numericPrice < 0) {
       nextErrors.price = 'Enter a price of zero or more.'
+    } else if (numericPrice > 0 && !Number.isInteger(numericPrice)) {
+      nextErrors.price = 'Enter a whole number for the ticket price.'
     }
     const normalizedCurrency = currency.trim().toUpperCase()
     if (!/^[A-Za-z]{3}$/.test(normalizedCurrency)) {
       nextErrors.currency = 'Enter a three-letter currency code.'
+    } else if (
+      numericPrice > 0 &&
+      normalizedCurrency === 'KES' &&
+      numericPrice < 10
+    ) {
+      nextErrors.price = 'Paid tickets must cost at least KES 10.'
     }
     const numericQuantity = Number(quantity)
     if (
@@ -278,6 +294,23 @@ function TicketTypeManager({ eventId }: { eventId: number }) {
         endDate <= startDate
       ) {
         nextErrors.salesEndAt = 'Ticket sales must end after they start.'
+      }
+    }
+    if (eventEndAt) {
+      const eventEnd = new Date(eventEndAt).getTime()
+      if (
+        salesStartAt &&
+        !Number.isNaN(eventEnd) &&
+        new Date(salesStartAt).getTime() >= eventEnd
+      ) {
+        nextErrors.salesStartAt = 'Ticket sales must start before the event ends.'
+      }
+      if (
+        salesEndAt &&
+        !Number.isNaN(eventEnd) &&
+        new Date(salesEndAt).getTime() > eventEnd
+      ) {
+        nextErrors.salesEndAt = 'Ticket sales must end no later than the event ends.'
       }
     }
     setErrors(nextErrors)
@@ -347,7 +380,6 @@ function TicketTypeManager({ eventId }: { eventId: number }) {
       <h2 id="studio-ticket-title">Ticket types</h2>
       <p className="studio-event-form-note">
         Set up the ticket options readers can see on the public event page.
-        Ticket checkout and payment processing are not enabled yet.
       </p>
 
       {ticketsQuery.isLoading ? (
@@ -378,8 +410,14 @@ function TicketTypeManager({ eventId }: { eventId: number }) {
                   <span>{formatPrice(ticket.price, ticket.currency)}</span>
                   <span>{ticket.quantityAvailable} available</span>
                   <span>
-                    Sales: {formatDate(ticket.salesStartAt ?? '', 'UTC')} –{' '}
-                    {formatDate(ticket.salesEndAt ?? '', 'UTC')}
+                    Sales:{' '}
+                    {ticket.salesStartAt
+                      ? formatDate(ticket.salesStartAt)
+                      : 'From now'}{' '}
+                    –{' '}
+                    {ticket.salesEndAt
+                      ? formatDate(ticket.salesEndAt)
+                      : 'Event end'}
                   </span>
                   <span
                     className={`studio-ticket-state${
@@ -491,10 +529,16 @@ function TicketTypeManager({ eventId }: { eventId: number }) {
           <label className="studio-event-field">
             <span>Sales start</span>
             <input
+              aria-invalid={Boolean(errors.salesStartAt)}
               onChange={(event) => setSalesStartAt(event.target.value)}
               type="datetime-local"
               value={salesStartAt}
             />
+            {errors.salesStartAt && (
+              <span className="studio-event-field-error">
+                {errors.salesStartAt}
+              </span>
+            )}
           </label>
           <label className="studio-event-field">
             <span>Sales end</span>
@@ -617,17 +661,15 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
         nextErrors.startAt = 'Start date and time must be in the future.'
       }
     }
-    if (!values.endAt) nextErrors.endAt = 'Choose an end date and time.'
-    if (values.startAt && values.endAt) {
-      const start = new Date(values.startAt)
+    if (values.endAt) {
       const end = new Date(values.endAt)
-      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      if (Number.isNaN(end.getTime())) {
         nextErrors.endAt = 'Choose a valid end date and time.'
-      } else if (end.getTime() <= start.getTime()) {
-        nextErrors.endAt = 'The end must be after the start.'
-      } else if (end.getTime() - start.getTime() < 60 * 60 * 1000) {
-        nextErrors.endAt =
-          'End must be at least one hour after the start.'
+      } else if (values.startAt) {
+        const start = new Date(values.startAt)
+        if (!Number.isNaN(start.getTime()) && end.getTime() <= start.getTime()) {
+          nextErrors.endAt = 'The end must be after the start.'
+        }
       }
     }
     if (values.deliveryMode === 'IN_PERSON' && !values.venue.trim()) {
@@ -656,7 +698,8 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       location: values.location.trim(),
       deliveryMode: values.deliveryMode,
       startAt: new Date(values.startAt).toISOString(),
-      endAt: new Date(values.endAt).toISOString(),
+      endAt: values.endAt ? new Date(values.endAt).toISOString() : null,
+      stopSalesAtStart: values.stopSalesAtStart,
       timezone: values.timezone.trim() || 'UTC',
       organizerType: values.organizerType,
       organizerName: values.organizerName.trim(),
@@ -776,16 +819,6 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                 ? 'Published'
                 : 'Archived'}
           </span>
-          {status === 'DRAFT' && (
-            <button
-              className="studio-primary-action"
-              disabled={isChangingStatus}
-              onClick={() => void changeStatus('PUBLISHED')}
-              type="button"
-            >
-              <Send aria-hidden="true" size={15} /> Publish event
-            </button>
-          )}
           {status === 'PUBLISHED' && (
             <>
               <a
@@ -831,6 +864,20 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
         <p className="studio-event-form-error" role="alert">
           {submitError}
         </p>
+      )}
+      {Object.keys(errors).length > 0 && (
+        <div className="studio-form-validation-summary" role="alert">
+          <p>Check these fields before saving:</p>
+          <ul>
+            {Object.keys(errors).map((field) => (
+              <li key={field}>
+                {field
+                  .replace(/([A-Z])/g, ' $1')
+                  .replace(/^./, (letter) => letter.toUpperCase())}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {successMessage && (
         <p className="studio-event-success" role="status">
@@ -1039,10 +1086,10 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                   const next = event.target.value
                   setValue('startAt', next)
                   if (values.endAt && next) {
-                    const minEnd = new Date(
-                      new Date(next).getTime() + 60 * 60 * 1000,
-                    )
-                    if (new Date(values.endAt).getTime() < minEnd.getTime()) {
+                    if (
+                      new Date(values.endAt).getTime() <=
+                      new Date(next).getTime()
+                    ) {
                       setValue('endAt', '')
                     }
                   }
@@ -1058,32 +1105,44 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
               )}
             </label>
             <label className="studio-event-field">
-              <span>End date and time</span>
+              <span>End date and time (optional)</span>
               <input
                 aria-invalid={Boolean(errors.endAt)}
-                min={
-                  values.startAt
-                    ? toDateTimeLocal(
-                        new Date(
-                          new Date(values.startAt).getTime() +
-                            60 * 60 * 1000,
-                        ).toISOString(),
-                      )
-                    : minimumStart
-                }
                 onChange={(event) => setValue('endAt', event.target.value)}
-                required
                 type="datetime-local"
                 value={values.endAt}
               />
+              <span className="studio-event-form-note">
+                Leave blank to end at 11:59 PM on the start day (Nairobi).
+              </span>
               {errors.endAt && (
                 <span className="studio-event-field-error">
                   {errors.endAt}
                 </span>
               )}
             </label>
+            <label className="studio-ticket-checkbox is-wide">
+              <input
+                checked={values.stopSalesAtStart}
+                onChange={(event) =>
+                  setValue('stopSalesAtStart', event.target.checked)
+                }
+                type="checkbox"
+              />
+              Stop ticket sales when the event starts
+            </label>
           </div>
-          <div className="studio-event-form-actions" style={{ marginTop: '1rem' }}>
+          <div className="studio-form-actionbar studio-event-form-actionbar">
+            {event && status === 'DRAFT' && (
+              <button
+                className="studio-primary-action"
+                disabled={isChangingStatus}
+                onClick={() => void changeStatus('PUBLISHED')}
+                type="button"
+              >
+                <Send aria-hidden="true" size={15} /> Publish event
+              </button>
+            )}
             <button
               className="studio-primary-action"
               disabled={isSaving}
@@ -1104,7 +1163,10 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       </form>
 
       {event ? (
-        <TicketTypeManager eventId={event.id} />
+        <TicketTypeManager
+          eventEndAt={event.effectiveEndAt ?? event.endAt}
+          eventId={event.id}
+        />
       ) : (
         <section className="studio-ticket-section">
           <h2>Ticket types</h2>
@@ -1143,18 +1205,17 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
             <div className="studio-event-preview-details">
               <span>
                 <CalendarDays aria-hidden="true" size={14} />{' '}
-                {formatDate(
-                  fromDateTimeLocal(values.startAt) ?? '',
-                  values.timezone,
-                )}{' '}
-                – {formatDate(fromDateTimeLocal(values.endAt) ?? '', values.timezone)}
+                {formatDate(fromDateTimeLocal(values.startAt) ?? '')}
+                {values.endAt
+                  ? ` – ${formatDate(fromDateTimeLocal(values.endAt) ?? '')}`
+                  : ' – 11:59 PM on the start day'}
               </span>
               <span>
                 <MapPin aria-hidden="true" size={14} /> {previewVenue}
               </span>
               <span>
-                <Ticket aria-hidden="true" size={14} /> Time zone:{' '}
-                {values.timezone || 'UTC'}
+                <Ticket aria-hidden="true" size={14} /> Times shown in East
+                Africa Time (Nairobi)
               </span>
             </div>
             {event?.status === 'PUBLISHED' && (

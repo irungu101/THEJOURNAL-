@@ -35,6 +35,7 @@ class EventCoverImageField(serializers.CharField):
 
 class TicketTypeSerializer(serializers.ModelSerializer):
     remaining_quantity = serializers.SerializerMethodField()
+    sales_status = serializers.SerializerMethodField()
 
     class Meta:
         model = TicketType
@@ -46,6 +47,7 @@ class TicketTypeSerializer(serializers.ModelSerializer):
             "currency",
             "quantity_available",
             "remaining_quantity",
+            "sales_status",
             "sales_start_at",
             "sales_end_at",
             "is_active",
@@ -57,6 +59,9 @@ class TicketTypeSerializer(serializers.ModelSerializer):
 
     def get_remaining_quantity(self, obj):
         return obj.remaining_quantity()
+
+    def get_sales_status(self, obj):
+        return obj.sales_status()
 
 
 class TicketTypeWriteSerializer(serializers.ModelSerializer):
@@ -93,6 +98,10 @@ class TicketTypeWriteSerializer(serializers.ModelSerializer):
         instance = self.instance or TicketType()
         for field, value in attrs.items():
             setattr(instance, field, value)
+        event = self.context.get("event")
+        if event is not None and not instance.event_id:
+            instance._pending_event = event
+            instance.event = event
         try:
             instance.clean()
         except DjangoValidationError as error:
@@ -116,6 +125,9 @@ class EventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "effective_end_at",
+            "stop_sales_at_start",
+            "sales_status",
             "timezone",
             "organizer_type",
             "organizer_name",
@@ -133,6 +145,7 @@ class EventSerializer(serializers.ModelSerializer):
 class EventWriteSerializer(serializers.ModelSerializer):
     slug = serializers.SlugField(required=False, allow_blank=True, max_length=255)
     cover_image_url = EventCoverImageField(required=False, allow_blank=True)
+    end_at = serializers.DateTimeField(required=False, allow_null=True)
     timezone = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -152,6 +165,7 @@ class EventWriteSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "stop_sales_at_start",
             "timezone",
             "organizer_type",
             "organizer_name",
@@ -181,6 +195,21 @@ class EventWriteSerializer(serializers.ModelSerializer):
             instance.clean()
         except DjangoValidationError as error:
             raise serializers.ValidationError(error.message_dict) from error
+        if instance.pk:
+            ticket_errors = {}
+            for ticket in instance.ticket_types.all():
+                if ticket.sales_end_at and instance.effective_end_at and ticket.sales_end_at > instance.effective_end_at:
+                    ticket_errors["end_at"] = (
+                        "Some ticket sales end after the new event end. Update those ticket types first."
+                    )
+                    break
+                if ticket.sales_start_at and instance.effective_end_at and ticket.sales_start_at >= instance.effective_end_at:
+                    ticket_errors["end_at"] = (
+                        "Some ticket sales start after the new event end. Update those ticket types first."
+                    )
+                    break
+            if ticket_errors:
+                raise serializers.ValidationError(ticket_errors)
         return attrs
 
 
@@ -198,6 +227,9 @@ class PublicEventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "effective_end_at",
+            "stop_sales_at_start",
+            "sales_status",
             "timezone",
             "organizer_type",
             "organizer_name",
@@ -228,7 +260,7 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
 class PublicEventTicketOrderSerializer(serializers.ModelSerializer):
     event_slug = serializers.CharField(source="event.slug", read_only=True)
     event_start_at = serializers.DateTimeField(source="event.start_at", read_only=True)
-    event_end_at = serializers.DateTimeField(source="event.end_at", read_only=True)
+    event_end_at = serializers.SerializerMethodField()
     event_venue = serializers.CharField(source="event.venue", read_only=True)
     event_location = serializers.CharField(source="event.location", read_only=True)
     event_delivery_mode = serializers.CharField(source="event.delivery_mode", read_only=True)
@@ -262,6 +294,10 @@ class PublicEventTicketOrderSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = fields
+
+    def get_event_end_at(self, obj):
+        value = obj.event.effective_end_at or obj.event.end_at
+        return value.isoformat() if value else None
 
     def get_payment_fees(self, obj):
         payment = obj.payment_transactions.first()

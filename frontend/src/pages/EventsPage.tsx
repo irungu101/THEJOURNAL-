@@ -5,14 +5,14 @@ import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioEvents.css'
 
-function formatEventDate(value: string, timezone: string) {
+function formatEventDate(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Date to be confirmed'
   try {
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: timezone || 'UTC',
+      timeZone: 'Africa/Nairobi',
     }).format(date)
   } catch {
     return date.toLocaleString(undefined, {
@@ -26,7 +26,11 @@ function EventsPage() {
   usePageMeta('Events — The Journal', 'Readings, workshops and live conversations from The Journal.')
   const { eventsEnabled } = useSiteSettings()
   const eventsQuery = usePublicEvents(1, eventsEnabled)
-  const events = eventsQuery.data?.results ?? []
+  const now = Date.now()
+  const events = (eventsQuery.data?.results ?? []).filter((event) => {
+    const endValue = event.effectiveEndAt ?? event.endAt
+    return !endValue || new Date(endValue).getTime() > now
+  })
 
   if (!eventsEnabled) {
     return (
@@ -95,7 +99,7 @@ function EventsPage() {
                 </h2>
                 <span className="public-event-meta">
                   <CalendarDays aria-hidden="true" size={13} />{' '}
-                  {formatEventDate(event.startAt, event.timezone)}
+                  {formatEventDate(event.startAt)}
                 </span>
                 <span className="public-event-meta">
                   <MapPin aria-hidden="true" size={13} />{' '}

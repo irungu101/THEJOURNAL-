@@ -112,7 +112,7 @@ class StudioEventTicketListCreateView(APIView):
 
     def post(self, request, event_id):
         event = self.get_event(event_id)
-        serializer = TicketTypeWriteSerializer(data=request.data)
+        serializer = TicketTypeWriteSerializer(data=request.data, context={"event": event})
         serializer.is_valid(raise_exception=True)
         name = serializer.validated_data["name"].strip()
         if TicketType.objects.filter(event=event, name__iexact=name).exists():
@@ -147,6 +147,7 @@ class StudioEventTicketDetailView(APIView):
             ticket,
             data=request.data,
             partial=True,
+            context={"event": ticket.event},
         )
         serializer.is_valid(raise_exception=True)
         if "name" in serializer.validated_data:
@@ -295,10 +296,13 @@ class PublicEventListView(ListAPIView):
     pagination_class = PublicEventPagination
 
     def get_queryset(self):
-        return (
+        now = timezone.now()
+        events = (
             Event.objects.filter(status=Event.Status.PUBLISHED)
+            .prefetch_related("ticket_types")
             .order_by("start_at", "pk")
         )
+        return [event for event in events if not event.has_ended(now)]
 
 
 class PublicEventDetailView(RetrieveAPIView):
