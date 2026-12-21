@@ -13,7 +13,7 @@ from .models import (
 class StudioReaderSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
-        fields = ("id", "email", "display_name")
+        fields = ("id", "email", "display_name", "username")
         read_only_fields = fields
 
 

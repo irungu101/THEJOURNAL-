@@ -33,6 +33,7 @@ export interface StudioReader {
   id: number
   email: string
   displayName: string
+  username?: string | null
 }
 
 export interface MembershipPlan {
@@ -223,6 +224,9 @@ export interface PurchaseFilters {
 export interface TransactionFilters {
   status?: PaymentTransactionStatus
   transactionType?: PaymentTransactionType
+  search?: string
+  dateFrom?: string
+  dateTo?: string
   page?: number
   pageSize?: number
 }

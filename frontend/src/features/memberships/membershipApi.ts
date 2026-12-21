@@ -23,6 +23,7 @@ interface ReaderResponse {
   id: number
   email: string
   display_name: string
+  username?: string | null
 }
 
 interface MembershipPlanResponse {
@@ -183,6 +184,7 @@ function mapReader(reader: ReaderResponse) {
     id: reader.id,
     email: reader.email,
     displayName: reader.display_name,
+    username: reader.username ?? null,
   }
 }
 
@@ -525,6 +527,9 @@ export const membershipApi = {
       `/memberships/creator/transactions/${buildQuery({
         status: filters.status,
         transaction_type: filters.transactionType,
+        search: filters.search,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
         page: filters.page,
         page_size: filters.pageSize,
       })}`,
@@ -539,11 +544,24 @@ export const membershipApi = {
       `/studio/payments/${buildQuery({
         status: filters.status,
         transaction_type: filters.transactionType,
+        search: filters.search,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
         page: filters.page,
         page_size: filters.pageSize,
       })}`,
     )
     return mapPage(response, mapTransaction)
+  },
+
+  getStudioPaymentsExportUrl(filters: TransactionFilters = {}): string {
+    return `/api/v1/studio/payments/export/${buildQuery({
+      status: filters.status,
+      transaction_type: filters.transactionType,
+      search: filters.search,
+      date_from: filters.dateFrom,
+      date_to: filters.dateTo,
+    })}`
   },
 
   async reverifyStudioPayment(id: number): Promise<StudioPaymentReverifyResult> {

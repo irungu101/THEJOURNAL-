@@ -124,11 +124,29 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
   )
 }
 
+const readerTypeLabels: Record<string, string> = {
+  MEMBERSHIP_PURCHASE: 'Membership pass',
+  ARTICLE_PURCHASE: 'Article purchase',
+  PRODUCT_PURCHASE: 'Shop order',
+  EVENT_TICKET: 'Event ticket',
+  REFUND: 'Reversal',
+  OTHER: 'Other payment',
+}
+
+const readerStatusHelp: Record<string, string> = {
+  PENDING: 'Waiting for Paystack to confirm. Access is granted once it is paid.',
+  SUCCESSFUL: 'Paid and confirmed. Your access is active.',
+  MISMATCH: 'We are checking this payment before granting access.',
+  FAILED: 'This payment did not go through. No money was taken.',
+  ABANDONED: 'Checkout was not completed. No money was taken.',
+  REFUNDED: 'This payment was reversed.',
+}
+
 function transactionDescription(transaction: ReaderPaymentTransaction) {
   if (transaction.relatedMembershipPlan) return `Membership: ${transaction.relatedMembershipPlan.name}`
   if (transaction.relatedPurchaseId) return `Article purchase #${transaction.relatedPurchaseId}`
   if (transaction.relatedArticleId) return `Article #${transaction.relatedArticleId}`
-  return transaction.transactionType.toLowerCase().replaceAll('_', ' ')
+  return readerTypeLabels[transaction.transactionType] ?? transaction.transactionType.toLowerCase().replaceAll('_', ' ')
 }
 
 function transactionStatusLabel(status: string) {
@@ -141,6 +159,7 @@ function transactionStatusLabel(status: string) {
 }
 
 function TransactionCard({ transaction }: { transaction: ReaderPaymentTransaction }) {
+  const statusHelp = readerStatusHelp[transaction.status]
   return (
     <article className="reader-record-card reader-transaction-card">
       <div className="reader-record-heading">
@@ -148,10 +167,14 @@ function TransactionCard({ transaction }: { transaction: ReaderPaymentTransactio
           <span className="eyebrow">{transactionDescription(transaction)}</span>
           <h3>{formatMembershipAmount(transaction.amount, transaction.currency)}</h3>
         </div>
-        <span className={`reader-record-status is-${transaction.status.toLowerCase()}`}>
+        <span
+          className={`reader-record-status is-${transaction.status.toLowerCase()}`}
+          title={statusHelp}
+        >
           {transactionStatusLabel(transaction.status)}
         </span>
       </div>
+      {statusHelp && <p className="reader-payment-help">{statusHelp}</p>}
       <dl className="reader-record-details">
         <div>
           <dt>Receipt reference</dt>
@@ -757,6 +780,10 @@ function ReaderAccountPage() {
           >
             <span className="eyebrow">Receipts</span>
             <h2 id="reader-payments-title">My payments</h2>
+            <p className="reader-payment-help">
+              Every payment you start or complete appears here, newest first. Use the
+              reference when you contact support about a payment.
+            </p>
             {transactionsQuery.isPending && <p role="status">Loading your payments…</p>}
             {transactionsQuery.isError && (
               <QueryError error={transactionsQuery.error} onRetry={() => void transactionsQuery.refetch()} />
