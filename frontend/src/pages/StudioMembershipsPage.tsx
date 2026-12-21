@@ -9,6 +9,15 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react'
+import {
+  ActionBar,
+  Button,
+  FormField,
+  Input,
+  Select,
+  Switch,
+  Textarea,
+} from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import {
   useCreateMembershipPlan,
@@ -312,10 +321,9 @@ function StudioMembershipsPage() {
                   <X aria-hidden="true" size={17} />
                 </button>
               </div>
-              <div className="studio-plan-form-grid">
-                <label className="studio-membership-field">
-                  <span>Plan name *</span>
-                  <input
+              <div className="studio-form-grid">
+                <FormField label="Plan name" required>
+                  <Input
                     autoComplete="off"
                     maxLength={150}
                     onChange={(event) =>
@@ -324,10 +332,13 @@ function StudioMembershipsPage() {
                     required
                     value={planValues.name}
                   />
-                </label>
-                <label className="studio-membership-field">
-                  <span>URL slug *</span>
-                  <input
+                </FormField>
+                <FormField
+                  hint="Must be unique. Changing it affects the public plan URL."
+                  label="URL slug"
+                  required
+                >
+                  <Input
                     autoComplete="off"
                     maxLength={150}
                     onChange={(event) =>
@@ -336,11 +347,9 @@ function StudioMembershipsPage() {
                     required
                     value={planValues.slug}
                   />
-                  <small>Must be unique. Changing it affects the public plan URL.</small>
-                </label>
-                <label className="studio-membership-field">
-                  <span>Price *</span>
-                  <input
+                </FormField>
+                <FormField label="Price" required>
+                  <Input
                     inputMode="decimal"
                     min="0"
                     onChange={(event) =>
@@ -351,10 +360,9 @@ function StudioMembershipsPage() {
                     type="number"
                     value={planValues.price}
                   />
-                </label>
-                <label className="studio-membership-field">
-                  <span>Currency *</span>
-                  <input
+                </FormField>
+                <FormField label="Currency" required>
+                  <Input
                     maxLength={3}
                     onChange={(event) =>
                       setPlanValues((current) => ({ ...current, currency: event.target.value }))
@@ -362,10 +370,13 @@ function StudioMembershipsPage() {
                     required
                     value={planValues.currency}
                   />
-                </label>
-                <label className="studio-membership-field">
-                  <span>Duration (days) *</span>
-                  <input
+                </FormField>
+                <FormField
+                  hint="How long one pass lasts. Renewals add this time to the current expiry."
+                  label="Duration (days)"
+                  required
+                >
+                  <Input
                     inputMode="numeric"
                     min={1}
                     onChange={(event) =>
@@ -375,11 +386,9 @@ function StudioMembershipsPage() {
                     type="number"
                     value={planValues.durationDays}
                   />
-                  <small>How long one pass lasts. Renewals add this time to the current expiry.</small>
-                </label>
-                <label className="studio-membership-field">
-                  <span>Billing label *</span>
-                  <select
+                </FormField>
+                <FormField label="Billing label" required>
+                  <Select
                     onChange={(event) =>
                       setPlanValues((current) => ({
                         ...current,
@@ -390,21 +399,19 @@ function StudioMembershipsPage() {
                   >
                     <option value="MONTHLY">Monthly</option>
                     <option value="ANNUAL">Annual</option>
-                  </select>
-                </label>
-                <label className="studio-membership-field studio-plan-description">
-                  <span>Description</span>
-                  <textarea
+                  </Select>
+                </FormField>
+                <FormField label="Description" wide>
+                  <Textarea
                     onChange={(event) =>
                       setPlanValues((current) => ({ ...current, description: event.target.value }))
                     }
                     rows={3}
                     value={planValues.description}
                   />
-                </label>
-                <label className="studio-membership-field studio-plan-benefits">
-                  <span>Benefits</span>
-                  <textarea
+                </FormField>
+                <FormField label="Benefits" wide>
+                  <Textarea
                     onChange={(event) =>
                       setPlanValues((current) => ({ ...current, benefits: event.target.value }))
                     }
@@ -412,31 +419,25 @@ function StudioMembershipsPage() {
                     rows={4}
                     value={planValues.benefits}
                   />
-                </label>
-                <label className="studio-membership-checkbox">
-                  <input
+                </FormField>
+                <div className="studio-form-field is-wide">
+                  <Switch
                     checked={planValues.isActive}
-                    onChange={(event) =>
-                      setPlanValues((current) => ({ ...current, isActive: event.target.checked }))
+                    label="Active and visible in public plan listings"
+                    onChange={(checked) =>
+                      setPlanValues((current) => ({ ...current, isActive: checked }))
                     }
-                    type="checkbox"
                   />
-                  Active and visible in public plan listings
-                </label>
+                </div>
               </div>
-              <div className="studio-membership-form-actions">
-                <button
-                  className="studio-membership-secondary"
-                  disabled={planSaving}
-                  onClick={closePlanForm}
-                  type="button"
-                >
+              <ActionBar>
+                <Button disabled={planSaving} onClick={closePlanForm} variant="secondary">
                   Cancel
-                </button>
-                <button className="studio-membership-primary" disabled={planSaving} type="submit">
+                </Button>
+                <Button loading={planSaving} type="submit">
                   {planSaving ? 'Saving…' : editingPlan ? 'Save changes' : 'Create plan'}
-                </button>
-              </div>
+                </Button>
+              </ActionBar>
             </form>
           )}
 

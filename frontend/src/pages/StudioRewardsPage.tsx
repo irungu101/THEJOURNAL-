@@ -1,4 +1,13 @@
 import { useEffect, useState } from 'react'
+import {
+  ActionBar,
+  Button,
+  FormField,
+  FormSection,
+  Input,
+  Select,
+  Textarea,
+} from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { rewardsApi } from '../features/rewards/rewardsApi'
@@ -143,7 +152,7 @@ function StudioRewardsPage() {
   }
 
   return (
-    <section aria-labelledby="studio-rewards-title" className="studio-section-page">
+    <section aria-labelledby="studio-rewards-title" className="studio-section-page studio-rewards-page">
       <header className="studio-page-heading">
         <span className="studio-eyebrow">Rewards</span>
         <h1 id="studio-rewards-title">Rewards and gift codes</h1>
@@ -161,95 +170,100 @@ function StudioRewardsPage() {
         </ol>
       </div>
 
+      {error && <p className="studio-form-error" role="alert">{error}</p>}
+      {notice && <p className="studio-form-success" role="status">{notice}</p>}
+
       <div className="studio-rewards-grid">
-        <div>
-          <h2>Grant a reward</h2>
-          <div className="studio-reward-form">
-            <label>
-              Reader usernames or emails (one per line or comma separated)
-              <textarea
+        <FormSection
+          description="Grant access directly to one or more readers by @username or email."
+          title="Grant a reward"
+        >
+          <div className="studio-form-grid">
+            <FormField
+              hint="Separate multiple readers with a new line or comma."
+              label="Reader usernames or emails (one per line or comma separated)"
+              wide
+            >
+              <Textarea
                 onChange={(event) => setEmails(event.target.value)}
                 placeholder="@username or reader@example.com"
                 rows={2}
                 value={emails}
               />
-            </label>
-            <label>
-              Reward type
-              <select onChange={(event) => setKind(event.target.value as typeof kind)} value={kind}>
+            </FormField>
+            <FormField label="Reward type" wide>
+              <Select onChange={(event) => setKind(event.target.value as typeof kind)} value={kind}>
                 <option value="CREDITS">Article credits</option>
                 <option value="PASS">Free pass</option>
                 <option value="ARTICLES">Specific free articles</option>
-              </select>
-            </label>
+              </Select>
+            </FormField>
             {kind === 'PASS' && (
-              <label>
-                Pass days (stack on an active pass)
-                <input inputMode="numeric" onChange={(event) => setDays(event.target.value)} value={days} />
-              </label>
+              <FormField label="Pass days (stack on an active pass)" wide>
+                <Input inputMode="numeric" onChange={(event) => setDays(event.target.value)} value={days} />
+              </FormField>
             )}
             {kind === 'CREDITS' && (
-              <label>
-                Number of credits
-                <input inputMode="numeric" onChange={(event) => setCredits(event.target.value)} value={credits} />
-              </label>
+              <FormField label="Number of credits" wide>
+                <Input inputMode="numeric" onChange={(event) => setCredits(event.target.value)} value={credits} />
+              </FormField>
             )}
             {kind === 'ARTICLES' && (
-              <label>
-                Article IDs (comma separated)
-                <input onChange={(event) => setArticleIds(event.target.value)} placeholder="12, 15" value={articleIds} />
-              </label>
+              <FormField
+                hint="Enter article numbers separated by commas."
+                label="Article IDs (comma separated)"
+                wide
+              >
+                <Input onChange={(event) => setArticleIds(event.target.value)} placeholder="12, 15" value={articleIds} />
+              </FormField>
             )}
             {(kind === 'CREDITS' || kind === 'ARTICLES') && (
-              <label>
-                Expires at (optional, for credits)
-                <input onChange={(event) => setExpiresAt(event.target.value)} type="datetime-local" value={expiresAt} />
-              </label>
+              <FormField label="Expires at (optional, for credits)" wide>
+                <Input onChange={(event) => setExpiresAt(event.target.value)} type="datetime-local" value={expiresAt} />
+              </FormField>
             )}
-            <label>
-              Reward note for the reader (optional)
-              <input onChange={(event) => setNote(event.target.value)} value={note} />
-            </label>
-            <label>
-              Internal reason
-              <input onChange={(event) => setReason(event.target.value)} value={reason} />
-            </label>
-            {error && <p role="alert" className="community-owner-error">{error}</p>}
-            {notice && <p role="status" className="community-owner-success">{notice}</p>}
-            <button className="button button-primary" disabled={saving || !emails.trim()} onClick={() => void submitGrant()} type="button">
-              {saving ? 'Saving…' : 'Grant reward'}
-            </button>
+            <FormField label="Reward note for the reader (optional)" wide>
+              <Input onChange={(event) => setNote(event.target.value)} value={note} />
+            </FormField>
+            <FormField label="Internal reason" wide>
+              <Input onChange={(event) => setReason(event.target.value)} value={reason} />
+            </FormField>
           </div>
-        </div>
+          <ActionBar>
+            <Button disabled={saving || !emails.trim()} loading={saving} onClick={() => void submitGrant()}>
+              {saving ? 'Saving…' : 'Grant reward'}
+            </Button>
+          </ActionBar>
+        </FormSection>
 
-        <div>
-          <h2>Gift codes</h2>
-          <div className="studio-reward-form">
-            <label>
-              Code type
-              <select onChange={(event) => setCodeKind(event.target.value as typeof codeKind)} value={codeKind}>
+        <FormSection
+          description="Create a shareable code for a pass or article credits."
+          title="Gift codes"
+        >
+          <div className="studio-form-grid">
+            <FormField label="Code type">
+              <Select onChange={(event) => setCodeKind(event.target.value as typeof codeKind)} value={codeKind}>
                 <option value="CREDITS">Article credits</option>
                 <option value="PASS">Free pass days</option>
-              </select>
-            </label>
-            <label>
-              {codeKind === 'PASS' ? 'Pass days' : 'Credits per redemption'}
-              <input inputMode="numeric" onChange={(event) => setCodeValue(event.target.value)} value={codeValue} />
-            </label>
-            <label>
-              Usage limit
-              <input inputMode="numeric" onChange={(event) => setMaxUses(event.target.value)} value={maxUses} />
-            </label>
-            <label>
-              Label (optional)
-              <input onChange={(event) => setCodeLabel(event.target.value)} value={codeLabel} />
-            </label>
-            <button className="button button-outline" disabled={saving} onClick={() => void createCode()} type="button">
-              Generate gift code
-            </button>
+              </Select>
+            </FormField>
+            <FormField label={codeKind === 'PASS' ? 'Pass days' : 'Credits per redemption'}>
+              <Input inputMode="numeric" onChange={(event) => setCodeValue(event.target.value)} value={codeValue} />
+            </FormField>
+            <FormField label="Usage limit">
+              <Input inputMode="numeric" onChange={(event) => setMaxUses(event.target.value)} value={maxUses} />
+            </FormField>
+            <FormField label="Label (optional)">
+              <Input onChange={(event) => setCodeLabel(event.target.value)} value={codeLabel} />
+            </FormField>
           </div>
+          <ActionBar>
+            <Button disabled={saving} loading={saving} onClick={() => void createCode()} variant="secondary">
+              Generate gift code
+            </Button>
+          </ActionBar>
           {codes.length > 0 && (
-            <div className="studio-data-table-wrap" style={{ marginTop: 16 }}>
+            <div className="studio-data-table-wrap">
               <table className="studio-data-table">
                 <thead>
                   <tr>
@@ -271,9 +285,9 @@ function StudioRewardsPage() {
                       <td>{code.used_count} / {code.max_uses}</td>
                       <td>{code.is_active ? 'Active' : 'Off'}</td>
                       <td>
-                        <button className="button button-outline" onClick={() => void toggleCode(code)} type="button">
+                        <Button onClick={() => void toggleCode(code)} variant="secondary">
                           {code.is_active ? 'Turn off' : 'Turn on'}
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -281,19 +295,20 @@ function StudioRewardsPage() {
               </table>
             </div>
           )}
-        </div>
+        </FormSection>
 
-        <div>
-          <h2>Top members</h2>
-          <label>
-            Search by @username, name or email
-            <input
+        <FormSection
+          description="Recognise active readers and grant one article credit at a time."
+          title="Top members"
+        >
+          <FormField label="Search by @username, name or email">
+            <Input
               onChange={(event) => setMemberSearch(event.target.value)}
               placeholder="@username, name or email"
               type="search"
               value={memberSearch}
             />
-          </label>
+          </FormField>
           <div className="community-preset-row" role="group" aria-label="Top members period">
             {(['month', '30d', 'all'] as const).map((item) => (
               <button
@@ -308,7 +323,7 @@ function StudioRewardsPage() {
             ))}
           </div>
           {top.length === 0 ? (
-            <p className="community-owner-note">No member activity in this period yet.</p>
+            <p className="studio-form-hint">No member activity in this period yet.</p>
           ) : (
             <div className="studio-data-table-wrap">
               <table className="studio-data-table">
@@ -338,7 +353,7 @@ function StudioRewardsPage() {
                       <td>
                         {member.username ? `@${member.username}` : member.display_name}
                         {member.display_name && member.username && (
-                          <div className="community-owner-note">{member.display_name}</div>
+                          <div className="studio-form-hint">{member.display_name}</div>
                         )}
                       </td>
                       <td>{member.messages}</td>
@@ -348,13 +363,9 @@ function StudioRewardsPage() {
                       <td>{formatDate(member.member_since)}</td>
                       <td>{formatDate(member.last_reward_date)}</td>
                       <td>
-                        <button
-                          className="button button-outline"
-                          onClick={() => void grantToMember(member)}
-                          type="button"
-                        >
+                        <Button onClick={() => void grantToMember(member)} variant="secondary">
                           Reward
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -362,7 +373,7 @@ function StudioRewardsPage() {
               </table>
             </div>
           )}
-        </div>
+        </FormSection>
       </div>
     </section>
   )

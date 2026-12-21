@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import {
+  ActionBar,
+  Button,
+  FormField,
+  FormSection,
+  Input,
+  Switch,
+} from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import type { StudioSiteSettings } from '../features/site/siteSettingsApi'
@@ -93,102 +101,95 @@ function StudioSettingsPage() {
       {error && <p className="studio-form-error" role="alert">{error}</p>}
 
       {settings && (
-        <form className="studio-settings-form" onSubmit={(event) => void handleSubmit(event)}>
-          <fieldset>
-            <legend>Site identity</legend>
-            <label>
-              Site name
-              <input
-                maxLength={120}
-                onChange={(event) => update('site_name', event.target.value)}
-                required
-                type="text"
-                value={settings.site_name}
-              />
-            </label>
-            <label>
-              Tagline
-              <input
-                maxLength={200}
-                onChange={(event) => update('tagline', event.target.value)}
-                type="text"
-                value={settings.tagline}
-              />
-            </label>
-          </fieldset>
+        <form
+          className="studio-settings-form studio-form-stack"
+          noValidate
+          onSubmit={(event) => void handleSubmit(event)}
+        >
+          <FormSection title="Site identity">
+            <div className="studio-form-grid">
+              <FormField label="Site name" required>
+                <Input
+                  maxLength={120}
+                  onChange={(event) => update('site_name', event.target.value)}
+                  required
+                  type="text"
+                  value={settings.site_name}
+                />
+              </FormField>
+              <FormField label="Tagline">
+                <Input
+                  maxLength={200}
+                  onChange={(event) => update('tagline', event.target.value)}
+                  type="text"
+                  value={settings.tagline}
+                />
+              </FormField>
+            </div>
+          </FormSection>
 
-          <fieldset>
-            <legend>Feature switches</legend>
-            <label className="studio-toggle-row">
-              <input
-                checked={settings.events_enabled}
-                onChange={(event) => update('events_enabled', event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                <strong>Events</strong>
-                <small>When off, events are hidden and new ticket sales stop. Existing tickets still open.</small>
-              </span>
-            </label>
-            <label className="studio-toggle-row">
-              <input
-                checked={settings.shop_enabled}
-                onChange={(event) => update('shop_enabled', event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                <strong>Shop</strong>
-                <small>When off, the shop is hidden and new checkout stops. Existing orders stay viewable.</small>
-              </span>
-            </label>
-          </fieldset>
+          <FormSection
+            description="Turn a feature off to hide it publicly and stop new purchases. Existing records stay available."
+            title="Feature switches"
+          >
+            <Switch
+              checked={settings.events_enabled}
+              description="When off, events are hidden and new ticket sales stop. Existing tickets still open."
+              label="Events"
+              onChange={(checked) => update('events_enabled', checked)}
+            />
+            <Switch
+              checked={settings.shop_enabled}
+              description="When off, the shop is hidden and new checkout stops. Existing orders stay viewable."
+              label="Shop"
+              onChange={(checked) => update('shop_enabled', checked)}
+            />
+          </FormSection>
 
-          <fieldset>
-            <legend>Announcement banner</legend>
-            <label className="studio-toggle-row">
-              <input
-                checked={settings.announcement_enabled}
-                onChange={(event) => update('announcement_enabled', event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                <strong>Show banner</strong>
-                <small>Visitors can dismiss the banner; it stays hidden for them.</small>
-              </span>
-            </label>
-            <label>
-              Banner text
-              <input
-                maxLength={300}
-                onChange={(event) => update('announcement_text', event.target.value)}
-                type="text"
-                value={settings.announcement_text}
-              />
-            </label>
-            <label>
-              Banner link (optional)
-              <input
-                maxLength={500}
-                onChange={(event) => update('announcement_link', event.target.value)}
-                placeholder="/articles or https://…"
-                type="text"
-                value={settings.announcement_link}
-              />
-            </label>
-            <label>
-              End date and time (optional, East Africa Time)
-              <input
-                onChange={(event) => update('announcement_end_at', toUtcIso(event.target.value))}
-                type="datetime-local"
-                value={toLocalInput(settings.announcement_end_at)}
-              />
-            </label>
-          </fieldset>
+          <FormSection title="Announcement banner">
+            <Switch
+              checked={settings.announcement_enabled}
+              description="Visitors can dismiss the banner; it stays hidden for them."
+              label="Show banner"
+              onChange={(checked) => update('announcement_enabled', checked)}
+            />
+            <div className="studio-form-grid">
+              <FormField label="Banner text" wide>
+                <Input
+                  maxLength={300}
+                  onChange={(event) => update('announcement_text', event.target.value)}
+                  type="text"
+                  value={settings.announcement_text}
+                />
+              </FormField>
+              <FormField label="Banner link (optional)">
+                <Input
+                  maxLength={500}
+                  onChange={(event) => update('announcement_link', event.target.value)}
+                  placeholder="/articles or https://…"
+                  type="text"
+                  value={settings.announcement_link}
+                />
+              </FormField>
+              <FormField
+                hint="Shown in East Africa Time (Nairobi). Leave blank to keep the banner visible until you turn it off."
+                label="End date and time (optional, East Africa Time)"
+              >
+                <Input
+                  onChange={(event) => update('announcement_end_at', toUtcIso(event.target.value))}
+                  type="datetime-local"
+                  value={toLocalInput(settings.announcement_end_at)}
+                />
+              </FormField>
+            </div>
+          </FormSection>
 
           {savedMessage && <p className="studio-form-success" role="status">{savedMessage}</p>}
-          <button className="button button-primary" disabled={saving} type="submit">
-            {saving ? 'Saving…' : 'Save settings'}
-          </button>
+          <ActionBar>
+            <Button loading={saving} type="submit">
+              {saving ? 'Saving…' : 'Save settings'}
+            </Button>
+          </ActionBar>
         </form>
       )}
     </section>

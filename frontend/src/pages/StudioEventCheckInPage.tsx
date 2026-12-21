@@ -2,6 +2,12 @@ import { ArrowLeft, Download, Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import {
+  Button,
+  FormField,
+  FormSection,
+  Input,
+} from '../components/ui/StudioForm'
 import { ApiError, getJson, postJson } from '../features/auth/apiClient'
 import { usePageMeta } from '../hooks/usePageMeta'
 
@@ -93,7 +99,7 @@ function StudioEventCheckInPage() {
   }
 
   return (
-    <section aria-labelledby="studio-checkin-title" className="studio-section-page">
+    <section aria-labelledby="studio-checkin-title" className="studio-section-page studio-form-page">
       <Link className="studio-secondary-action" to="/studio/events">
         <ArrowLeft aria-hidden="true" size={15} /> Back to events
       </Link>
@@ -103,79 +109,90 @@ function StudioEventCheckInPage() {
         <p>Type or paste a ticket code to check in an attendee. Codes can be scanned with a keyboard scanner too.</p>
       </header>
 
-      <form className="studio-reward-form" onSubmit={(event) => void handleCheckIn(event)}>
-        <label>
-          Ticket code
-          <input
-            autoComplete="off"
-            onChange={(event) => setCode(event.target.value)}
-            placeholder="Paste or type the ticket code"
-            value={code}
-          />
-        </label>
-        <button className="button button-primary" disabled={checking} type="submit">
-          {checking ? 'Checking in…' : 'Check in ticket'}
-        </button>
-      </form>
-      {result && (
-        <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'community-owner-success' : 'community-owner-error'}>
-          {result.text}
-        </p>
-      )}
+      <FormSection
+        description="Check in one attendee at a time. The code is checked as soon as you submit."
+        title="Check in a ticket"
+      >
+        <form noValidate onSubmit={(event) => void handleCheckIn(event)}>
+          <FormField label="Ticket code" wide>
+            <Input
+              autoComplete="off"
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="Paste or type the ticket code"
+              value={code}
+            />
+          </FormField>
+          <Button loading={checking} type="submit">
+            {checking ? 'Checking in…' : 'Check in ticket'}
+          </Button>
+        </form>
+        {result && (
+          <p
+            className={result.ok ? 'studio-form-success' : 'studio-form-error'}
+            role={result.ok ? 'status' : 'alert'}
+          >
+            {result.text}
+          </p>
+        )}
+      </FormSection>
 
-      <div className="finance-tx-filters" style={{ marginTop: 24 }}>
+      <FormSection title="Attendee list">
         <form
-          className="finance-tx-filters"
+          className="studio-checkin-search"
           onSubmit={(event) => {
             event.preventDefault()
             setAppliedSearch(search.trim())
           }}
         >
-          <label>
-            Search attendees
-            <input onChange={(event) => setSearch(event.target.value)} value={search} />
-          </label>
-          <button className="button button-outline" type="submit">
+          <FormField label="Search attendees">
+            <Input
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Name, email or code"
+              type="search"
+              value={search}
+            />
+          </FormField>
+          <Button type="submit" variant="secondary">
             <Search aria-hidden="true" size={14} /> Search
-          </button>
+          </Button>
+          <a
+            className="studio-form-button is-secondary"
+            href={`/api/v1/studio/events/${id}/attendees/?format=csv&search=${encodeURIComponent(appliedSearch)}`}
+          >
+            <Download aria-hidden="true" size={14} /> Export CSV
+          </a>
         </form>
-        <a
-          className="button button-outline"
-          href={`/api/v1/studio/events/${id}/attendees/?format=csv&search=${encodeURIComponent(appliedSearch)}`}
-        >
-          <Download aria-hidden="true" size={14} /> Export CSV
-        </a>
-      </div>
 
-      {loading && <p role="status">Loading attendees…</p>}
-      {error && <p role="alert" className="community-owner-error">{error}</p>}
-      {!loading && !error && attendees.length === 0 && (
-        <p className="community-owner-note">No attendees match yet.</p>
-      )}
-      {attendees.length > 0 && (
-        <div className="studio-data-table-wrap">
-          <table className="studio-data-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Attendee</th>
-                <th>Ticket type</th>
-                <th>Checked in</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attendees.map((attendee) => (
-                <tr key={attendee.id}>
-                  <td><code>{attendee.code}</code></td>
-                  <td>{attendee.holder_name}</td>
-                  <td>{attendee.ticket_type}</td>
-                  <td>{attendee.checked_in_at ? formatWhen(attendee.checked_in_at) : 'Not yet'}</td>
+        {loading && <p role="status">Loading attendees…</p>}
+        {error && <p role="alert" className="studio-form-error">{error}</p>}
+        {!loading && !error && attendees.length === 0 && (
+          <p className="studio-form-hint">No attendees match yet.</p>
+        )}
+        {attendees.length > 0 && (
+          <div className="studio-data-table-wrap">
+            <table className="studio-data-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Attendee</th>
+                  <th>Ticket type</th>
+                  <th>Checked in</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {attendees.map((attendee) => (
+                  <tr key={attendee.id}>
+                    <td><code>{attendee.code}</code></td>
+                    <td>{attendee.holder_name}</td>
+                    <td>{attendee.ticket_type}</td>
+                    <td>{attendee.checked_in_at ? formatWhen(attendee.checked_in_at) : 'Not yet'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </FormSection>
     </section>
   )
 }
