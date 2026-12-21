@@ -36,6 +36,10 @@
   transform: scale(0.97);
 }
 
+.account-panel[hidden] {
+  display: none !important;
+}
+
 .account-bottom-bar {
   display: none;
 }
@@ -105,6 +109,7 @@
   font-size: 0.95rem;
   font-weight: 600;
   text-align: left;
+  text-decoration: none;
 }
 
 .account-more-item.is-active {
@@ -115,21 +120,108 @@
   background: var(--color-lavender-hover);
 }
 
+/* Reader home cards */
+.account-home-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.account-home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.15rem;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: var(--color-white);
+  box-shadow: 0 4px 14px rgb(64 32 68 / 6%);
+}
+
+.account-home-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-plum);
+}
+
+.account-home-card p {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.account-home-card-strong {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.account-home-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--color-lavender);
+  color: var(--color-plum);
+}
+
+.account-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.account-home-card .button {
+  min-height: 44px;
+}
+
+.account-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.account-divider::before,
+.account-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.account-forgot-link {
+  margin: 0;
+  text-align: right;
+  font-size: 0.88rem;
+}
+
+.auth-layout-short {
+  max-width: 480px;
+  margin-inline: auto;
+}
+
 @media (max-width: 639px) {
   .account-top-tabs {
     display: none;
   }
 
-  .reader-account-sections > .account-panel {
-    display: none;
-  }
-
-  .reader-account-sections > .account-panel.account-tab-active {
-    display: block;
-  }
-
   .reader-account-page {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .account-home-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .account-home-card {
+    padding: 1rem;
   }
 
   .account-bottom-bar {
@@ -139,7 +231,7 @@
     left: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0.3rem 0.2rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--color-line);
     background: var(--color-white);

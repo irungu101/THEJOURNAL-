@@ -1,19 +1,22 @@
 import {
   ArrowRight,
+  Bell,
   BookOpen,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Gift,
+  Home,
   LogOut,
   MoreHorizontal,
   Package,
+  Settings,
   Ticket,
   UserRound,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
@@ -29,16 +32,16 @@ import {
   membershipStatusLabel,
 } from '../features/memberships/membershipUtils'
 import type {
-  ReaderMembership,
   ReaderArticlePurchase,
+  ReaderMembership,
   ReaderPaymentTransaction,
 } from '../features/memberships/membershipTypes'
 import { useReaderProductOrders } from '../features/products/productQueries'
 import { useReaderTicketOrders } from '../features/events/eventQueries'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
+import { RewardsPanel } from '../features/rewards/RewardsPanel'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
-import { ShopOrdersList } from '../features/cart/ShopOrdersList'
-import { RewardsPanel } from '../features/rewards/RewardsPanel'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -46,7 +49,26 @@ function errorMessage(error: unknown) {
     : 'This account information is temporarily unavailable.'
 }
 
+function daysLeft(periodEnd: string | null): number | null {
+  if (!periodEnd) return null
+  const end = new Date(periodEnd).getTime()
+  if (Number.isNaN(end)) return null
+  return Math.max(0, Math.ceil((end - Date.now()) / (24 * 60 * 60 * 1000)))
+}
+
+function QueryError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div className="reader-query-error" role="alert">
+      <p>{errorMessage(error)}</p>
+      <button className="button button-outline" onClick={onRetry} type="button">
+        Try again
+      </button>
+    </div>
+  )
+}
+
 function MembershipCard({ membership }: { membership: ReaderMembership }) {
+  const remaining = daysLeft(membership.periodEnd)
   return (
     <article className="reader-record-card">
       <div className="reader-record-heading">
@@ -59,15 +81,13 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
         <span
           className={`reader-record-status${membership.isCurrentlyActive ? ' reader-record-status-active' : ''}`}
         >
-          {membership.isCurrentlyActive
-            ? 'Active'
-            : membershipStatusLabel(membership.status)}
+          {membership.isCurrentlyActive ? 'Active' : membershipStatusLabel(membership.status)}
         </span>
       </div>
-      <p>{membership.plan.description || 'No plan description is available.'}</p>
+      {membership.plan.description && <p>{membership.plan.description}</p>}
       <dl className="reader-record-details">
         <div>
-          <dt>Plan</dt>
+          <dt>Price</dt>
           <dd>
             {formatMembershipAmount(membership.plan.price, membership.plan.currency)}
             {' · '}
@@ -75,20 +95,22 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
           </dd>
         </div>
         <div>
-          <dt>{membership.isCurrentlyActive ? 'Expires' : 'Period'}</dt>
+          <dt>{membership.isCurrentlyActive ? 'Renews or ends' : 'Period'}</dt>
           <dd>
             {membership.isCurrentlyActive
               ? formatMembershipDate(membership.periodEnd)
               : `${membership.periodStart ? formatMembershipDate(membership.periodStart) : 'Not started'} – ${formatMembershipDate(membership.periodEnd)}`}
           </dd>
         </div>
+        {membership.isCurrentlyActive && remaining !== null && (
+          <div>
+            <dt>Days left</dt>
+            <dd>{remaining === 0 ? 'Ends today' : `${remaining} day${remaining === 1 ? '' : 's'}`}</dd>
+          </div>
+        )}
         <div>
-          <dt>Access</dt>
-          <dd>
-            {membership.isCurrentlyActive
-              ? 'The publication confirms this membership is active.'
-              : 'This membership is not currently active.'}
-          </dd>
+          <dt>Status</dt>
+          <dd>{membership.isCurrentlyActive ? 'Active now' : 'Not active right now'}</dd>
         </div>
       </dl>
       {membership.plan.benefits.length > 0 && (
@@ -103,25 +125,22 @@ function MembershipCard({ membership }: { membership: ReaderMembership }) {
 }
 
 function transactionDescription(transaction: ReaderPaymentTransaction) {
-  if (transaction.relatedMembershipPlan) {
-    return `Membership: ${transaction.relatedMembershipPlan.name}`
-  }
-  if (transaction.relatedPurchaseId) {
-    return `Article purchase #${transaction.relatedPurchaseId}`
-  }
-  if (transaction.relatedArticleId) {
-    return `Article #${transaction.relatedArticleId}`
-  }
-  return transaction.transactionType
-    .toLowerCase()
-    .replaceAll('_', ' ')
+  if (transaction.relatedMembershipPlan) return `Membership: ${transaction.relatedMembershipPlan.name}`
+  if (transaction.relatedPurchaseId) return `Article purchase #${transaction.relatedPurchaseId}`
+  if (transaction.relatedArticleId) return `Article #${transaction.relatedArticleId}`
+  return transaction.transactionType.toLowerCase().replaceAll('_', ' ')
 }
 
-function TransactionCard({
-  transaction,
-}: {
-  transaction: ReaderPaymentTransaction
-}) {
+function transactionStatusLabel(status: string) {
+  if (status === 'PENDING') return 'Confirming'
+  if (status === 'SUCCESSFUL') return 'Paid'
+  if (status === 'MISMATCH') return 'Held for review'
+  if (status === 'ABANDONED') return 'Abandoned'
+  if (status === 'REFUNDED') return 'Reversed'
+  return status.charAt(0) + status.slice(1).toLowerCase()
+}
+
+function TransactionCard({ transaction }: { transaction: ReaderPaymentTransaction }) {
   return (
     <article className="reader-record-card reader-transaction-card">
       <div className="reader-record-heading">
@@ -129,16 +148,14 @@ function TransactionCard({
           <span className="eyebrow">{transactionDescription(transaction)}</span>
           <h3>{formatMembershipAmount(transaction.amount, transaction.currency)}</h3>
         </div>
-        <span className="reader-record-status">
-          {membershipStatusLabel(transaction.status)}
+        <span className={`reader-record-status is-${transaction.status.toLowerCase()}`}>
+          {transactionStatusLabel(transaction.status)}
         </span>
       </div>
       <dl className="reader-record-details">
         <div>
-          <dt>Reference</dt>
-          <dd>
-            <code>{transaction.internalReference}</code>
-          </dd>
+          <dt>Receipt reference</dt>
+          <dd><code>{transaction.internalReference}</code></dd>
         </div>
         <div>
           <dt>Started</dt>
@@ -166,12 +183,14 @@ function PurchaseCard({ purchase }: { purchase: ReaderArticlePurchase }) {
     <article className="reader-record-card">
       <div className="reader-record-heading">
         <div>
-          <span className="eyebrow">Article purchase</span>
-          <h3>{purchase.articleTitle}</h3>
+          <span className="eyebrow">Article</span>
+          <h3>
+            <Link className="text-link" to={`/articles/${encodeURIComponent(purchase.articleSlug)}`}>
+              {purchase.articleTitle}
+            </Link>
+          </h3>
         </div>
-        <span className="reader-record-status">
-          {membershipStatusLabel(purchase.status)}
-        </span>
+        <span className="reader-record-status">{membershipStatusLabel(purchase.status)}</span>
       </div>
       <dl className="reader-record-details">
         <div>
@@ -179,62 +198,57 @@ function PurchaseCard({ purchase }: { purchase: ReaderArticlePurchase }) {
           <dd>{formatMembershipAmount(purchase.amount, purchase.currency)}</dd>
         </div>
         <div>
-          <dt>Purchase date</dt>
+          <dt>Bought</dt>
           <dd>{formatMembershipDate(purchase.purchasedAt || purchase.createdAt)}</dd>
         </div>
         <div>
-          <dt>Access period</dt>
-          <dd>
-            {purchase.expiresAt
-              ? `Until ${formatMembershipDate(purchase.expiresAt)}`
-              : 'Lifetime'}
-          </dd>
+          <dt>Access</dt>
+          <dd>{purchase.expiresAt ? `Until ${formatMembershipDate(purchase.expiresAt)}` : 'Lifetime'}</dd>
         </div>
         {purchase.isComplimentary && (
           <div>
             <dt>Source</dt>
-            <dd>Complimentary access from the publication</dd>
+            <dd>Gift from the publication</dd>
           </div>
         )}
         <div>
           <dt>Reference</dt>
-          <dd>
-            <code>{purchase.transactionReference}</code>
-          </dd>
+          <dd><code>{purchase.transactionReference}</code></dd>
         </div>
       </dl>
     </article>
   )
 }
 
-interface AccountTab {
+interface NavTab {
   id: string
   label: string
   shortLabel: string
   icon: LucideIcon
 }
 
-const accountTabs: AccountTab[] = [
+const primaryTabs: NavTab[] = [
+  { id: 'home', label: 'Account home', shortLabel: 'Home', icon: Home },
   { id: 'library', label: 'My library', shortLabel: 'Library', icon: BookOpen },
-  { id: 'orders', label: 'Orders', shortLabel: 'Orders', icon: Package },
-  { id: 'tickets', label: 'Tickets', shortLabel: 'Tickets', icon: Ticket },
-  { id: 'rewards', label: 'Rewards', shortLabel: 'Rewards', icon: Gift },
-  { id: 'account', label: 'Account', shortLabel: 'Account', icon: UserRound },
-]
-
-const moreTabs: AccountTab[] = [
   { id: 'pass', label: 'My pass', shortLabel: 'Pass', icon: CreditCard },
-  { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: CreditCard },
+  { id: 'rewards', label: 'My rewards', shortLabel: 'Rewards', icon: Gift },
 ]
 
-const allTabIds = [...accountTabs, ...moreTabs].map((tab) => tab.id)
+const moreTabIds = ['orders', 'tickets', 'payments', 'settings']
 
 function ReaderAccountPage() {
   const { logout, user } = useAuth()
+  const { eventsEnabled, shopEnabled } = useSiteSettings()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const requestedTab = searchParams.get('tab') ?? 'library'
-  const activeTab = allTabIds.includes(requestedTab) ? requestedTab : 'library'
+  const requestedTab = searchParams.get('tab') ?? 'home'
+  const allowedTabs = useMemo(() => {
+    const tabs = ['home', 'library', 'pass', 'rewards', 'payments', 'settings']
+    if (shopEnabled) tabs.push('orders')
+    if (eventsEnabled) tabs.push('tickets')
+    return tabs
+  }, [eventsEnabled, shopEnabled])
+  const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : 'home'
   const [moreOpen, setMoreOpen] = useState(false)
   const scrollMemory = useRef<Record<string, number>>({})
   const previousTab = useRef(activeTab)
@@ -249,13 +263,16 @@ function ReaderAccountPage() {
   const purchasesQuery = useReaderPurchases(readerId, purchasePage)
   const transactionsQuery = useReaderTransactions(readerId, transactionPage)
   const entitlementsQuery = useReaderEntitlements(readerId)
-  const productOrdersQuery = useReaderProductOrders(readerId, productOrderPage)
-  const ticketOrdersQuery = useReaderTicketOrders(readerId, ticketOrderPage)
+  const productOrdersQuery = useReaderProductOrders(shopEnabled ? readerId : undefined, productOrderPage)
+  const ticketOrdersQuery = useReaderTicketOrders(eventsEnabled ? readerId : undefined, ticketOrderPage)
   const activeEntitlementCount =
     entitlementsQuery.data?.results.filter(
-      (entitlement) =>
-        entitlement.status === 'ACTIVE' && entitlement.isActiveAt,
+      (entitlement) => entitlement.status === 'ACTIVE' && entitlement.isActiveAt,
     ).length ?? 0
+  const activeMembership =
+    membershipsQuery.data?.results.find((membership) => membership.isCurrentlyActive) ?? null
+  const passDaysLeft = activeMembership ? daysLeft(activeMembership.periodEnd) : null
+  const moreActive = moreTabIds.includes(activeTab)
 
   useEffect(() => {
     if (previousTab.current !== activeTab) {
@@ -288,392 +305,442 @@ function ReaderAccountPage() {
     }
   }
 
-  if (!user) {
-    return <Navigate replace to="/login" />
-  }
+  if (!user) return <Navigate replace to="/login" />
 
   if (user.role !== 'READER') {
     return (
       <section className="account-page membership-return-page">
         <div className="membership-return-panel">
           <h1>Reader account only</h1>
-          <p>
-            Memberships and article purchases are available from a reader
-            account. This account does not have access to reader records.
-          </p>
+          <p>Memberships and article purchases are available from a reader account.</p>
           <Link className="text-link" to="/">
-            Return to the publication
+            Return to the journal
           </Link>
         </div>
       </section>
     )
   }
 
+  const displayHandle = user.username ? `@${user.username}` : user.displayName
+
+  const moreItems: Array<{ id: string; label: string; icon: LucideIcon; link?: string; onClick?: () => void }> = []
+  if (shopEnabled) moreItems.push({ id: 'orders', label: 'My orders', icon: Package })
+  if (eventsEnabled) moreItems.push({ id: 'tickets', label: 'My tickets', icon: Ticket })
+  moreItems.push({ id: 'payments', label: 'My payments', icon: CreditCard })
+  moreItems.push({ id: 'notifications', label: 'Notifications', icon: Bell, link: '/notifications' })
+  moreItems.push({ id: 'settings', label: 'Account settings', icon: Settings })
+  moreItems.push({ id: 'logout', label: 'Log out', icon: LogOut, onClick: () => void handleLogout() })
+
   return (
-    <section
-      aria-labelledby="reader-account-title"
-      className="account-page reader-account-page"
-    >
+    <section aria-labelledby="reader-account-title" className="account-page reader-account-page">
       <div className="reader-account-content">
         <header className="reader-account-heading">
-          <span className="eyebrow">The readers’ desk</span>
-          <h1 id="reader-account-title">Welcome, {user.displayName}.</h1>
-          <p>
-            Review your publication memberships and payment history. Reading
-            access is determined by the publication’s server.
-          </p>
+          <span className="eyebrow">Your reader account</span>
+          <h1 id="reader-account-title">Welcome, {displayHandle}.</h1>
+          <p>Your reading, pass, orders and rewards in one place.</p>
         </header>
 
-        <section
-          aria-label="Reader account status"
-          className="reader-account-status"
-        >
-          <div>
-            <span className="reader-account-status-label">Reader account</span>
-            <h2>{user.displayName}</h2>
-            <p>{user.email}</p>
-            <p className="reader-account-status-note">
-              Account role: {user.role}. Joined{' '}
-              {new Date(user.createdAt).toLocaleDateString()}.
-            </p>
-          </div>
-          <button
-            className="button button-outline"
-            onClick={() => void handleLogout()}
-            type="button"
-          >
-            Log out <LogOut size={15} aria-hidden="true" />
-          </button>
-        </section>
-
-        {logoutError && (
-          <p className="account-notice" role="alert">
-            {logoutError}
-          </p>
-        )}
-
-        <nav aria-label="Account sections" className="account-top-tabs">
-          {[...accountTabs, ...moreTabs].map((tab) => (
+        <div className="reader-account-menu-row">
+          <nav aria-label="Account menu" className="account-top-tabs">
+            {primaryTabs.map((tab) => (
+              <button
+                aria-current={activeTab === tab.id ? 'page' : undefined}
+                className={`account-top-tab${activeTab === tab.id ? ' is-active' : ''}`}
+                key={tab.id}
+                onClick={() => selectTab(tab.id)}
+                type="button"
+              >
+                {tab.label}
+              </button>
+            ))}
             <button
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-              className={`account-top-tab${activeTab === tab.id ? ' is-active' : ''}`}
-              key={tab.id}
-              onClick={() => selectTab(tab.id)}
+              aria-expanded={moreOpen}
+              className={`account-top-tab${moreActive ? ' is-active' : ''}`}
+              onClick={() => setMoreOpen(true)}
               type="button"
             >
-              {tab.label}
+              More
             </button>
-          ))}
-        </nav>
+          </nav>
+        </div>
 
-        <div className="reader-account-sections" data-active-tab={activeTab}>
+        {logoutError && <p className="account-notice" role="alert">{logoutError}</p>}
+
+        <div className="reader-account-sections">
+          {/* Home */}
           <section
-            aria-labelledby="reader-memberships-title"
-            className={`account-panel${activeTab === 'pass' ? ' account-tab-active' : ''}`}
-            data-tab="pass"
-            id="memberships"
+            aria-labelledby="account-home-title"
+            className="account-panel account-home-panel"
+            hidden={activeTab !== 'home'}
+            id="account-home"
           >
-            <span className="eyebrow">Reader account</span>
-            <div className="reader-section-heading">
-              <h2 id="reader-memberships-title">My pass</h2>
-              <Link className="text-link" to="/membership">
-                View plans <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-            {membershipsQuery.isPending && (
-              <p role="status">Loading your memberships…</p>
-            )}
-            {membershipsQuery.isError && (
-              <div className="reader-query-error" role="alert">
-                <p>{errorMessage(membershipsQuery.error)}</p>
-                <button
-                  className="button button-outline"
-                  onClick={() => void membershipsQuery.refetch()}
-                  type="button"
-                >
-                  Try again
+            <h2 id="account-home-title" className="sr-only">Overview</h2>
+            <div className="account-home-cards">
+              <article className="account-home-card">
+                <span className="account-home-icon" aria-hidden="true"><BookOpen size={22} /></span>
+                <h2>My library</h2>
+                <p>
+                  {purchasesQuery.data
+                    ? purchasesQuery.data.count > 0
+                      ? `${purchasesQuery.data.count} article${purchasesQuery.data.count === 1 ? '' : 's'} unlocked.`
+                      : 'Stories you buy will appear here.'
+                    : 'Loading your library…'}
+                </p>
+                <button className="button button-outline" onClick={() => selectTab('library')} type="button">
+                  Open library <ArrowRight size={14} aria-hidden="true" />
                 </button>
-              </div>
-            )}
-            {membershipsQuery.isSuccess
-              && membershipsQuery.data.count === 0 && (
-                <div className="reader-empty-state">
-                  <p>You do not have a membership yet.</p>
-                  <Link className="text-link" to="/membership">
-                    Explore membership options <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
-                </div>
-              )}
-            {membershipsQuery.isSuccess
-              && membershipsQuery.data.results.length > 0 && (
-                <>
-                  <div className="reader-record-list">
-                    {membershipsQuery.data.results.map((membership) => (
-                      <MembershipCard key={membership.id} membership={membership} />
-                    ))}
+              </article>
+
+              <article className="account-home-card">
+                <span className="account-home-icon" aria-hidden="true"><CreditCard size={22} /></span>
+                <h2>My pass</h2>
+                {activeMembership ? (
+                  <>
+                    <p className="account-home-card-strong">{activeMembership.plan.name} · Active</p>
+                    <p>
+                      {passDaysLeft === null
+                        ? 'Your pass is active.'
+                        : passDaysLeft === 0
+                          ? 'Your pass ends today.'
+                          : `${passDaysLeft} day${passDaysLeft === 1 ? '' : 's'} left.`}
+                    </p>
+                    <div className="account-home-actions">
+                      <Link className="button button-primary" to="/membership">
+                        Renew <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                      <button className="button button-outline" onClick={() => selectTab('pass')} type="button">
+                        View pass
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p>You do not have an active pass yet.</p>
+                    <Link className="button button-primary" to="/membership">
+                      View plans <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </>
+                )}
+              </article>
+
+              {(shopEnabled || eventsEnabled) && (
+                <article className="account-home-card">
+                  <span className="account-home-icon" aria-hidden="true"><Package size={22} /></span>
+                  <h2>My orders and tickets</h2>
+                  {shopEnabled && (
+                    <p>
+                      {productOrdersQuery.data
+                        ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}.`
+                        : 'Loading your orders…'}
+                    </p>
+                  )}
+                  {eventsEnabled && (
+                    <p>
+                      {ticketOrdersQuery.data
+                        ? `${ticketOrdersQuery.data.count} event ticket order${ticketOrdersQuery.data.count === 1 ? '' : 's'}.`
+                        : 'Loading your tickets…'}
+                    </p>
+                  )}
+                  <div className="account-home-actions">
+                    {shopEnabled && (
+                      <button className="button button-outline" onClick={() => selectTab('orders')} type="button">
+                        View orders
+                      </button>
+                    )}
+                    {eventsEnabled && (
+                      <button className="button button-outline" onClick={() => selectTab('tickets')} type="button">
+                        View tickets
+                      </button>
+                    )}
                   </div>
-                  <div className="reader-pagination" aria-label="Membership pages">
-                    <span>Page {membershipPage}</span>
-                    <button
-                      aria-label="Previous membership page"
-                      disabled={!membershipsQuery.data.previous}
-                      onClick={() => setMembershipPage((page) => Math.max(1, page - 1))}
-                      type="button"
-                    >
-                      <ChevronLeft size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      aria-label="Next membership page"
-                      disabled={!membershipsQuery.data.next}
-                      onClick={() => setMembershipPage((page) => page + 1)}
-                      type="button"
-                    >
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </>
+                </article>
               )}
-            {entitlementsQuery.isSuccess && (
-              <p className="reader-entitlement-summary">
-                  The publication currently reports {activeEntitlementCount}{' '}
-                active reading access record
-                  {activeEntitlementCount === 1 ? '' : 's'}
-                on this page.
-              </p>
-            )}
-            {entitlementsQuery.isError && (
-              <p className="reader-query-note" role="status">
-                Reading access details are temporarily unavailable.
-              </p>
-            )}
+
+              <article className="account-home-card">
+                <span className="account-home-icon" aria-hidden="true"><Gift size={22} /></span>
+                <h2>My rewards</h2>
+                <p>Pass days, article credits and gift codes from the publication.</p>
+                <button className="button button-outline" onClick={() => selectTab('rewards')} type="button">
+                  Open rewards <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </article>
+
+              <article className="account-home-card">
+                <span className="account-home-icon" aria-hidden="true"><UserRound size={22} /></span>
+                <h2>Community</h2>
+                <p>Talk with the creator and other readers in the members’ room.</p>
+                <Link className="button button-outline" to="/community">
+                  Open community <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </article>
+            </div>
           </section>
 
+          {/* Library */}
           <section
             aria-labelledby="reader-purchases-title"
-            className={`account-panel${activeTab === 'library' ? ' account-tab-active' : ''}`}
-            data-tab="library"
+            className="account-panel"
+            hidden={activeTab !== 'library'}
             id="purchases"
           >
             <span className="eyebrow">Reading</span>
-            <h2 id="reader-purchases-title">Article purchases</h2>
-            {purchasesQuery.isPending && (
-              <p role="status">Loading your article purchases…</p>
-            )}
+            <h2 id="reader-purchases-title">My library</h2>
+            {purchasesQuery.isPending && <p role="status">Loading your library…</p>}
             {purchasesQuery.isError && (
-              <div className="reader-query-error" role="alert">
-                <p>{errorMessage(purchasesQuery.error)}</p>
-                <button
-                  className="button button-outline"
-                  onClick={() => void purchasesQuery.refetch()}
-                  type="button"
-                >
-                  Try again
-                </button>
+              <QueryError error={purchasesQuery.error} onRetry={() => void purchasesQuery.refetch()} />
+            )}
+            {purchasesQuery.isSuccess && purchasesQuery.data.count === 0 && (
+              <div className="reader-empty-state">
+                <p>You have not unlocked any articles yet.</p>
+                <Link className="button button-outline" to="/articles">
+                  Read the stories <ArrowRight size={14} aria-hidden="true" />
+                </Link>
               </div>
             )}
-            {purchasesQuery.isSuccess
-              && purchasesQuery.data.count === 0 && (
-                <p className="reader-empty-state">
-                  You do not have any recorded article purchases.
-                </p>
+            {purchasesQuery.isSuccess && purchasesQuery.data.results.length > 0 && (
+              <>
+                <div className="reader-record-list">
+                  {purchasesQuery.data.results.map((purchase) => (
+                    <PurchaseCard key={purchase.id} purchase={purchase} />
+                  ))}
+                </div>
+                <div className="reader-pagination" aria-label="Library pages">
+                  <span>Page {purchasePage}</span>
+                  <button
+                    aria-label="Previous library page"
+                    disabled={!purchasesQuery.data.previous}
+                    onClick={() => setPurchasePage((page) => Math.max(1, page - 1))}
+                    type="button"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    aria-label="Next library page"
+                    disabled={!purchasesQuery.data.next}
+                    onClick={() => setPurchasePage((page) => page + 1)}
+                    type="button"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+            {entitlementsQuery.isSuccess && activeEntitlementCount > 0 && (
+              <p className="reader-entitlement-summary">
+                Active reading access: {activeEntitlementCount}.
+              </p>
+            )}
+          </section>
+
+          {/* Pass */}
+          <section
+            aria-labelledby="reader-memberships-title"
+            className="account-panel"
+            hidden={activeTab !== 'pass'}
+            id="memberships"
+          >
+            <span className="eyebrow">Membership</span>
+            <div className="reader-section-heading">
+              <h2 id="reader-memberships-title">My pass</h2>
+              <Link className="button button-outline" to="/membership">
+                {activeMembership ? 'Renew' : 'View plans'} <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+            {membershipsQuery.isPending && <p role="status">Loading your pass…</p>}
+            {membershipsQuery.isError && (
+              <QueryError error={membershipsQuery.error} onRetry={() => void membershipsQuery.refetch()} />
+            )}
+            {membershipsQuery.isSuccess && membershipsQuery.data.count === 0 && (
+              <div className="reader-empty-state">
+                <p>You do not have a pass yet. A pass opens every story and the community.</p>
+                <Link className="button button-outline" to="/membership">
+                  See membership <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+            {membershipsQuery.isSuccess && membershipsQuery.data.results.length > 0 && (
+              <>
+                <div className="reader-record-list">
+                  {membershipsQuery.data.results.map((membership) => (
+                    <MembershipCard key={membership.id} membership={membership} />
+                  ))}
+                </div>
+                <div className="reader-pagination" aria-label="Pass pages">
+                  <span>Page {membershipPage}</span>
+                  <button
+                    aria-label="Previous pass page"
+                    disabled={!membershipsQuery.data.previous}
+                    onClick={() => setMembershipPage((page) => Math.max(1, page - 1))}
+                    type="button"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    aria-label="Next pass page"
+                    disabled={!membershipsQuery.data.next}
+                    onClick={() => setMembershipPage((page) => page + 1)}
+                    type="button"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Orders */}
+          {shopEnabled && (
+            <section
+              aria-labelledby="reader-product-orders-title"
+              className="account-panel"
+              hidden={activeTab !== 'orders'}
+              id="product-orders"
+            >
+              <span className="eyebrow">Shop</span>
+              <h2 id="reader-product-orders-title">My orders</h2>
+              {productOrdersQuery.isPending && <p role="status">Loading your orders…</p>}
+              {productOrdersQuery.isError && (
+                <QueryError error={productOrdersQuery.error} onRetry={() => void productOrdersQuery.refetch()} />
               )}
-            {purchasesQuery.isSuccess
-              && purchasesQuery.data.results.length > 0 && (
+              {productOrdersQuery.isSuccess && productOrdersQuery.data.count === 0 && (
+                <div className="reader-empty-state">
+                  <p>You have no shop orders yet.</p>
+                  <Link className="button button-outline" to="/products">
+                    Visit the shop <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+              {productOrdersQuery.isSuccess && productOrdersQuery.data.results.length > 0 && (
                 <>
                   <div className="reader-record-list">
-                    {purchasesQuery.data.results.map((purchase) => (
-                      <PurchaseCard key={purchase.id} purchase={purchase} />
+                    {productOrdersQuery.data.results.map((order) => (
+                      <article className="reader-record-card" key={order.id}>
+                        <div className="reader-record-heading">
+                          <div>
+                            <span className="eyebrow">Shop order</span>
+                            <h3>{order.productName}</h3>
+                          </div>
+                          <span className="reader-record-status">{membershipStatusLabel(order.status)}</span>
+                        </div>
+                        <dl className="reader-record-details">
+                          <div>
+                            <dt>Amount</dt>
+                            <dd>{formatMembershipAmount(order.amount, order.currency)} · Qty {order.quantity}</dd>
+                          </div>
+                          <div>
+                            <dt>Reference</dt>
+                            <dd><code>{order.transactionReference}</code></dd>
+                          </div>
+                          <div>
+                            <dt>Delivery</dt>
+                            <dd>{order.fulfilmentStatus.toLowerCase().replaceAll('_', ' ')}</dd>
+                          </div>
+                          {order.productType === 'PHYSICAL' && order.addressLine1 && (
+                            <div>
+                              <dt>Address</dt>
+                              <dd>{[order.recipientName, order.addressLine1, order.city, order.country].filter(Boolean).join(', ')}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      </article>
                     ))}
                   </div>
-                  <div className="reader-pagination" aria-label="Purchase pages">
-                    <span>Page {purchasePage}</span>
-                    <button
-                      aria-label="Previous purchase page"
-                      disabled={!purchasesQuery.data.previous}
-                      onClick={() => setPurchasePage((page) => Math.max(1, page - 1))}
-                      type="button"
-                    >
+                  <div className="reader-pagination" aria-label="Order pages">
+                    <span>Page {productOrderPage}</span>
+                    <button aria-label="Previous order page" disabled={!productOrdersQuery.data.previous} onClick={() => setProductOrderPage((page) => Math.max(1, page - 1))} type="button">
                       <ChevronLeft size={16} aria-hidden="true" />
                     </button>
-                    <button
-                      aria-label="Next purchase page"
-                      disabled={!purchasesQuery.data.next}
-                      onClick={() => setPurchasePage((page) => page + 1)}
-                      type="button"
-                    >
+                    <button aria-label="Next order page" disabled={!productOrdersQuery.data.next} onClick={() => setProductOrderPage((page) => page + 1)} type="button">
                       <ChevronRight size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </>
               )}
-          </section>
+            </section>
+          )}
 
-          <section
-            aria-labelledby="reader-product-orders-title"
-            className={`account-panel${activeTab === 'orders' ? ' account-tab-active' : ''}`}
-            data-tab="orders"
-            id="product-orders"
-          >
-            <ShopOrdersList />
-            <span className="eyebrow">Shop</span>
-            <h2 id="reader-product-orders-title">Product orders</h2>
-            {productOrdersQuery.isPending && (
-              <p role="status">Loading your product orders…</p>
-            )}
-            {productOrdersQuery.isError && (
-              <div className="reader-query-error" role="alert">
-                <p>{errorMessage(productOrdersQuery.error)}</p>
-                <button
-                  className="button button-outline"
-                  onClick={() => void productOrdersQuery.refetch()}
-                  type="button"
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-            {productOrdersQuery.isSuccess && productOrdersQuery.data.count === 0 && (
-              <p className="reader-empty-state">You have no product orders yet.</p>
-            )}
-            {productOrdersQuery.isSuccess && productOrdersQuery.data.results.length > 0 && (
-              <>
-                <div className="reader-record-list">
-                  {productOrdersQuery.data.results.map((order) => (
-                    <article className="reader-record-card" key={order.id}>
-                      <div className="reader-record-heading">
-                        <div>
-                          <span className="eyebrow">Product order</span>
-                          <h3>{order.productName}</h3>
-                        </div>
-                        <span className="reader-record-status">
-                          {membershipStatusLabel(order.status)}
-                        </span>
-                      </div>
-                      <p>
-                        <Link className="text-link" to={`/tickets/${order.id}`}>Open ticket page</Link>
-                      </p>
-                      <dl className="reader-record-details">
-                        <div>
-                          <dt>Amount</dt>
-                          <dd>{formatMembershipAmount(order.amount, order.currency)} · Qty {order.quantity}</dd>
-                        </div>
-                        <div>
-                          <dt>Reference</dt>
-                          <dd><code>{order.transactionReference}</code></dd>
-                        </div>
-                        <div>
-                          <dt>Fulfilment</dt>
-                          <dd>{order.fulfilmentStatus.toLowerCase()}</dd>
-                        </div>
-                        {order.productType === 'PHYSICAL' && order.addressLine1 && (
+          {/* Tickets */}
+          {eventsEnabled && (
+            <section
+              aria-labelledby="reader-event-tickets-title"
+              className="account-panel"
+              hidden={activeTab !== 'tickets'}
+              id="event-tickets"
+            >
+              <span className="eyebrow">Events</span>
+              <h2 id="reader-event-tickets-title">My tickets</h2>
+              {ticketOrdersQuery.isPending && <p role="status">Loading your tickets…</p>}
+              {ticketOrdersQuery.isError && (
+                <QueryError error={ticketOrdersQuery.error} onRetry={() => void ticketOrdersQuery.refetch()} />
+              )}
+              {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.count === 0 && (
+                <div className="reader-empty-state">
+                  <p>You have no event tickets yet.</p>
+                  <Link className="button button-outline" to="/events">
+                    See events <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+              {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.results.length > 0 && (
+                <>
+                  <div className="reader-record-list">
+                    {ticketOrdersQuery.data.results.map((order) => (
+                      <article className="reader-record-card" key={order.id}>
+                        <div className="reader-record-heading">
                           <div>
-                            <dt>Delivery</dt>
-                            <dd>{[order.recipientName, order.addressLine1, order.city, order.country].filter(Boolean).join(', ')}</dd>
+                            <span className="eyebrow">Event ticket</span>
+                            <h3>{order.eventTitle}</h3>
                           </div>
-                        )}
-                      </dl>
-                    </article>
-                  ))}
-                </div>
-                <div className="reader-pagination" aria-label="Product order pages">
-                  <span>Page {productOrderPage}</span>
-                  <button aria-label="Previous product order page" disabled={!productOrdersQuery.data.previous} onClick={() => setProductOrderPage((page) => Math.max(1, page - 1))} type="button">
-                    <ChevronLeft size={16} aria-hidden="true" />
-                  </button>
-                  <button aria-label="Next product order page" disabled={!productOrdersQuery.data.next} onClick={() => setProductOrderPage((page) => page + 1)} type="button">
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-
-          <section
-            aria-labelledby="reader-event-tickets-title"
-            className={`account-panel${activeTab === 'tickets' ? ' account-tab-active' : ''}`}
-            data-tab="tickets"
-            id="event-tickets"
-          >
-            <span className="eyebrow">Events</span>
-            <h2 id="reader-event-tickets-title">Event tickets</h2>
-            {ticketOrdersQuery.isPending && (
-              <p role="status">Loading your tickets…</p>
-            )}
-            {ticketOrdersQuery.isError && (
-              <div className="reader-query-error" role="alert">
-                <p>{errorMessage(ticketOrdersQuery.error)}</p>
-                <button
-                  className="button button-outline"
-                  onClick={() => void ticketOrdersQuery.refetch()}
-                  type="button"
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-            {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.count === 0 && (
-              <p className="reader-empty-state">You have no event tickets yet.</p>
-            )}
-            {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.results.length > 0 && (
-              <>
-                <div className="reader-record-list">
-                  {ticketOrdersQuery.data.results.map((order) => (
-                    <article className="reader-record-card" key={order.id}>
-                      <div className="reader-record-heading">
-                        <div>
-                          <span className="eyebrow">Event ticket</span>
-                          <h3>{order.eventTitle}</h3>
+                          <span className="reader-record-status">{membershipStatusLabel(order.status)}</span>
                         </div>
-                        <span className="reader-record-status">
-                          {membershipStatusLabel(order.status)}
-                        </span>
-                      </div>
-                      <dl className="reader-record-details">
-                        <div>
-                          <dt>Ticket</dt>
-                          <dd>{order.ticketTypeName} · Qty {order.quantity}</dd>
-                        </div>
-                        <div>
-                          <dt>Amount</dt>
-                          <dd>{formatMembershipAmount(order.amount, order.currency)}</dd>
-                        </div>
-                        <div>
-                          <dt>Reference</dt>
-                          <dd><code>{order.transactionReference}</code></dd>
-                        </div>
-                        {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
+                        <dl className="reader-record-details">
                           <div>
-                            <dt>Ticket codes</dt>
-                            <dd>
-                              {order.tickets.map((ticket) => (
-                                <div key={ticket.id}>
-                                  <code>{ticket.code}</code> · {ticket.holderName}
-                                </div>
-                              ))}
-                            </dd>
+                            <dt>Ticket</dt>
+                            <dd>{order.ticketTypeName} · Qty {order.quantity}</dd>
                           </div>
-                        )}
-                      </dl>
-                    </article>
-                  ))}
-                </div>
-                <div className="reader-pagination" aria-label="Ticket pages">
-                  <span>Page {ticketOrderPage}</span>
-                  <button aria-label="Previous ticket page" disabled={!ticketOrdersQuery.data.previous} onClick={() => setTicketOrderPage((page) => Math.max(1, page - 1))} type="button">
-                    <ChevronLeft size={16} aria-hidden="true" />
-                  </button>
-                  <button aria-label="Next ticket page" disabled={!ticketOrdersQuery.data.next} onClick={() => setTicketOrderPage((page) => page + 1)} type="button">
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
+                          <div>
+                            <dt>Amount</dt>
+                            <dd>{formatMembershipAmount(order.amount, order.currency)}</dd>
+                          </div>
+                          <div>
+                            <dt>Reference</dt>
+                            <dd><code>{order.transactionReference}</code></dd>
+                          </div>
+                          {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
+                            <div>
+                              <dt>Ticket codes</dt>
+                              <dd>
+                                {order.tickets.map((ticket) => (
+                                  <div key={ticket.id}>
+                                    <code>{ticket.code}</code> · {ticket.holderName}
+                                  </div>
+                                ))}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="reader-pagination" aria-label="Ticket pages">
+                    <span>Page {ticketOrderPage}</span>
+                    <button aria-label="Previous ticket page" disabled={!ticketOrdersQuery.data.previous} onClick={() => setTicketOrderPage((page) => Math.max(1, page - 1))} type="button">
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </button>
+                    <button aria-label="Next ticket page" disabled={!ticketOrdersQuery.data.next} onClick={() => setTicketOrderPage((page) => page + 1)} type="button">
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
+          {/* Rewards */}
           <section
             aria-labelledby="reader-rewards-title"
-            className={`account-panel${activeTab === 'rewards' ? ' account-tab-active' : ''}`}
-            data-tab="rewards"
+            className="account-panel"
+            hidden={activeTab !== 'rewards'}
             id="rewards"
           >
             <span className="eyebrow">Rewards</span>
@@ -681,78 +748,85 @@ function ReaderAccountPage() {
             <RewardsPanel />
           </section>
 
+          {/* Payments */}
           <section
             aria-labelledby="reader-payments-title"
-            className={`account-panel${activeTab === 'account' ? ' account-tab-active' : ''}`}
-            data-tab="account"
+            className="account-panel"
+            hidden={activeTab !== 'payments'}
             id="payments"
           >
-            <span className="eyebrow">Payments</span>
-            <h2 id="reader-payments-title">Transaction history</h2>
-            {transactionsQuery.isPending && (
-              <p role="status">Loading your transactions…</p>
-            )}
+            <span className="eyebrow">Receipts</span>
+            <h2 id="reader-payments-title">My payments</h2>
+            {transactionsQuery.isPending && <p role="status">Loading your payments…</p>}
             {transactionsQuery.isError && (
-              <div className="reader-query-error" role="alert">
-                <p>{errorMessage(transactionsQuery.error)}</p>
-                <button
-                  className="button button-outline"
-                  onClick={() => void transactionsQuery.refetch()}
-                  type="button"
-                >
-                  Try again
-                </button>
+              <QueryError error={transactionsQuery.error} onRetry={() => void transactionsQuery.refetch()} />
+            )}
+            {transactionsQuery.isSuccess && transactionsQuery.data.count === 0 && (
+              <div className="reader-empty-state">
+                <p>You have no payments yet.</p>
+                <Link className="button button-outline" to="/articles">
+                  Read the stories <ArrowRight size={14} aria-hidden="true" />
+                </Link>
               </div>
             )}
-            {transactionsQuery.isSuccess
-              && transactionsQuery.data.count === 0 && (
-                <p className="reader-empty-state">
-                  You do not have any payment transactions yet.
-                </p>
-              )}
-            {transactionsQuery.isSuccess
-              && transactionsQuery.data.results.length > 0 && (
-                <>
-                  <div className="reader-record-list">
-                    {transactionsQuery.data.results.map((transaction) => (
-                      <TransactionCard
-                        key={transaction.id}
-                        transaction={transaction}
-                      />
-                    ))}
-                  </div>
-                  <div className="reader-pagination" aria-label="Transaction pages">
-                    <span>Page {transactionPage}</span>
-                    <button
-                      aria-label="Previous transaction page"
-                      disabled={!transactionsQuery.data.previous}
-                      onClick={() => setTransactionPage((page) => Math.max(1, page - 1))}
-                      type="button"
-                    >
-                      <ChevronLeft size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      aria-label="Next transaction page"
-                      disabled={!transactionsQuery.data.next}
-                      onClick={() => setTransactionPage((page) => page + 1)}
-                      type="button"
-                    >
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </>
-              )}
+            {transactionsQuery.isSuccess && transactionsQuery.data.results.length > 0 && (
+              <>
+                <div className="reader-record-list">
+                  {transactionsQuery.data.results.map((transaction) => (
+                    <TransactionCard key={transaction.id} transaction={transaction} />
+                  ))}
+                </div>
+                <div className="reader-pagination" aria-label="Payment pages">
+                  <span>Page {transactionPage}</span>
+                  <button aria-label="Previous payment page" disabled={!transactionsQuery.data.previous} onClick={() => setTransactionPage((page) => Math.max(1, page - 1))} type="button">
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button aria-label="Next payment page" disabled={!transactionsQuery.data.next} onClick={() => setTransactionPage((page) => page + 1)} type="button">
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
           </section>
 
+          {/* Settings */}
+          <section
+            aria-labelledby="reader-settings-title"
+            className="account-panel"
+            hidden={activeTab !== 'settings'}
+            id="settings"
+          >
+            <span className="eyebrow">Profile</span>
+            <h2 id="reader-settings-title">Account settings</h2>
+            <div className="reader-record-card">
+              <dl className="reader-record-details">
+                <div>
+                  <dt>Username</dt>
+                  <dd>{user.username ? `@${user.username}` : 'Not chosen yet'}</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{user.email}</dd>
+                </div>
+                <div>
+                  <dt>Joined</dt>
+                  <dd>{formatMembershipDate(user.createdAt)}</dd>
+                </div>
+              </dl>
+              <button className="button button-outline" onClick={() => void handleLogout()} type="button">
+                Log out <LogOut size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </section>
         </div>
 
         <Link className="text-link reader-account-return" to="/articles">
-          Return to the writing <ArrowRight size={15} aria-hidden="true" />
+          Read the stories <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
 
       <nav aria-label="Account tabs" className="account-bottom-bar">
-        {accountTabs.map((tab) => {
+        {primaryTabs.map((tab) => {
           const Icon = tab.icon
           return (
             <button
@@ -770,7 +844,7 @@ function ReaderAccountPage() {
         <button
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className={`account-bottom-tab${moreTabs.some((tab) => tab.id === activeTab) ? ' is-active' : ''}`}
+          className={`account-bottom-tab${moreActive ? ' is-active' : ''}`}
           onClick={() => setMoreOpen(true)}
           type="button"
         >
@@ -782,7 +856,7 @@ function ReaderAccountPage() {
       {moreOpen && (
         <div className="account-more-layer">
           <button
-            aria-label="Close more tabs"
+            aria-label="Close account menu"
             className="account-more-backdrop"
             onClick={() => setMoreOpen(false)}
             type="button"
@@ -804,31 +878,36 @@ function ReaderAccountPage() {
                 <X aria-hidden="true" size={20} />
               </button>
             </div>
-            {moreTabs.map((tab) => {
-              const Icon = tab.icon
+            {moreItems.map((item) => {
+              const Icon = item.icon
+              if (item.link) {
+                return (
+                  <Link
+                    className="account-more-item"
+                    key={item.id}
+                    onClick={() => setMoreOpen(false)}
+                    to={item.link}
+                  >
+                    <Icon aria-hidden="true" size={18} />
+                    {item.label}
+                  </Link>
+                )
+              }
               return (
                 <button
-                  className={`account-more-item${activeTab === tab.id ? ' is-active' : ''}`}
-                  key={tab.id}
-                  onClick={() => selectTab(tab.id)}
+                  className={`account-more-item${activeTab === item.id ? ' is-active' : ''}`}
+                  key={item.id}
+                  onClick={() => {
+                    if (item.onClick) item.onClick()
+                    else selectTab(item.id)
+                  }}
                   type="button"
                 >
                   <Icon aria-hidden="true" size={18} />
-                  {tab.label}
+                  {item.label}
                 </button>
               )
             })}
-            <button
-              className="account-more-item"
-              onClick={() => {
-                setMoreOpen(false)
-                void handleLogout()
-              }}
-              type="button"
-            >
-              <LogOut aria-hidden="true" size={18} />
-              Log out
-            </button>
           </div>
         </div>
       )}

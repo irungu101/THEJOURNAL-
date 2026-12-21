@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
@@ -62,5 +62,42 @@ describe('ReaderAuthPage authenticated redirects', () => {
     renderLogin(reader)
     expect(await screen.findByText('Reader account destination')).toBeInTheDocument()
     expect(screen.queryByText('Studio destination')).toBeNull()
+  })
+
+  it('returns to the page the reader came from', async () => {
+    render(
+      <AuthContext.Provider value={buildAuthValue(reader)}>
+        <MemoryRouter initialEntries={['/login?next=%2Farticles%2Fstory']}>
+          <Routes>
+            <Route element={<ReaderAuthPage mode="login" />} path="/login" />
+            <Route element={<p>Story destination</p>} path="/articles/story" />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    expect(await screen.findByText('Story destination')).toBeInTheDocument()
+  })
+
+  it('shows a short sign-up form with email, password and username only', () => {
+    render(
+      <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null }}>
+        <MemoryRouter initialEntries={['/register']}>
+          <Routes>
+            <Route element={<ReaderAuthPage mode="register" />} path="/register" />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    expect(screen.getByLabelText('Username')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Confirm password')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Create account/i }))
+    expect(screen.getByText('Choose a username.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a password.')).toBeInTheDocument()
   })
 })

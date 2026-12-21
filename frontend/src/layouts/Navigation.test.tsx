@@ -5,8 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
 import type { AuthContextValue } from '../features/auth/authTypes'
-import { membershipApi } from '../features/memberships/membershipApi'
 import { eventApi } from '../features/events/eventApi'
+import { membershipApi } from '../features/memberships/membershipApi'
 import { productApi } from '../features/products/productApi'
 import ReaderAccountPage from '../pages/ReaderAccountPage'
 import StudioLayout from './StudioLayout'
@@ -15,6 +15,7 @@ const reader: AuthContextValue['user'] = {
   id: 8,
   email: 'reader@example.test',
   displayName: 'Reader',
+  username: 'reader',
   role: 'READER',
   createdAt: '2025-01-01T00:00:00Z',
   isPlatformOwner: false,
@@ -50,7 +51,7 @@ afterEach(() => {
 })
 
 describe('mobile navigation', () => {
-  it('renders the reader account bottom tab bar with a More sheet', async () => {
+  it('renders a 5-tab reader account bottom bar with a More sheet', async () => {
     vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue(emptyPage)
     vi.spyOn(membershipApi, 'getReaderPurchases').mockResolvedValue(emptyPage)
     vi.spyOn(membershipApi, 'getReaderTransactions').mockResolvedValue(emptyPage)
@@ -74,17 +75,18 @@ describe('mobile navigation', () => {
 
     const bottomBar = screen.getByRole('navigation', { name: 'Account tabs' })
     expect(bottomBar).toHaveClass('account-bottom-bar')
-    expect(within(bottomBar).getByRole('button', { name: 'Orders' })).toBeInTheDocument()
-    expect(within(bottomBar).getByRole('button', { name: 'Tickets' })).toBeInTheDocument()
+    expect(within(bottomBar).getAllByRole('button')).toHaveLength(5)
+    expect(within(bottomBar).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(within(bottomBar).getByRole('button', { name: 'Rewards' })).toBeInTheDocument()
 
     fireEvent.click(within(bottomBar).getByRole('button', { name: 'More' }))
     const sheet = screen.getByRole('dialog', { name: 'More account tabs' })
     expect(sheet).toBeInTheDocument()
-    expect(within(sheet).getByRole('button', { name: 'My pass' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'My payments' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Account settings' })).toBeInTheDocument()
 
-    fireEvent.click(within(bottomBar).getByRole('button', { name: 'Orders' }))
-    expect(within(bottomBar).getByRole('button', { name: 'Orders' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(bottomBar).getByRole('button', { name: 'Library' }))
+    expect(within(bottomBar).getByRole('button', { name: 'Library' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('marks the active tab in the Studio strip', () => {
