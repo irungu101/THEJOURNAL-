@@ -38,7 +38,11 @@ from .finance_views import (
 )
 from apps.core.settings_views import StudioSiteSettingsView
 from apps.core.storage_views import StudioImageUploadView
-from apps.memberships.studio_views import StudioPaymentListView, StudioPaymentReverifyView
+from apps.memberships.studio_views import (
+    StudioPaymentListView,
+    StudioPaymentManualResolveView,
+    StudioPaymentReverifyView,
+)
 from .newsletter_views import StudioNewsletterSubscriberExportView
 
 app_name = "studio"
@@ -52,6 +56,11 @@ urlpatterns = [
         "payments/<int:pk>/reverify/",
         StudioPaymentReverifyView.as_view(),
         name="payment-reverify",
+    ),
+    path(
+        "payments/<int:pk>/resolve/",
+        StudioPaymentManualResolveView.as_view(),
+        name="payment-resolve",
     ),
     path(
         "events/",

@@ -221,7 +221,10 @@ def fail_pending_product_order(payment_id):
         return fail_pending_shop_order(payment)
     if payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
         raise ProductPaymentStateError
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
         order = payment.related_product_order
@@ -298,22 +301,19 @@ def process_verified_product_order(reference, provider_verification=None, *, rea
             expected_amount = amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
             raise ProductPaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise ProductPaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise ProductPaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         fees = (
             Decimal(provider_verification.fees) / Decimal("100")
             if provider_verification.fees is not None

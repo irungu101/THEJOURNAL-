@@ -311,7 +311,12 @@ class CommercePaymentTests(TestCase):
                 {"reference": payment.internal_reference},
                 user=self.reader,
             )
-        self.assertEqual(currency_mismatch.status_code, 502)
+        self.assertEqual(currency_mismatch.status_code, 202)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
+        order.refresh_from_db()
+        self.assertEqual(order.status, ProductOrder.Status.PENDING)
+        self.assertEqual(Entitlement.objects.filter(kind=Entitlement.Kind.PRODUCT).count(), 0)
 
     def test_failed_and_expired_product_payments_release_reservations(self):
         payment, _, _ = self.pending_product_payment(quantity=2)

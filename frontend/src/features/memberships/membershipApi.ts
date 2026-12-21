@@ -79,6 +79,13 @@ interface CreatorPaymentTransactionResponse {
   status: CreatorPaymentTransaction['status']
   internal_reference: string
   external_reference: string | null
+  mismatch_reason?: {
+    reason?: string
+    expected_amount?: string
+    received_amount?: string | null
+    expected_currency?: string
+    received_currency?: string | null
+  } | null
   confirmed_at: string | null
   refunded_at: string | null
   created_at: string
@@ -322,6 +329,15 @@ function mapTransaction(
     status: transaction.status,
     internalReference: transaction.internal_reference,
     externalReference: transaction.external_reference,
+    mismatchReason: transaction.mismatch_reason
+      ? {
+          reason: transaction.mismatch_reason.reason,
+          expectedAmount: transaction.mismatch_reason.expected_amount,
+          receivedAmount: transaction.mismatch_reason.received_amount,
+          expectedCurrency: transaction.mismatch_reason.expected_currency,
+          receivedCurrency: transaction.mismatch_reason.received_currency,
+        }
+      : null,
     confirmedAt: transaction.confirmed_at,
     refundedAt: transaction.refunded_at,
     createdAt: transaction.created_at,
@@ -535,6 +551,20 @@ export const membershipApi = {
       outcome: StudioPaymentReverifyResult['outcome']
       payment: CreatorPaymentTransactionResponse
     }>(`/studio/payments/${id}/reverify/`, {})
+    return {
+      outcome: response.outcome,
+      payment: mapTransaction(response.payment),
+    }
+  },
+
+  async resolveStudioPayment(
+    id: number,
+    reason: string,
+  ): Promise<StudioPaymentReverifyResult> {
+    const response = await postJson<{
+      outcome: StudioPaymentReverifyResult['outcome']
+      payment: CreatorPaymentTransactionResponse
+    }>(`/studio/payments/${id}/resolve/`, { reason })
     return {
       outcome: response.outcome,
       payment: mapTransaction(response.payment),

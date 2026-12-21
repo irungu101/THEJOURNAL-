@@ -168,6 +168,7 @@ class CreatorPaymentTransactionSerializer(ReaderPaymentTransactionSerializer):
         fields = ReaderPaymentTransactionSerializer.Meta.fields + (
             "external_reference",
             "metadata",
+            "mismatch_reason",
             "reader",
         )
         read_only_fields = fields

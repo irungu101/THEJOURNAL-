@@ -300,7 +300,10 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
 @transaction.atomic
 def fail_pending_shop_order(payment):
     payment = PaymentTransaction.objects.select_for_update().get(pk=payment.pk)
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
     order = Order.objects.select_for_update().filter(pk=payment.related_shop_order_id).first()
@@ -471,22 +474,19 @@ def process_verified_shop_order(reference, provider_verification=None, *, reader
             expected_amount = amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
             raise ShopPaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise ShopPaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise ShopPaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         fees = (
             Decimal(provider_verification.fees) / Decimal("100")
             if provider_verification.fees is not None

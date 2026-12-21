@@ -15,6 +15,48 @@ from .models import (
 from .paystack import PaystackError, amount_to_paystack_subunits, refund_paystack_transaction
 
 
+def build_mismatch_reason(payment, provider_verification=None):
+    """Return plain mismatch data for the owner, never secrets or raw payloads."""
+    reason = "verification_mismatch"
+    received_amount = None
+    received_currency = None
+    if provider_verification is not None:
+        expected_subunits = None
+        try:
+            expected_subunits = amount_to_paystack_subunits(
+                payment.amount,
+                payment.currency,
+            )
+        except PaystackError:
+            expected_subunits = None
+        raw_amount = getattr(provider_verification, "amount", None)
+        if isinstance(raw_amount, int) and not isinstance(raw_amount, bool):
+            received_amount = str(
+                (Decimal(raw_amount) / Decimal("100")).quantize(Decimal("0.01"))
+            )
+        raw_currency = getattr(provider_verification, "currency", None)
+        received_currency = (
+            str(raw_currency).strip().upper() if raw_currency is not None else None
+        )
+        if getattr(provider_verification, "status", None) != "success":
+            reason = "status_mismatch"
+        elif getattr(provider_verification, "reference", None) != payment.external_reference:
+            reason = "reference_mismatch"
+        elif expected_subunits is not None and raw_amount != expected_subunits:
+            reason = "amount_mismatch"
+        elif received_currency != str(payment.currency or "").strip().upper():
+            reason = "currency_mismatch"
+        else:
+            reason = "provider_mismatch"
+    return {
+        "reason": reason,
+        "expected_amount": str(payment.amount),
+        "received_amount": received_amount,
+        "expected_currency": str(payment.currency or "").strip().upper(),
+        "received_currency": received_currency,
+    }
+
+
 def mark_payment_mismatch(reference, provider_verification=None):
     """Flag a paid transaction whose provider details do not match.
 
@@ -22,23 +64,21 @@ def mark_payment_mismatch(reference, provider_verification=None):
     kept for the owner and the payment is never silently granted.
     """
     payment = PaymentTransaction.objects.filter(internal_reference=reference).first()
-    if payment is None or payment.status != PaymentTransaction.Status.PENDING:
+    if payment is None or payment.status not in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         return payment
     metadata = dict(payment.metadata or {})
-    mismatch = {}
-    if provider_verification is not None:
-        mismatch = {
-            "provider_amount": getattr(provider_verification, "amount", None),
-            "provider_currency": getattr(provider_verification, "currency", None),
-            "provider_reference": getattr(provider_verification, "reference", None),
-            "expected_amount": str(payment.amount),
-            "expected_currency": payment.currency,
-        }
+    mismatch = build_mismatch_reason(payment, provider_verification)
     metadata["mismatch"] = mismatch
     metadata["flagged_at"] = timezone.now().isoformat()
     payment.status = PaymentTransaction.Status.MISMATCH
+    payment.mismatch_reason = mismatch
     payment.metadata = metadata
-    payment.save(update_fields=("status", "metadata", "updated_at"))
+    payment.save(
+        update_fields=("status", "metadata", "mismatch_reason", "updated_at")
+    )
     return payment
 
 
@@ -274,6 +314,7 @@ def confirm_payment_transaction(confirmation):
 
     payment.status = PaymentTransaction.Status.SUCCESSFUL
     payment.confirmed_at = timezone.now()
+    payment.mismatch_reason = {}
     if confirmation.provider_fees is not None:
         fees = Decimal(str(confirmation.provider_fees))
         if not fees.is_finite() or fees < 0 or fees > Decimal(str(payment.amount)):
@@ -285,6 +326,7 @@ def confirm_payment_transaction(confirmation):
             "confirmed_at",
             "external_reference",
             "provider_fees",
+            "mismatch_reason",
             "updated_at",
         )
     )
@@ -401,6 +443,7 @@ def process_verified_membership_payment(
         raise MembershipPaymentStateError
     if payment.status not in (
         PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
         PaymentTransaction.Status.SUCCESSFUL,
     ):
         raise MembershipPaymentStateError
@@ -420,22 +463,19 @@ def process_verified_membership_payment(
             )
         except PaystackError:
             raise MembershipPaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise MembershipPaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise MembershipPaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         if provider_verification is None:
             raise MembershipPaymentVerificationError
         confirmation = VerifiedPaymentConfirmation(
@@ -504,7 +544,10 @@ def fail_pending_membership_payment(reference, *, reader_id=None):
         reader_id is not None and payment.reader_id != reader_id
     ):
         raise PaymentTransaction.DoesNotExist
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
     return payment
@@ -673,7 +716,10 @@ def fail_pending_article_purchase_payment(payment_id):
         or payment.related_article_id is None
     ):
         raise ArticlePurchasePaymentStateError
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
     return payment
@@ -707,6 +753,7 @@ def process_verified_article_purchase(
         raise ArticlePurchasePaymentStateError
     if payment.status not in (
         PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
         PaymentTransaction.Status.SUCCESSFUL,
     ):
         raise ArticlePurchasePaymentStateError
@@ -726,22 +773,19 @@ def process_verified_article_purchase(
             )
         except PaystackError:
             raise ArticlePurchasePaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise ArticlePurchasePaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise ArticlePurchasePaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         if provider_verification is None:
             raise ArticlePurchasePaymentVerificationError
         confirmation = VerifiedPaymentConfirmation(

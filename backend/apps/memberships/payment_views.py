@@ -349,6 +349,11 @@ class ArticlePurchasePaymentVerifyView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
             return self.activate(reference)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response(
+                {"status": "pending", "reference": reference},
+                status=status.HTTP_202_ACCEPTED,
+            )
         if payment.status != PaymentTransaction.Status.PENDING:
             return Response(
                 {"detail": "This payment is not available for verification."},
@@ -486,7 +491,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         except ArticlePurchasePaymentVerificationError:
-            mark_payment_mismatch(reference)
+            mark_payment_mismatch(reference, provider_verification)
             return Response(
                 {
                     "status": "verification_mismatch",
@@ -974,6 +979,8 @@ class ProductOrderVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate a product order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)
@@ -1129,6 +1136,8 @@ class EventTicketVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate event tickets."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)
@@ -1694,6 +1703,8 @@ class ShopPaymentVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate a shop order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)

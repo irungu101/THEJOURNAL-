@@ -265,7 +265,10 @@ def fail_pending_ticket_order(payment_id):
     payment = PaymentTransaction.objects.select_for_update().get(pk=payment_id)
     if payment.transaction_type != PaymentTransaction.TransactionType.EVENT_TICKET:
         raise TicketPaymentStateError
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
         order = payment.related_ticket_order
@@ -347,22 +350,19 @@ def process_verified_event_ticket_order(reference, provider_verification=None, *
             expected_amount = amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
             raise TicketPaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise TicketPaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise TicketPaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         fees = (
             Decimal(provider_verification.fees) / Decimal("100")
             if provider_verification.fees is not None

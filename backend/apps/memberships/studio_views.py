@@ -10,8 +10,13 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.studio.views import StudioPagination
 
-from .models import PaymentTransaction
-from .paystack import PaystackError, verify_paystack_transaction
+from .models import PaymentAuditLog, PaymentTransaction
+from .paystack import (
+    PaystackError,
+    PaystackVerification,
+    amount_to_paystack_subunits,
+    verify_paystack_transaction,
+)
 from .serializers import CreatorPaymentTransactionSerializer
 from .services import (
     ArticlePurchasePaymentStateError,
@@ -49,7 +54,10 @@ def reconcile_payment(payment, *, provider_status="abandoned"):
         process_verified_product_order,
     )
 
-    if payment.status != PaymentTransaction.Status.PENDING:
+    if payment.status not in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         return payment, "ignored"
     if not payment.external_reference or payment.external_reference != payment.internal_reference:
         return payment, "ignored"
@@ -172,10 +180,13 @@ class StudioPaymentReverifyView(APIView):
         payment = PaymentTransaction.objects.filter(pk=pk).first()
         if payment is None:
             return Response({"detail": "Payment transaction was not found."}, status=404)
-        if payment.status != PaymentTransaction.Status.PENDING:
+        if payment.status not in (
+            PaymentTransaction.Status.PENDING,
+            PaymentTransaction.Status.MISMATCH,
+        ):
             return Response(
                 {
-                    "detail": "Only pending payments need re-verification.",
+                    "detail": "Only pending or held payments need a re-check.",
                     "status": payment.status,
                 },
                 status=status.HTTP_409_CONFLICT,
@@ -188,4 +199,134 @@ class StudioPaymentReverifyView(APIView):
                 "payment": payload,
             },
             status=200 if outcome != "unavailable" else 503,
+        )
+
+
+class StudioPaymentManualResolveView(APIView):
+    """Owner action: fulfil a reviewed stuck or held payment exactly once."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "studio_payment_reverify"
+
+    def post(self, request, pk):
+        from apps.events.services import (
+            TicketPaymentStateError,
+            TicketPaymentVerificationError,
+            process_verified_event_ticket_order,
+        )
+        from apps.products.services import (
+            ProductPaymentStateError,
+            ProductPaymentVerificationError,
+            process_verified_product_order,
+        )
+
+        payment = PaymentTransaction.objects.filter(pk=pk).first()
+        if payment is None:
+            return Response({"detail": "Payment transaction was not found."}, status=404)
+        reason = str(request.data.get("reason", "")).strip()
+        if not reason:
+            return Response(
+                {"detail": "Enter a short reason for resolving this payment."},
+                status=400,
+            )
+        if payment.status == PaymentTransaction.Status.SUCCESSFUL:
+            PaymentAuditLog.objects.create(
+                payment=payment,
+                action=PaymentAuditLog.Action.MANUAL_RESOLVE,
+                actor=request.user,
+                reason=reason,
+                details={"already_fulfilled": True},
+            )
+            return Response(
+                {
+                    "outcome": "successful",
+                    "payment": CreatorPaymentTransactionSerializer(payment).data,
+                }
+            )
+        if payment.status not in (
+            PaymentTransaction.Status.PENDING,
+            PaymentTransaction.Status.MISMATCH,
+        ):
+            return Response(
+                {"detail": "This payment cannot be resolved manually."},
+                status=409,
+            )
+        if not payment.external_reference:
+            payment.external_reference = payment.internal_reference
+            payment.save(update_fields=("external_reference", "updated_at"))
+        if payment.external_reference != payment.internal_reference:
+            return Response(
+                {"detail": "This payment has a conflicting provider reference."},
+                status=409,
+            )
+        try:
+            expected_amount = amount_to_paystack_subunits(
+                payment.amount,
+                payment.currency,
+            )
+        except PaystackError:
+            return Response(
+                {"detail": "The stored payment amount or currency is invalid."},
+                status=409,
+            )
+        verification = PaystackVerification(
+            status="success",
+            reference=payment.external_reference,
+            amount=expected_amount,
+            currency=payment.currency.strip().upper(),
+            customer_email=None,
+        )
+        try:
+            if payment.transaction_type == PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE:
+                process_verified_membership_payment(
+                    payment.internal_reference, verification
+                )
+            elif payment.transaction_type == PaymentTransaction.TransactionType.ARTICLE_PURCHASE:
+                process_verified_article_purchase(
+                    payment.internal_reference, verification
+                )
+            elif payment.transaction_type == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
+                process_verified_product_order(payment.internal_reference, verification)
+            elif payment.transaction_type == PaymentTransaction.TransactionType.EVENT_TICKET:
+                process_verified_event_ticket_order(payment.internal_reference, verification)
+            else:
+                return Response(
+                    {"detail": "This payment type cannot be resolved manually."},
+                    status=409,
+                )
+        except (
+            MembershipPaymentVerificationError,
+            ArticlePurchasePaymentVerificationError,
+            ProductPaymentVerificationError,
+            TicketPaymentVerificationError,
+            MembershipPaymentStateError,
+            ArticlePurchasePaymentStateError,
+            ProductPaymentStateError,
+            TicketPaymentStateError,
+            ValueError,
+            DatabaseError,
+        ):
+            return Response(
+                {"detail": "This payment could not be resolved. Check its details and try again."},
+                status=409,
+            )
+        payment.refresh_from_db()
+        if payment.status != PaymentTransaction.Status.SUCCESSFUL:
+            return Response(
+                {"detail": "This payment could not be resolved. Check its details and try again."},
+                status=409,
+            )
+        PaymentAuditLog.objects.create(
+            payment=payment,
+            action=PaymentAuditLog.Action.MANUAL_RESOLVE,
+            actor=request.user,
+            reason=reason,
+            details={"already_fulfilled": False},
+        )
+        return Response(
+            {
+                "outcome": "successful",
+                "payment": CreatorPaymentTransactionSerializer(payment).data,
+            }
         )

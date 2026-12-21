@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
@@ -117,22 +117,43 @@ describe('membership payment return', () => {
     expect(verify).not.toHaveBeenCalled()
   })
 
-  it('offers retry for a pending transaction without claiming membership access', async () => {
+  it('retries a pending transaction automatically without claiming access first', async () => {
     const verify = vi
       .spyOn(membershipApi, 'verifyMembershipPayment')
-      .mockResolvedValue({
+      .mockResolvedValueOnce({
         status: 'pending',
         reference: 'MEM-pending-reference',
       })
+      .mockResolvedValue({
+        status: 'successful',
+        reference: 'MEM-pending-reference',
+        membership: {
+          id: 19,
+          status: 'ACTIVE',
+          periodStart: '2025-05-01T00:00:00Z',
+          periodEnd: '2025-06-01T00:00:00Z',
+        },
+      })
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    vi.spyOn(membershipApi, 'getReaderEntitlements').mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
     renderReturnPage('?reference=MEM-pending-reference')
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment is still processing' }),
+      await screen.findByRole('heading', { name: 'Confirming your payment…' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/no membership has been activated yet/i))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-
-    await waitFor(() => expect(verify).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(verify).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    expect(
+      await screen.findByRole('heading', { name: 'Your membership is active.' }),
+    ).toBeInTheDocument()
   })
 })
