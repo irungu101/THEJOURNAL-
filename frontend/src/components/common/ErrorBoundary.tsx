@@ -9,6 +9,22 @@ interface ErrorBoundaryState {
   hasError: boolean
 }
 
+function screenLabel() {
+  if (typeof window === 'undefined') return 'this screen'
+  const path = window.location.pathname
+  if (path.startsWith('/studio/finance')) return 'Finances screen'
+  if (path.startsWith('/studio/transactions')) return 'Payments screen'
+  if (path.startsWith('/studio')) return 'Studio screen'
+  if (path.startsWith('/community')) return 'Community screen'
+  if (path.startsWith('/account')) return 'Account screen'
+  if (path.startsWith('/articles')) return 'Articles screen'
+  if (path.startsWith('/events')) return 'Events screen'
+  if (path.startsWith('/products') || path.startsWith('/cart') || path.startsWith('/checkout')) {
+    return 'Shop screen'
+  }
+  return 'this screen'
+}
+
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false }
 
@@ -17,7 +33,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('The page crashed:', error.message, info.componentStack)
+    console.error('Screen error:', error, info.componentStack)
   }
 
   render() {
@@ -25,18 +41,18 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       return (
         <main className="boundary-screen" role="alert">
           <span className="eyebrow">Something went wrong</span>
-          <h1>We hit a small bump.</h1>
+          <h1>We could not show the {screenLabel()}.</h1>
           <p>
-            This page could not be displayed. Reload to try again, or return to
-            the homepage.
+            Something went wrong on this screen. You can try again, or return to the
+            homepage.
           </p>
           <div className="boundary-actions">
             <button
               className="button button-primary"
-              onClick={() => window.location.reload()}
+              onClick={() => this.setState({ hasError: false })}
               type="button"
             >
-              Reload page
+              Try again
             </button>
             <a className="button button-outline" href="/">
               Return home

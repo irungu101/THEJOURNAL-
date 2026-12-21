@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -45,11 +45,11 @@ def category_lines(transaction_type):
         fees = row["fees"] or Decimal("0.00")
         lines.append(
             {
-                "currency": row["currency"],
+                "currency": row["currency"] or "KES",
                 "gross": money(gross),
                 "fees": money(fees),
                 "net": money(gross - fees),
-                "transaction_count": row["count"],
+                "transaction_count": row["count"] or 0,
             }
         )
     return lines
@@ -73,13 +73,14 @@ class StudioFinancialSummaryView(APIView):
             )
             return [
                 {
-                    "transaction_type": row["transaction_type"],
+                    "transaction_type": row["transaction_type"] or "OTHER",
                     "category": TYPE_CATEGORIES.get(
-                        row["transaction_type"], row["transaction_type"].lower()
+                        row["transaction_type"],
+                        (row["transaction_type"] or "other").lower(),
                     ),
-                    "currency": row["currency"],
+                    "currency": row["currency"] or "KES",
                     "amount": money(row["amount"]),
-                    "transaction_count": row["count"],
+                    "transaction_count": row["count"] or 0,
                 }
                 for row in rows
             ]
@@ -91,24 +92,24 @@ class StudioFinancialSummaryView(APIView):
             settlements.append(
                 {
                     "event_id": settlement.event_id,
-                    "event_title": settlement.event.title,
-                    "organizer_name": settlement.event.organizer_name,
-                    "organizer_email": settlement.event.organizer_email,
-                    "decision": settlement.decision,
-                    "commission_percent": str(settlement.commission_percent),
+                    "event_title": settlement.event.title or "",
+                    "organizer_name": settlement.event.organizer_name or "",
+                    "organizer_email": settlement.event.organizer_email or "",
+                    "decision": settlement.decision or "REMIT_NET",
+                    "commission_percent": str(settlement.commission_percent or "0"),
                     "currency": "KES",
                     "gross_amount": money(settlement.gross_amount),
                     "provider_fees": money(settlement.provider_fees),
                     "net_amount": money(settlement.net_amount),
                     "organiser_amount_owed": money(settlement.organiser_amount_owed),
-                    "payout_reference": settlement.payout_reference,
+                    "payout_reference": settlement.payout_reference or "",
                     "payout_amount": (
                         money(settlement.payout_amount)
                         if settlement.payout_amount is not None
                         else None
                     ),
                     "payout_at": settlement.payout_at,
-                    "payout_notes": settlement.payout_notes,
+                    "payout_notes": settlement.payout_notes or "",
                 }
             )
 
@@ -120,6 +121,10 @@ class StudioFinancialSummaryView(APIView):
                 "pending": status_lines(PaymentTransaction.Status.PENDING),
                 "failed": status_lines(PaymentTransaction.Status.FAILED),
                 "organiser_settlements": settlements,
+                "notes": {
+                    "fees": "Paystack fees are recorded separately and already subtracted from net receipts.",
+                    "customer_fee_surcharge": "No customer fee surcharge is added at checkout.",
+                },
             }
         )
 
@@ -255,10 +260,10 @@ class StudioFinanceDashboardView(APIView):
         top_readers_data = [
             {
                 "reader_id": r["reader__id"],
-                "email": r["reader__email"],
-                "name": r["reader__display_name"],
+                "email": r["reader__email"] or "",
+                "name": r["reader__display_name"] or "",
                 "amount": money(r["total"]),
-                "count": r["count"],
+                "count": r["count"] or 0,
             }
             for r in top_readers
         ]
@@ -331,9 +336,9 @@ class StudioFinanceDashboardView(APIView):
 
         top_articles = [
             {
-                "title": row["article__title"],
-                "slug": row["article__slug"],
-                "count": row["count"],
+                "title": row["article__title"] or "Untitled article",
+                "slug": row["article__slug"] or "",
+                "count": row["count"] or 0,
                 "amount": money(row["amount"]),
             }
             for row in ArticlePurchase.objects.filter(
@@ -358,20 +363,20 @@ class StudioFinanceDashboardView(APIView):
         ).values_list("id", flat=True)
         top_products = [
             {
-                "name": row["product_name"],
-                "quantity": row["quantity"],
+                "name": row["product_name"] or "Product",
+                "quantity": row["quantity"] or 0,
                 "amount": money(row["amount"]),
             }
             for row in OrderItem.objects.filter(order_id__in=list(paid_order_ids))
-            .annotate(amount=Sum("unit_price"))
-            .values("product_name", "quantity", "amount")
+            .values("product_name")
+            .annotate(quantity=Sum("quantity"), amount=Sum("line_total"))
             .order_by("-amount")[:5]
         ]
         top_events = [
             {
-                "title": row["event_title"],
-                "orders": row["orders"],
-                "tickets": row["tickets"],
+                "title": row["event_title"] or "Event",
+                "orders": row["orders"] or 0,
+                "tickets": row["tickets"] or 0,
                 "amount": money(row["amount"]),
             }
             for row in EventTicketOrder.objects.filter(
@@ -396,9 +401,9 @@ class StudioFinanceDashboardView(APIView):
             upcoming.append(
                 {
                     "id": event.id,
-                    "title": event.title,
+                    "title": event.title or "",
                     "start_at": event.start_at,
-                    "tickets_sold": tickets_sold,
+                    "tickets_sold": tickets_sold or 0,
                 }
             )
         from apps.rewards.services import value_given_away
