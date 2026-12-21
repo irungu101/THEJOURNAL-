@@ -150,6 +150,17 @@ function StudioRewardsPage() {
         <p>Complimentary access is always KES 0 and never counted as revenue.</p>
       </header>
 
+      <div className="studio-rewards-help">
+        <h2>How rewards work</h2>
+        <ol>
+          <li>Search for the reader by @username, name or email.</li>
+          <li>Choose pass days, article credits or specific free articles.</li>
+          <li>Add a short note so the reader knows why they received it.</li>
+          <li>Or create a gift code and share the code with the reader.</li>
+          <li>Every grant appears in the reader's rewards history and can be revoked.</li>
+        </ol>
+      </div>
+
       <div className="studio-rewards-grid">
         <div>
           <h2>Grant a reward</h2>

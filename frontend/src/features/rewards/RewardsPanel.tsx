@@ -98,6 +98,9 @@ export function RewardsPanel() {
 
   return (
     <div className="rewards-panel">
+      <p className="rewards-note">
+        Rewards are complimentary gifts and are never counted as revenue.
+      </p>
       <div className="rewards-cards">
         <div className="rewards-card">
           <span className="eyebrow">Pass days granted</span>
