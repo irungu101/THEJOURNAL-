@@ -92,6 +92,7 @@ function AuthProbe() {
         onClick={() => {
           void register({
             displayName: 'Reader',
+            username: 'reader_one',
             email: 'reader@example.test',
             password: 'test-password',
             passwordConfirmation: 'test-password',

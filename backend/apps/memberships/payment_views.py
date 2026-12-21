@@ -25,6 +25,8 @@ from .paystack import (
     verify_paystack_webhook_signature,
     verify_paystack_transaction,
 )
+from apps.accounts.permissions import HasConfirmedUsername
+
 from .permissions import IsAuthenticatedReader
 from .services import (
     ArticlePurchaseAlreadyAccessible,
@@ -100,6 +102,14 @@ class IsReaderAccount(IsAuthenticatedReader):
         )
 
 
+class IsConfirmedReaderAccount(IsReaderAccount, HasConfirmedUsername):
+    def has_permission(self, request, view):
+        return bool(
+            IsReaderAccount.has_permission(self, request, view)
+            and HasConfirmedUsername.has_permission(self, request, view)
+        )
+
+
 class MembershipPaymentInitializeSerializer(serializers.Serializer):
     plan_id = serializers.PrimaryKeyRelatedField(
         source="plan",
@@ -152,7 +162,7 @@ class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
 
 
 class ArticlePurchasePaymentInitializeView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -495,7 +505,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
 
 
 class MembershipPaymentInitializeView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -825,7 +835,7 @@ class MembershipPaymentVerifyView(APIView):
 
 
 class ProductOrderCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -997,7 +1007,7 @@ class ProductOrderVerifyView(APIView):
 
 
 class EventTicketCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -1568,7 +1578,7 @@ class ShopCheckoutSerializer(serializers.Serializer):
 
 
 class ShopCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 

@@ -53,8 +53,8 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
             return None
         return {
             "id": obj.author.id,
-            "email": obj.author.email,
-            "display_name": obj.author.display_name or obj.author.email,
+            "username": obj.author.username or obj.author.display_name,
+            "display_name": obj.author.username or obj.author.display_name,
             "is_creator": is_publication_manager(obj.author),
         }
 

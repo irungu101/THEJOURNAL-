@@ -46,6 +46,7 @@ class ReaderAuthenticationTests(TestCase):
     def registration_data(self, **overrides):
         data = {
             "display_name": "A Reader",
+            "username": "a_reader",
             "email": "reader@example.com",
             "password": "A-secure-reader-password-482!",
             "password_confirmation": "A-secure-reader-password-482!",
@@ -154,6 +155,9 @@ class ReaderAuthenticationTests(TestCase):
                 "id",
                 "email",
                 "display_name",
+                "username",
+                "needs_username_confirmation",
+                "username_changed_at",
                 "role",
                 "created_at",
                 "is_platform_owner",
@@ -306,6 +310,9 @@ class ReaderAuthenticationTests(TestCase):
                 "id",
                 "email",
                 "display_name",
+                "username",
+                "needs_username_confirmation",
+                "username_changed_at",
                 "role",
                 "created_at",
                 "is_platform_owner",

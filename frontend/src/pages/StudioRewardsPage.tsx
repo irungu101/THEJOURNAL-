@@ -32,6 +32,7 @@ function StudioRewardsPage() {
   const [codeLabel, setCodeLabel] = useState('')
   const [period, setPeriod] = useState<'month' | '30d' | 'all'>('month')
   const [top, setTop] = useState<TopMember[]>([])
+  const [memberSearch, setMemberSearch] = useState('')
 
   async function loadSide() {
     try {
@@ -56,8 +57,17 @@ function StudioRewardsPage() {
     setNotice('')
     setSaving(true)
     try {
+      const entries = emails
+        .split(/[\n,]/)
+        .map((value) => value.trim())
+        .filter(Boolean)
+      const usernames = entries
+        .filter((value) => value.startsWith('@'))
+        .map((value) => value.slice(1))
+      const emailList = entries.filter((value) => !value.startsWith('@'))
       const payload: Record<string, unknown> = {
-        emails,
+        ...(emailList.length ? { emails: emailList.join(', ') } : {}),
+        ...(usernames.length ? { usernames } : {}),
         kind,
         note,
         reason,
@@ -82,12 +92,17 @@ function StudioRewardsPage() {
     }
   }
 
-  async function grantToEmail(email: string, displayName: string) {
+  async function grantToMember(member: TopMember) {
     setError('')
     setNotice('')
+    const label = member.username ? `@${member.username}` : member.display_name
     try {
-      await rewardsApi.grantReward({ emails: email, kind: 'CREDITS', credits: 1, reason: `Top member: ${displayName}` })
-      setNotice(`One article credit granted to ${displayName}.`)
+      if (member.username) {
+        await rewardsApi.grantReward({ usernames: [member.username], kind: 'CREDITS', credits: 1, reason: `Top member: ${label}` })
+      } else {
+        await rewardsApi.grantReward({ emails: member.email, kind: 'CREDITS', credits: 1, reason: `Top member: ${label}` })
+      }
+      setNotice(`One article credit granted to ${label}.`)
       await loadSide()
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The reward could not be granted.')
@@ -140,8 +155,13 @@ function StudioRewardsPage() {
           <h2>Grant a reward</h2>
           <div className="studio-reward-form">
             <label>
-              Reader emails (one per line or comma separated)
-              <textarea onChange={(event) => setEmails(event.target.value)} rows={2} value={emails} />
+              Reader usernames or emails (one per line or comma separated)
+              <textarea
+                onChange={(event) => setEmails(event.target.value)}
+                placeholder="@username or reader@example.com"
+                rows={2}
+                value={emails}
+              />
             </label>
             <label>
               Reward type
@@ -254,6 +274,15 @@ function StudioRewardsPage() {
 
         <div>
           <h2>Top members</h2>
+          <label>
+            Search by @username, name or email
+            <input
+              onChange={(event) => setMemberSearch(event.target.value)}
+              placeholder="@username, name or email"
+              type="search"
+              value={memberSearch}
+            />
+          </label>
           <div className="community-preset-row" role="group" aria-label="Top members period">
             {(['month', '30d', 'all'] as const).map((item) => (
               <button
@@ -285,9 +314,22 @@ function StudioRewardsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {top.map((member) => (
+                  {top
+                    .filter((member) => {
+                      const query = memberSearch.trim().replace(/^@/, '').toLowerCase()
+                      if (!query) return true
+                      return [member.username, member.display_name, member.email]
+                        .filter(Boolean)
+                        .some((value) => String(value).toLowerCase().includes(query))
+                    })
+                    .map((member) => (
                     <tr key={member.user_id}>
-                      <td>{member.display_name}</td>
+                      <td>
+                        {member.username ? `@${member.username}` : member.display_name}
+                        {member.display_name && member.username && (
+                          <div className="community-owner-note">{member.display_name}</div>
+                        )}
+                      </td>
                       <td>{member.messages}</td>
                       <td>{member.reactions_received}</td>
                       <td>{member.articles_bought}</td>
@@ -297,7 +339,7 @@ function StudioRewardsPage() {
                       <td>
                         <button
                           className="button button-outline"
-                          onClick={() => void grantToEmail(member.email, member.display_name)}
+                          onClick={() => void grantToMember(member)}
                           type="button"
                         >
                           Reward

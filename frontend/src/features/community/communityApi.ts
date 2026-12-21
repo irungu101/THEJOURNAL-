@@ -23,7 +23,8 @@ export interface CommunityChannel {
 
 export interface CommunityAuthor {
   id: number
-  email: string
+  username?: string
+  email?: string
   display_name: string
   is_creator: boolean
 }

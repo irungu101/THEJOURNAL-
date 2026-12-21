@@ -2,6 +2,8 @@ export interface ReaderProfile {
   id: number
   displayName: string
   email: string
+  username?: string
+  needsUsernameConfirmation?: boolean
   role: 'READER' | 'CREATOR' | 'ADMIN'
   createdAt: string
   isPlatformOwner: boolean
@@ -19,6 +21,7 @@ export interface LoginCredentials {
 
 export interface RegistrationDetails {
   displayName: string
+  username: string
   email: string
   password: string
   passwordConfirmation: string
@@ -30,6 +33,7 @@ export interface AuthApi {
   register(details: RegistrationDetails): Promise<ReaderProfile>
   logout(): Promise<void>
   getCurrentUser(): Promise<ReaderProfile | null>
+  chooseUsername(username: string): Promise<ReaderProfile>
 }
 
 export interface AuthContextValue {
@@ -38,6 +42,7 @@ export interface AuthContextValue {
   authError: string | null
   login: (credentials: LoginCredentials) => Promise<void>
   register: (details: RegistrationDetails) => Promise<void>
+  chooseUsername?: (username: string) => Promise<void>
   logout: (onSuccess?: () => void) => Promise<void>
   retrySession: () => Promise<void>
 }

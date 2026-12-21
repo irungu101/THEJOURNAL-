@@ -22,6 +22,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "display_name",
+            "username",
+            "needs_username_confirmation",
+            "username_changed_at",
             "role",
             "created_at",
             "is_platform_owner",
@@ -42,12 +45,24 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class RegistrationSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=150)
+    username = serializers.CharField(max_length=20)
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     password_confirmation = serializers.CharField(
         write_only=True,
         trim_whitespace=False,
     )
+
+    def validate_username(self, value):
+        from .usernames import TAKEN_MESSAGE, username_taken, validate_username
+
+        username = value.strip()
+        error = validate_username(username)
+        if error:
+            raise serializers.ValidationError(error)
+        if username_taken(username):
+            raise serializers.ValidationError(TAKEN_MESSAGE)
+        return username
 
     def validate_email(self, value):
         normalized_email = value.strip().lower()
@@ -63,7 +78,11 @@ class RegistrationSerializer(serializers.Serializer):
                 {"password_confirmation": "The passwords do not match."}
             )
 
-        user = User(email=attrs["email"], display_name=attrs["display_name"])
+        user = User(
+            email=attrs["email"],
+            display_name=attrs["display_name"],
+            username=attrs.get("username", ""),
+        )
         try:
             password_validation.validate_password(attrs["password"], user=user)
         except DjangoValidationError as exc:

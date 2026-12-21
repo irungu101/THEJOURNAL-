@@ -40,6 +40,7 @@ export interface GiftCodeRow {
 
 export interface TopMember {
   user_id: number
+  username?: string
   display_name: string
   email: string
   messages: number

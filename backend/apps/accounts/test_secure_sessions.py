@@ -55,6 +55,7 @@ class SecureProxySessionTests(TestCase):
             reverse("accounts:register"),
             {
                 "display_name": "Secure Reader",
+                "username": "secure_reader",
                 "email": "secure@example.test",
                 "password": "Reader-password-123!",
                 "password_confirmation": "Reader-password-123!",

@@ -263,7 +263,7 @@ class CommunityMessageListView(APIView):
             notify(
                 reply_to.author,
                 "REPLIED",
-                f"{user.display_name or 'Someone'} replied to your message in #{channel.name}.",
+                f"@{user.username or user.display_name or 'someone'} replied to your message in #{channel.name}.",
                 f"/community?channel={channel.slug}",
             )
         mention_ids = serializer.validated_data.get("mentions") or []
@@ -293,7 +293,7 @@ class CommunityMessageListView(APIView):
                 notify(
                     mentioned,
                     "MENTIONED",
-                    f"{user.display_name or 'Someone'} mentioned you in #{channel.name}.",
+                    f"@{user.username or user.display_name or 'someone'} mentioned you in #{channel.name}.",
                     f"/community?channel={channel.slug}",
                 )
         return Response(

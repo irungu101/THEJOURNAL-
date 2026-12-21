@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
+from apps.accounts.permissions import HasConfirmedUsername, IsPublicationOwnerOrSuperuser
 from apps.articles.models import Article
 from apps.memberships.models import Membership, MembershipPlan
 from .models import GiftCode, RewardGrant
@@ -47,7 +47,11 @@ def _grant_payload(grant):
         "expires_at": grant.expires_at,
         "note": grant.note,
         "reason": grant.reason,
-        "granted_by": grant.granted_by.email if grant.granted_by_id and grant.granted_by else "Gift code",
+        "granted_by": (
+            f"@{grant.granted_by.username}"
+            if grant.granted_by_id and grant.granted_by and grant.granted_by.username
+            else (grant.granted_by.email if grant.granted_by_id and grant.granted_by else "Gift code")
+        ),
         "created_at": grant.created_at,
         "revoked_at": grant.revoked_at,
     }
@@ -61,7 +65,20 @@ class OwnerGrantView(APIView):
         user_id = request.query_params.get("user")
         if user_id:
             grants = grants.filter(user_id=user_id)
-        return Response({"results": [{**_grant_payload(grant), "user_id": grant.user_id, "user_email": grant.user.email} for grant in grants[:100]]})
+        return Response(
+            {
+                "results": [
+                    {
+                        **_grant_payload(grant),
+                        "user_id": grant.user_id,
+                        "user_username": grant.user.username,
+                        "user_display_name": grant.user.display_name,
+                        "user_email": grant.user.email,
+                    }
+                    for grant in grants[:100]
+                ]
+            }
+        )
 
     def post(self, request):
         data = request.data
@@ -69,6 +86,27 @@ class OwnerGrantView(APIView):
         user_ids = data.get("user_ids") or []
         if data.get("user_id"):
             user_ids.append(data["user_id"])
+        usernames = data.get("usernames") or []
+        if isinstance(usernames, str):
+            usernames = [
+                part.strip().lstrip("@")
+                for part in usernames.replace("\n", ",").split(",")
+                if part.strip()
+            ]
+        if isinstance(usernames, list):
+            usernames = [str(part).strip().lstrip("@") for part in usernames if str(part).strip()]
+        if usernames:
+            found = {
+                user.username_normalized: user
+                for user in User.objects.exclude(username_normalized__isnull=True)
+            }
+            missing = [name for name in usernames if name.lower() not in found]
+            if missing:
+                return Response(
+                    {"detail": f"No reader account for: {', '.join('@' + name for name in missing)}."},
+                    status=400,
+                )
+            target_ids.update(found[name.lower()].id for name in usernames)
         emails = data.get("emails") or []
         if isinstance(emails, str):
             emails = [part.strip() for part in emails.replace("\n", ",").split(",") if part.strip()]
@@ -214,7 +252,7 @@ class OwnerTopMembersView(APIView):
 
 
 class MyRewardsView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, HasConfirmedUsername)
 
     def get(self, request):
         from django.db.models import Q
@@ -276,7 +314,7 @@ class MyRewardsView(APIView):
 
 
 class RedeemGiftCodeView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, HasConfirmedUsername)
 
     def post(self, request):
         try:
@@ -297,7 +335,7 @@ class RedeemGiftCodeView(APIView):
 
 
 class UseCreditView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, HasConfirmedUsername)
 
     def post(self, request):
         try:

@@ -127,6 +127,7 @@ class RegistrationView(APIView):
                     email=serializer.validated_data["email"],
                     password=serializer.validated_data["password"],
                     display_name=serializer.validated_data["display_name"],
+                    username=serializer.validated_data["username"],
                     role=User.Role.READER,
                 )
         except IntegrityError:
@@ -144,6 +145,91 @@ class RegistrationView(APIView):
             {"user": UserProfileSerializer(user).data},
             status=status.HTTP_201_CREATED,
         )
+
+
+class UsernameAvailabilityView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_username_check"
+
+    def get(self, request):
+        from .usernames import TAKEN_MESSAGE, username_taken, validate_username
+
+        username = str(request.query_params.get("username", "")).strip()
+        error = validate_username(username)
+        if error:
+            return Response({"available": False, "detail": error})
+        if username_taken(username):
+            return Response({"available": False, "detail": TAKEN_MESSAGE})
+        return Response({"available": True, "detail": "That username is available."})
+
+
+class ChooseUsernameView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_sensitive"
+
+    def post(self, request):
+        from datetime import timedelta
+
+        from .models import UsernameAuditLog
+        from .usernames import (
+            TAKEN_MESSAGE,
+            normalize_username,
+            username_taken,
+            validate_username,
+        )
+
+        user = request.user
+        username = str(request.data.get("username", "")).strip()
+        error = validate_username(username)
+        if error:
+            return Response({"username": error}, status=400)
+        if username_taken(username, exclude_user_id=user.pk):
+            return Response({"username": TAKEN_MESSAGE}, status=400)
+
+        same = normalize_username(username) == normalize_username(user.username)
+        if not user.needs_username_confirmation:
+            if same:
+                return Response(
+                    {"username": "That is already your username."}, status=400
+                )
+            if user.username_changed_at:
+                next_change = user.username_changed_at + timedelta(days=30)
+                if timezone.now() < next_change:
+                    return Response(
+                        {
+                            "username": (
+                                "You can change your username once every 30 days. "
+                                f"You can change it again on {next_change.strftime('%d %b %Y')}."
+                            )
+                        },
+                        status=400,
+                    )
+
+        old_username = user.username
+        user.username = username
+        user.username_normalized = normalize_username(username)
+        user.needs_username_confirmation = False
+        user.username_changed_at = timezone.now()
+        user.save(
+            update_fields=(
+                "username",
+                "username_normalized",
+                "needs_username_confirmation",
+                "username_changed_at",
+                "updated_at",
+            )
+        )
+        UsernameAuditLog.objects.create(
+            user=user,
+            actor=user,
+            old_username=old_username,
+            new_username=user.username,
+            reason="Member chose username",
+        )
+        return Response({"user": UserProfileSerializer(user).data})
 
 
 @method_decorator(csrf_protect, name="dispatch")

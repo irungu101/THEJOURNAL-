@@ -60,8 +60,8 @@ export const communityExtras = {
   async updateSettings(payload: Partial<Record<string, string>>): Promise<CommunityThemeSettings> {
     return patchJson<CommunityThemeSettings>('/community/settings/', payload)
   },
-  searchMembers(query: string): Promise<{ results: Array<{ id: number; display_name: string }> }> {
-    return getJson<{ results: Array<{ id: number; display_name: string }> }>(
+  searchMembers(query: string): Promise<{ results: Array<{ id: number; username?: string; display_name: string }> }> {
+    return getJson<{ results: Array<{ id: number; username?: string; display_name: string }> }>(
       `/community/members/search/?q=${encodeURIComponent(query)}`,
     )
   },

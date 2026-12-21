@@ -438,7 +438,8 @@ def top_members(period="month"):
         rows.append(
             {
                 "user_id": user_id,
-                "display_name": user.display_name or user.email,
+                "username": user.username or user.display_name,
+                "display_name": user.username or user.display_name or user.email,
                 "email": user.email,
                 "messages": message_counts.get(user_id, 0),
                 "reactions_received": reaction_counts.get(user_id, 0),

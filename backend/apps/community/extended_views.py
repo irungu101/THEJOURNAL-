@@ -276,13 +276,17 @@ class CommunityMemberSearchView(APIView):
         ).distinct()
         results = []
         for user in candidates:
-            name = user.display_name or user.email
-            if query not in name.lower() and query not in user.email.lower():
+            username = user.username or user.display_name
+            name = user.display_name or username
+            haystack = " ".join(filter(None, [username, name]))
+            if query not in haystack.lower():
                 continue
             state = CommunityMembershipState.objects.filter(user=user).first()
             if state and (state.removed or state.is_muted(now)):
                 continue
-            results.append({"id": user.id, "display_name": name})
+            results.append(
+                {"id": user.id, "username": username, "display_name": name}
+            )
             if len(results) >= 8:
                 break
         return Response({"results": results})

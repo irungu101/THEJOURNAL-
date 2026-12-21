@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import EditorialPhoto from '../components/common/EditorialPhoto'
 import { ApiError } from '../features/auth/apiClient'
+import { checkUsernameAvailability } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
 import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../features/auth/validation'
@@ -13,8 +14,11 @@ interface ReaderAuthPageProps {
   mode: 'login' | 'register'
 }
 
+const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
+
 type AuthField =
   | 'displayName'
+  | 'username'
   | 'email'
   | 'password'
   | 'confirmPassword'
@@ -27,6 +31,8 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const navigate = useNavigate()
   const { isLoading, login, register, user } = useAuth()
   const [displayName, setDisplayName] = useState('')
+  const [username, setUsername] = useState('')
+  const [usernameHint, setUsernameHint] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -41,12 +47,39 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
   useEffect(() => {
     if (!isLoading && user) {
+      if (user.needsUsernameConfirmation) {
+        navigate('/choose-username', { replace: true })
+        return
+      }
       navigate(
         returnTo ?? (user.isPublicationManager ? '/studio' : '/account'),
         { replace: true },
       )
     }
   }, [isLoading, navigate, returnTo, user])
+
+  useEffect(() => {
+    if (!isRegister) return
+    const value = username.trim()
+    if (!USERNAME_PATTERN.test(value)) {
+      setUsernameHint('')
+      return
+    }
+    let active = true
+    const timeout = window.setTimeout(() => {
+      checkUsernameAvailability(value)
+        .then((result) => {
+          if (active) setUsernameHint(result.available ? 'That username is available.' : result.detail)
+        })
+        .catch(() => {
+          if (active) setUsernameHint('')
+        })
+    }, 350)
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+    }
+  }, [isRegister, username])
 
   function clearFieldError(field: AuthField) {
     setErrors((previous) => {
@@ -62,6 +95,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
     if (isRegister && !displayName.trim()) {
       nextErrors.displayName = 'Enter a display name.'
+    }
+    if (isRegister && !username.trim()) {
+      nextErrors.username = 'Choose a username.'
+    } else if (isRegister && !USERNAME_PATTERN.test(username.trim())) {
+      nextErrors.username =
+        'Choose a username with 3 to 20 letters, numbers, or underscores, starting with a letter.'
     }
     if (!email.trim()) {
       nextErrors.email = 'Enter your email address.'
@@ -100,6 +139,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       if (isRegister) {
         await register({
           displayName: displayName.trim(),
+          username: username.trim(),
           email: email.trim(),
           password,
           passwordConfirmation: confirmPassword,
@@ -112,6 +152,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       if (error instanceof ApiError) {
         const fieldNames: Partial<Record<string, AuthField>> = {
           display_name: 'displayName',
+          username: 'username',
           email: 'email',
           password: 'password',
           password_confirmation: 'confirmPassword',
@@ -185,6 +226,37 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
                 {errors.displayName && (
                   <span className="account-field-error" id="account-name-error">
                     {errors.displayName}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {isRegister && (
+              <div className="account-field">
+                <label htmlFor="account-username">Username</label>
+                <input
+                  autoComplete="username"
+                  aria-describedby={errors.username ? 'account-username-error' : undefined}
+                  aria-invalid={Boolean(errors.username)}
+                  id="account-username"
+                  name="username"
+                  onChange={(event) => {
+                    setUsername(event.target.value)
+                    clearFieldError('username')
+                  }}
+                  required
+                  type="text"
+                  value={username}
+                />
+                <span className="account-field-hint">
+                  3 to 20 letters, numbers, or underscores, starting with a letter.
+                </span>
+                {usernameHint && !errors.username && (
+                  <span className="account-field-hint">{usernameHint}</span>
+                )}
+                {errors.username && (
+                  <span className="account-field-error" id="account-username-error">
+                    {errors.username}
                   </span>
                 )}
               </div>

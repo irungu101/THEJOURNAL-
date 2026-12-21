@@ -9,6 +9,7 @@ import SiteLayout from './layouts/SiteLayout'
 import StudioLayout from './layouts/StudioLayout'
 import { AuthProvider } from './features/auth/AuthContext'
 import RequireAuth from './features/auth/RequireAuth'
+import { RequireUsername } from './features/auth/RequireUsername'
 import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -64,6 +65,7 @@ const PrivacyPolicyPage = lazy(() =>
 const RefundPolicyPage = lazy(() =>
   import('./pages/LegalPages').then((module) => ({ default: module.RefundPolicyPage })),
 )
+const ChooseUsernamePage = lazy(() => import('./pages/ChooseUsernamePage'))
 const CommunityGuidelinesPage = lazy(() =>
   import('./pages/LegalPages').then((module) => ({ default: module.CommunityGuidelinesPage })),
 )
@@ -133,7 +135,7 @@ function App() {
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/offers" element={<OffersPage />} />
                 <Route path="/about" element={<AboutPage />} />
-                <Route path="/community" element={<CommunityPage />} />
+                <Route path="/community" element={<RequireUsername><CommunityPage /></RequireUsername>} />
                 <Route path="/membership" element={<MembershipPage />} />
                 <Route path="/login" element={<ReaderAuthPage mode="login" />} />
                 <Route path="/register" element={<ReaderAuthPage mode="register" />} />
@@ -153,8 +155,9 @@ function App() {
                 <Route path="/refund-policy" element={<RefundPolicyPage />} />
                 <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
                 <Route element={<RequireAuth />}>
-                  <Route path="/account" element={<ReaderAccountPage />} />
-                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/choose-username" element={<ChooseUsernamePage />} />
+                  <Route path="/account" element={<RequireUsername><ReaderAccountPage /></RequireUsername>} />
+                  <Route path="/checkout" element={<RequireUsername><CheckoutPage /></RequireUsername>} />
                   <Route path="/orders/:orderId" element={<OrderReceiptPage />} />
                   <Route path="/notifications" element={<NotificationsPage />} />
                   <Route path="/tickets/:ticketId" element={<TicketPage />} />

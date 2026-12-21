@@ -9,6 +9,8 @@ from .views import (
     LogoutView,
     PossibleSharingView,
     RegistrationView,
+    ChooseUsernameView,
+    UsernameAvailabilityView,
     PublicationManagerListCreateView,
     PublicationManagerDetailView,
     OwnershipTransferView,
@@ -25,6 +27,8 @@ app_name = "accounts"
 urlpatterns = [
     path("csrf/", CsrfTokenView.as_view(), name="csrf"),
     path("register/", RegistrationView.as_view(), name="register"),
+    path("username-available/", UsernameAvailabilityView.as_view(), name="username-available"),
+    path("username/", ChooseUsernameView.as_view(), name="choose-username"),
     path("login/", LoginView.as_view(), name="login"),
     path("google/start/", GoogleOAuthStartView.as_view(), name="google-oauth-start"),
     path("google/callback/", GoogleOAuthCallbackView.as_view(), name="google-oauth-callback"),

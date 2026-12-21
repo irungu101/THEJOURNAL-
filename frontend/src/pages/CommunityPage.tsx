@@ -307,7 +307,7 @@ function MessageRow({
   onPin: (message: CommunityMessage, pin: boolean) => void
 }) {
   const removed = Boolean(message.deleted_at)
-  const authorName = message.author?.display_name || 'Member'
+  const authorName = message.author?.username || message.author?.display_name || 'Member'
   return (
     <article
       className={`community-message${message.is_own ? ' is-own' : ''}${removed ? ' is-removed' : ''}`}
@@ -399,7 +399,7 @@ function CommunityPage() {
   const { isLoading: authLoading, user } = useAuth()
   const queryClient = useQueryClient()
   const [themeSettings, setThemeSettings] = useState<CommunityThemeSettings | null>(null)
-  const [mentionResults, setMentionResults] = useState<Array<{ id: number; display_name: string }>>([])
+  const [mentionResults, setMentionResults] = useState<Array<{ id: number; username?: string; display_name: string }>>([])
   const [mentionIds, setMentionIds] = useState<number[]>([])
   const [searchParams, setSearchParams] = useSearchParams()
   const statusQuery = useCommunityStatus(Boolean(user))
@@ -528,9 +528,10 @@ function CommunityPage() {
       .catch(() => setMentionResults([]))
   }
 
-  function insertMention(member: { id: number; display_name: string }) {
+  function insertMention(member: { id: number; username?: string; display_name: string }) {
+    const handle = member.username || member.display_name
     setDraft((current) =>
-      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${member.display_name} `),
+      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${handle} `),
     )
     setMentionIds((current) => (current.includes(member.id) ? current : [...current, member.id]))
     setMentionResults([])
@@ -549,12 +550,12 @@ function CommunityPage() {
     const optimistic: CommunityMessage = {
       id: tempId,
       channel: activeChannel.id,
-      author: {
-        id: user?.id ?? 0,
-        email: user?.email ?? '',
-        display_name: user?.displayName || user?.email || 'You',
-        is_creator: Boolean(user?.isPublicationManager),
-      },
+              author: {
+          id: user?.id ?? 0,
+          username: user?.username || user?.displayName || user?.email || 'You',
+          display_name: user?.username || user?.displayName || user?.email || 'You',
+          is_creator: Boolean(user?.isPublicationManager),
+        },
       body,
       reply_to: replyTarget?.id ?? null,
       reply_to_body: replyTarget?.body ?? null,
@@ -804,7 +805,7 @@ function CommunityPage() {
                   </h2>
                   {pinned.map((message) => (
                     <p key={message.id}>
-                      <strong>{message.author?.display_name || 'Creator'}:</strong>{' '}
+                      <strong>{message.author?.username || message.author?.display_name || 'Creator'}:</strong>{' '}
                       {message.body}
                     </p>
                   ))}
@@ -870,7 +871,7 @@ function CommunityPage() {
                       setReplyTarget({
                         id: item.id,
                         body: item.body.slice(0, 120),
-                        author: item.author?.display_name || 'Member',
+                        author: item.author?.username || item.author?.display_name || 'Member',
                       })
                     }
                     onReport={(item) => void handleReport(item)}
@@ -930,7 +931,7 @@ function CommunityPage() {
                           role="option"
                           type="button"
                         >
-                          @{member.display_name}
+                          @{member.username || member.display_name}
                         </button>
                       ))}
                     </div>
