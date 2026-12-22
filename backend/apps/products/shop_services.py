@@ -135,7 +135,7 @@ def normalize_phone(value: str) -> str:
     cleaned = re.sub(r"[\s\-()]", "", str(value or "").strip())
     if not PHONE_RE.fullmatch(cleaned):
         raise ShopError("Enter a valid Kenyan phone number, for example 0712 345 678.")
-    return cleaned
+    return f"+254{cleaned[-9:]}"
 
 
 def _whole_shillings(value: Decimal) -> Decimal:
@@ -237,15 +237,13 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
     if method not in Order.FulfilmentMethod.values:
         raise ShopError("Choose collection or delivery.")
     delivery_fee = Decimal("0")
-    address = city = region = ""
+    # Address, town and region are optional in both modes; keep them if given.
+    address = str(customer.get("address") or customer.get("address_line") or "").strip()
+    city = str(customer.get("city", "")).strip()
+    region = str(customer.get("region", "")).strip()
     if method == Order.FulfilmentMethod.DELIVERY:
         if not settings_obj.delivery_enabled:
             raise ShopError("Delivery is not available. Choose collection instead.")
-        address = str(customer.get("address") or customer.get("address_line") or "").strip()
-        city = str(customer.get("city", "")).strip()
-        region = str(customer.get("region", "")).strip()
-        if not address or not city:
-            raise ShopError("Enter the delivery address and town or city.")
         delivery_fee = _whole_shillings(settings_obj.delivery_fee or Decimal("0"))
 
     total = subtotal + delivery_fee
@@ -353,7 +351,9 @@ def activate_shop_order_from_transaction(payment):
         raise ShopPaymentStateError
     already_fulfilled = (
         Order.Status.PAID,
+        Order.Status.CONFIRMED,
         Order.Status.READY,
+        Order.Status.OUT_FOR_DELIVERY,
         Order.Status.COLLECTED,
         Order.Status.DELIVERED,
         Order.Status.NEEDS_ATTENTION,
@@ -506,19 +506,34 @@ def process_verified_shop_order(reference, provider_verification=None, *, reader
     order, should_send_receipt = activate_shop_order_from_transaction(payment)
     if should_send_receipt:
         send_order_receipt(order)
+        from .shop_notifications import notify_owner_new_order
+
+        notify_owner_new_order(order)
     return order
 
 
 ALLOWED_TRANSITIONS = {
     Order.Status.PENDING: {Order.Status.CANCELLED},
     Order.Status.PAID: {
+        Order.Status.CONFIRMED,
         Order.Status.READY,
+        Order.Status.OUT_FOR_DELIVERY,
+        Order.Status.COLLECTED,
+        Order.Status.DELIVERED,
+    },
+    Order.Status.CONFIRMED: {
+        Order.Status.READY,
+        Order.Status.OUT_FOR_DELIVERY,
         Order.Status.COLLECTED,
         Order.Status.DELIVERED,
     },
     Order.Status.READY: {
         Order.Status.COLLECTED,
         Order.Status.DELIVERED,
+    },
+    Order.Status.OUT_FOR_DELIVERY: {
+        Order.Status.DELIVERED,
+        Order.Status.COLLECTED,
     },
     Order.Status.NEEDS_ATTENTION: set(),
     Order.Status.COLLECTED: set(),
@@ -533,6 +548,8 @@ def transition_order(order_id, next_status, note=""):
     next_status = str(next_status or "").upper()
     if next_status not in Order.Status.values:
         raise OrderTransitionError("Choose a valid order status.")
+    if next_status == Order.Status.CANCELLED and order.status != Order.Status.PENDING:
+        raise OrderTransitionError("Only unpaid orders can be cancelled.")
     if next_status not in ALLOWED_TRANSITIONS.get(order.status, set()):
         raise OrderTransitionError(
             f"An order that is {order.get_status_display().lower()} cannot change to {Order.Status(next_status).label.lower()}."
@@ -543,16 +560,46 @@ def transition_order(order_id, next_status, note=""):
     if note:
         order.status_note = str(note)[:500]
         update_fields.append("status_note")
-    if next_status == Order.Status.READY:
+    if next_status == Order.Status.CONFIRMED:
+        order.confirmed_at = now
+        update_fields.append("confirmed_at")
+        if order.reader_id:
+            from apps.core.notifications import notify_user_id
+
+            notify_user_id(
+                order.reader_id,
+                "ORDER_CONFIRMED",
+                f"Your order {order.order_number} is confirmed.",
+                "/account?tab=orders",
+            )
+        from .shop_notifications import send_order_confirmation
+
+        send_order_confirmation(order)
+    elif next_status == Order.Status.READY:
         order.ready_at = now
         update_fields.append("ready_at")
+        if order.reader_id:
+            from apps.core.notifications import notify_user_id
+
+            message = (
+                f"Your order {order.order_number} is out for delivery."
+                if order.fulfilment_method == Order.FulfilmentMethod.DELIVERY
+                else f"Your order {order.order_number} is ready for pickup."
+            )
+            notify_user_id(
+                order.reader_id,
+                "ORDER_READY",
+                message,
+                "/account?tab=orders",
+            )
+    elif next_status == Order.Status.OUT_FOR_DELIVERY:
         if order.reader_id:
             from apps.core.notifications import notify_user_id
 
             notify_user_id(
                 order.reader_id,
                 "ORDER_READY",
-                f"Your order {order.order_number} is ready for collection.",
+                f"Your order {order.order_number} is out for delivery.",
                 "/account?tab=orders",
             )
     elif next_status in (Order.Status.COLLECTED, Order.Status.DELIVERED):
@@ -586,7 +633,11 @@ def collect_order_by_code(raw_code):
         raise OrderCollectionError(
             f"This order was already collected at {when.astimezone(NAIROBI).strftime('%d %b %Y, %H:%M')}."
         )
-    if order.status not in (Order.Status.PAID, Order.Status.READY):
+    if order.status not in (
+        Order.Status.PAID,
+        Order.Status.CONFIRMED,
+        Order.Status.READY,
+    ):
         raise OrderCollectionError(
             f"Order {order.order_number} is {order.get_status_display().lower()} and cannot be handed over."
         )

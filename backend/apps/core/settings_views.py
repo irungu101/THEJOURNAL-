@@ -33,7 +33,11 @@ class PublicSiteSettingsView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request):
-        return Response(public_settings_payload(SiteSettings.load()))
+        response = Response(public_settings_payload(SiteSettings.load()))
+        response["Cache-Control"] = "no-store, max-age=0, must-revalidate"
+        response["Pragma"] = "no-cache"
+        response["Expires"] = "0"
+        return response
 
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
@@ -49,6 +53,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "announcement_enabled",
             "announcement_end_at",
             "studio_banner_url",
+            "owner_notification_email",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
@@ -83,6 +88,12 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
         value = (value or "").strip()
         if not value:
             raise serializers.ValidationError("Enter a site name.")
+        return value
+
+    def validate_owner_notification_email(self, value):
+        value = (value or "").strip()
+        if value and "@" not in value:
+            raise serializers.ValidationError("Enter a valid email address.")
         return value
 
 

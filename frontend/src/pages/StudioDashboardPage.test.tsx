@@ -59,6 +59,7 @@ describe('Studio overview hero and getting started', () => {
       announcement_enabled: false,
       announcement_end_at: null,
       studio_banner_url: '',
+      owner_notification_email: '',
       updated_at: '2025-01-01T00:00:00Z',
     })
     vi.spyOn(studioApi, 'getDashboard').mockResolvedValue({
@@ -120,6 +121,7 @@ describe('Studio overview hero and getting started', () => {
       announcement_enabled: false,
       announcement_end_at: null,
       studio_banner_url: 'https://example.test/banner.jpg',
+      owner_notification_email: '',
       updated_at: '2025-01-01T00:00:00Z',
     })
     vi.spyOn(studioApi, 'getDashboard').mockRejectedValue(new Error('offline'))

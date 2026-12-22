@@ -86,6 +86,8 @@ export interface PublicProduct {
   categorySlug?: string
   salePrice?: string | null
   compareAtPrice?: string | null
+  effectivePrice?: string
+  isOnSale?: boolean
   variants?: PublicProductVariant[]
   images?: Array<{ id: number; imageUrl: string; altText: string }>
 }

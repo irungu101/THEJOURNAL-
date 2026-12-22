@@ -15,6 +15,7 @@ from .shop_views import (
     StudioShopCategoryListCreateView,
     StudioShopOrderDetailView,
     StudioShopOrderListView,
+    StudioShopOrderSummaryView,
     StudioShopOrderTransitionView,
     StudioShopSettingsView,
 )
@@ -33,6 +34,7 @@ urlpatterns = [
     path("studio/categories/", StudioShopCategoryListCreateView.as_view(), name="studio-category-list-create"),
     path("studio/categories/<int:pk>/", StudioShopCategoryDetailView.as_view(), name="studio-category-detail"),
     path("studio/orders/", StudioShopOrderListView.as_view(), name="studio-order-list"),
+    path("studio/orders/summary/", StudioShopOrderSummaryView.as_view(), name="studio-order-summary"),
     path("studio/orders/<int:pk>/", StudioShopOrderDetailView.as_view(), name="studio-order-detail"),
     path("studio/orders/<int:pk>/transition/", StudioShopOrderTransitionView.as_view(), name="studio-order-transition"),
     path("studio/collect/", StudioCollectOrderView.as_view(), name="studio-collect"),

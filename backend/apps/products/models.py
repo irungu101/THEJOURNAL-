@@ -301,6 +301,9 @@ class ShopSettings(models.Model):
     collection_address = models.TextField(blank=True)
     collection_hours = models.TextField(blank=True)
     instructions = models.TextField(blank=True)
+    confirmation_time_message = models.CharField(
+        max_length=120, default="within 1 to 2 hours"
+    )
     delivery_enabled = models.BooleanField(default=False)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     low_stock_threshold = models.PositiveIntegerField(default=3)
@@ -327,8 +330,10 @@ class OrderSequence(models.Model):
 class Order(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending payment"
-        PAID = "PAID", "Paid"
-        READY = "READY", "Ready for collection"
+        PAID = "PAID", "New"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        READY = "READY", "Ready for pickup"
+        OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY", "Out for delivery"
         COLLECTED = "COLLECTED", "Collected"
         DELIVERED = "DELIVERED", "Delivered"
         CANCELLED = "CANCELLED", "Cancelled"
@@ -367,7 +372,9 @@ class Order(models.Model):
     collection_code = models.CharField(max_length=16, unique=True)
     reservation_expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     status_note = models.CharField(max_length=500, blank=True)
+    owner_note = models.TextField(blank=True, default="")
     paid_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
     ready_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     refunded_at = models.DateTimeField(null=True, blank=True)

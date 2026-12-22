@@ -97,6 +97,7 @@ function StudioSettingsPage() {
         announcement_enabled: settings.announcement_enabled,
         announcement_end_at: settings.announcement_end_at,
         studio_banner_url: settings.studio_banner_url,
+        owner_notification_email: settings.owner_notification_email,
       })
       setSettings(updated)
       setSavedMessage('Settings saved.')
@@ -208,6 +209,25 @@ function StudioSettingsPage() {
               label="Shop"
               onChange={(checked) => update('shop_enabled', checked)}
             />
+          </FormSection>
+
+          <FormSection
+            description="Where new paid order alerts are sent. Leave it empty to use the primary owner's email address."
+            title="Shop order notifications"
+          >
+            <div className="studio-form-grid">
+              <FormField label="Owner notification email">
+                <Input
+                  maxLength={254}
+                  onChange={(event) =>
+                    update('owner_notification_email', event.target.value)
+                  }
+                  placeholder="orders@example.com"
+                  type="email"
+                  value={settings.owner_notification_email ?? ''}
+                />
+              </FormField>
+            </div>
           </FormSection>
 
           <FormSection title="Announcement banner">

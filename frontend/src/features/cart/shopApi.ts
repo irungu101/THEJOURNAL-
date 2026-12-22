@@ -1,11 +1,23 @@
-import { getJson, postJson } from '../auth/apiClient'
+import { getJson, patchJson, postJson } from '../auth/apiClient'
 
 export interface PublicShopSettings {
   collection_address: string
   collection_hours: string
   instructions: string
+  confirmation_time_message: string
   delivery_enabled: boolean
   delivery_fee: string
+}
+
+export interface StudioShopSettings {
+  collection_address: string
+  collection_hours: string
+  instructions: string
+  confirmation_time_message: string
+  delivery_enabled: boolean
+  delivery_fee: string
+  low_stock_threshold: number
+  updated_at: string
 }
 
 export interface ShopOrderItem {
@@ -42,9 +54,16 @@ export interface ShopOrder {
   payment_reference: string | null
   collection_code: string
   status_note: string
+  owner_note: string
   paid_at: string | null
+  confirmed_at: string | null
   created_at: string
   items: ShopOrderItem[]
+}
+
+export interface ShopOrderSummary {
+  unread_count: number
+  needs_attention_count: number
 }
 
 export interface ShopCheckoutPayload {
@@ -59,6 +78,15 @@ export interface ShopCheckoutPayload {
     region?: string
   }
   fulfilment_method: 'COLLECTION' | 'DELIVERY'
+}
+
+function buildQuery(params: Record<string, string | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, value)
+  }
+  const query = search.toString()
+  return query ? `?${query}` : ''
 }
 
 export const shopApi = {
@@ -90,5 +118,31 @@ export const shopApi = {
   },
   resendReceipt(id: number): Promise<{ sent: boolean }> {
     return postJson<{ sent: boolean }>(`/shop/me/orders/${id}/resend-receipt/`, {})
+  },
+  getStudioOrders(params: { status?: string; search?: string } = {}): Promise<ShopOrder[]> {
+    return getJson<ShopOrder[]>(
+      `/shop/studio/orders/${buildQuery({ status: params.status, search: params.search })}`,
+    )
+  },
+  getStudioOrderSummary(): Promise<ShopOrderSummary> {
+    return getJson<ShopOrderSummary>('/shop/studio/orders/summary/')
+  },
+  getStudioOrder(id: number): Promise<ShopOrder> {
+    return getJson<ShopOrder>(`/shop/studio/orders/${id}/`)
+  },
+  updateStudioOrderNote(id: number, ownerNote: string): Promise<ShopOrder> {
+    return patchJson<ShopOrder>(`/shop/studio/orders/${id}/`, { owner_note: ownerNote })
+  },
+  transitionStudioOrder(id: number, status: string, note = ''): Promise<ShopOrder> {
+    return postJson<ShopOrder>(`/shop/studio/orders/${id}/transition/`, { status, note })
+  },
+  collectOrder(code: string): Promise<ShopOrder> {
+    return postJson<ShopOrder>('/shop/studio/collect/', { code })
+  },
+  getStudioSettings(): Promise<StudioShopSettings> {
+    return getJson<StudioShopSettings>('/shop/studio/settings/')
+  },
+  updateStudioSettings(data: Partial<StudioShopSettings>): Promise<StudioShopSettings> {
+    return patchJson<StudioShopSettings>('/shop/studio/settings/', data)
   },
 }

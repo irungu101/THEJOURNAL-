@@ -44,6 +44,9 @@ const EventsPage = lazy(() => import('./pages/EventsPage'))
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'))
 const StudioProductsPage = lazy(() => import('./pages/StudioProductsPage'))
 const StudioProductFormPage = lazy(() => import('./pages/StudioProductFormPage'))
+const StudioShopOrdersPage = lazy(() => import('./pages/StudioShopOrdersPage'))
+const StudioShopOrderDetailPage = lazy(() => import('./pages/StudioShopOrderDetailPage'))
+const StudioShopSettingsPage = lazy(() => import('./pages/StudioShopSettingsPage'))
 const ProductsPage = lazy(() => import('./pages/ProductsPage'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
 const StudioArticlesPage = lazy(() => import('./pages/StudioArticlesPage'))
@@ -117,6 +120,10 @@ function App() {
                   <Route element={<StudioProductsPage />} path="products" />
                   <Route element={<StudioProductFormPage />} path="products/new" />
                   <Route element={<StudioProductFormPage />} path="products/:id/edit" />
+                  <Route element={<StudioShopOrdersPage />} path="shop" />
+                  <Route element={<StudioShopOrdersPage />} path="shop/orders" />
+                  <Route element={<StudioShopOrderDetailPage />} path="shop/orders/:orderId" />
+                  <Route element={<StudioShopSettingsPage />} path="shop/settings" />
                   <Route element={<StudioPromotionsPage />} path="promotions" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="sponsorships" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="analytics" />

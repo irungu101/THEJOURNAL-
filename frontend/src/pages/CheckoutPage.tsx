@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import {
+  ActionBar,
+  Button,
+  FormField,
+  FormSection,
+  Input,
+  RadioCards,
+  Textarea,
+} from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { useCart } from '../features/cart/CartContext'
+import { normalizeKenyanPhone } from '../features/cart/phone'
 import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings } from '../features/cart/shopApi'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatKes } from '../lib/money'
 import './ShopPages.css'
 
-const KENYAN_PHONE = /^(?:\+?254|0)[71]\d{8}$/
-
-function formatKes(value: number) {
-  return `KES ${Math.round(value).toLocaleString('en-KE')}`
-}
+type Fulfilment = 'COLLECTION' | 'DELIVERY'
 
 function CheckoutPage() {
   usePageMeta('Checkout — The Journal', 'Complete your shop order.')
@@ -26,11 +33,12 @@ function CheckoutPage() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState(user?.email ?? '')
   const [note, setNote] = useState('')
-  const [method, setMethod] = useState<'COLLECTION' | 'DELIVERY'>('COLLECTION')
+  const [method, setMethod] = useState<Fulfilment>('COLLECTION')
   const [address, setAddress] = useState('')
   const [city, setCity] = useState('')
   const [region, setRegion] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -38,7 +46,9 @@ function CheckoutPage() {
     shopApi
       .getPublicSettings()
       .then((value) => {
-        if (active) setSettings(value)
+        if (!active) return
+        setSettings(value)
+        if (!value.delivery_enabled) setMethod('COLLECTION')
       })
       .catch(() => {
         if (active) setSettings(null)
@@ -48,23 +58,35 @@ function CheckoutPage() {
     }
   }, [])
 
-  const deliveryFee = method === 'DELIVERY' && settings?.delivery_enabled
-    ? Number(settings.delivery_fee) || 0
-    : 0
+  const deliveryFee =
+    method === 'DELIVERY' && settings?.delivery_enabled
+      ? Number(settings.delivery_fee) || 0
+      : 0
   const total = subtotal + deliveryFee
+  const deliveryAvailable = Boolean(settings?.delivery_enabled)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    if (!fullName.trim()) return setError('Enter the name for this order.')
-    if (!KENYAN_PHONE.test(phone.trim())) {
-      return setError('Enter a valid Kenyan phone number, such as 0712345678.')
+    const errors: Record<string, string> = {}
+    if (!fullName.trim()) errors.fullName = 'Enter your full name.'
+    const normalizedPhone = normalizeKenyanPhone(phone)
+    if (!phone.trim()) errors.phone = 'Enter your phone number.'
+    else if (!normalizedPhone) {
+      errors.phone = 'Enter a valid Kenyan phone number, for example 0712 345 678.'
     }
-    if (!email.trim() || !email.includes('@')) return setError('Enter a valid email address.')
-    if (method === 'DELIVERY' && (!address.trim() || !city.trim())) {
-      return setError('Enter the delivery address and town or city.')
+    if (!email.trim() || !email.includes('@')) {
+      errors.email = 'Enter a valid email address for your receipt.'
     }
-    if (items.length === 0) return setError('Your cart is empty.')
+    if (method === 'DELIVERY' && !deliveryAvailable) {
+      errors.method = 'Delivery is not available. Choose pick up instead.'
+    }
+    if (items.length === 0) errors.items = 'Your cart is empty.'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setError('Please check the highlighted details and try again.')
+      return
+    }
     setSubmitting(true)
     try {
       const result = await shopApi.initializeCheckout({
@@ -75,14 +97,18 @@ function CheckoutPage() {
         })),
         customer: {
           full_name: fullName.trim(),
-          phone: phone.trim(),
+          phone: normalizedPhone ?? phone.trim(),
           email: email.trim(),
           note: note.trim(),
-          ...(method === 'DELIVERY' ? { address: address.trim(), city: city.trim(), region: region.trim() } : {}),
+          address: address.trim(),
+          city: city.trim(),
+          region: region.trim(),
         },
         fulfilment_method: method,
       })
-      const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(result.authorizationUrl)
+      const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(
+        result.authorizationUrl,
+      )
       if (!authorizationUrl) {
         setError('Checkout could not be opened safely. Please try again later.')
         return
@@ -90,8 +116,12 @@ function CheckoutPage() {
       clearCart()
       checkoutNavigation.redirectToPaystack(authorizationUrl)
     } catch (caught) {
-      if (caught instanceof ApiError && caught.message) setError(caught.message)
-      else setError('Checkout could not be started. Please try again.')
+      if (caught instanceof ApiError && caught.message) {
+        setError(caught.message)
+        setFieldErrors(caught.fieldErrors)
+      } else {
+        setError('Checkout could not be started. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -112,96 +142,147 @@ function CheckoutPage() {
   }
 
   return (
-    <main className="shop-page">
+    <main className="shop-page checkout-page">
       <header className="shop-page-header">
         <span className="eyebrow">Shop checkout</span>
         <h1>Checkout</h1>
       </header>
 
       <div className="checkout-layout">
-        <form className="checkout-form" onSubmit={(event) => void handleSubmit(event)}>
-          <label>
-            Full name
-            <input onChange={(e) => setFullName(e.target.value)} required type="text" value={fullName} />
-          </label>
-          <label>
-            Kenyan phone number
-            <input
-              inputMode="tel"
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="0712345678"
-              required
-              type="tel"
-              value={phone}
-            />
-          </label>
-          <label>
-            Email for your receipt
-            <input onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
-          </label>
-          <label>
-            Note for the order (optional)
-            <textarea onChange={(e) => setNote(e.target.value)} rows={3} value={note} />
-          </label>
-
-          <fieldset className="checkout-method">
-            <legend>How to receive your order</legend>
-            <label className="checkout-radio">
-              <input
-                checked={method === 'COLLECTION'}
-                name="method"
-                onChange={() => setMethod('COLLECTION')}
-                type="radio"
-              />
-              <span>
-                <strong>Collection</strong>
-                <small>{settings?.collection_address || 'Collection point shown after payment.'}</small>
-              </span>
-            </label>
-            {settings?.delivery_enabled && (
-              <label className="checkout-radio">
-                <input
-                  checked={method === 'DELIVERY'}
-                  name="method"
-                  onChange={() => setMethod('DELIVERY')}
-                  type="radio"
+        <form className="checkout-form" noValidate onSubmit={(event) => void handleSubmit(event)}>
+          <FormSection title="Your details">
+            <div className="checkout-fields">
+              <FormField error={fieldErrors.fullName} label="Full name" required>
+                <Input
+                  autoComplete="name"
+                  onChange={(event) => setFullName(event.target.value)}
+                  required
+                  type="text"
+                  value={fullName}
                 />
-                <span>
-                  <strong>Delivery · {formatKes(Number(settings.delivery_fee) || 0)}</strong>
-                  <small>We will contact you to arrange delivery.</small>
-                </span>
-              </label>
-            )}
-          </fieldset>
-
-          {method === 'DELIVERY' && (
-            <div className="checkout-address">
-              <label>
-                Delivery address
-                <input onChange={(e) => setAddress(e.target.value)} required type="text" value={address} />
-              </label>
-              <label>
-                Town or city
-                <input onChange={(e) => setCity(e.target.value)} required type="text" value={city} />
-              </label>
-              <label>
-                Region (optional)
-                <input onChange={(e) => setRegion(e.target.value)} type="text" value={region} />
-              </label>
+              </FormField>
+              <FormField
+                error={fieldErrors.phone}
+                hint="Kenyan number, for example 0712 345 678. We save it as +254 712 345 678."
+                label="Phone"
+                required
+              >
+                <Input
+                  autoComplete="tel"
+                  inputMode="tel"
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="0712 345 678"
+                  required
+                  type="tel"
+                  value={phone}
+                />
+              </FormField>
+              <FormField error={fieldErrors.email} label="Email" required>
+                <Input
+                  autoComplete="email"
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  type="email"
+                  value={email}
+                />
+              </FormField>
             </div>
-          )}
+          </FormSection>
+
+          <FormSection
+            description="Choose how you would like to get your order."
+            title="How would you like to receive your order?"
+          >
+            {fieldErrors.method && (
+              <p className="shop-error" role="alert">
+                {fieldErrors.method}
+              </p>
+            )}
+            <RadioCards<Fulfilment>
+              legend="Fulfilment"
+              name="fulfilment_method"
+              onChange={setMethod}
+              options={[
+                {
+                  value: 'COLLECTION',
+                  label: 'Pick up',
+                  description:
+                    settings?.collection_address ||
+                    'Collection point details are shown after payment.',
+                },
+                ...(deliveryAvailable
+                  ? [
+                      {
+                        value: 'DELIVERY' as Fulfilment,
+                        label: `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`,
+                        description: 'We will contact you to arrange delivery.',
+                      },
+                    ]
+                  : []),
+              ]}
+              value={method}
+            />
+            {method === 'COLLECTION' && settings?.collection_hours && (
+              <p className="cart-summary-note">
+                Pick up hours: {settings.collection_hours}
+              </p>
+            )}
+            <div className="checkout-fields">
+              <FormField hint="Optional." label="Address or delivery address">
+                <Input
+                  autoComplete="street-address"
+                  onChange={(event) => setAddress(event.target.value)}
+                  type="text"
+                  value={address}
+                />
+              </FormField>
+              <FormField hint="Optional." label="Town or area">
+                <Input
+                  autoComplete="address-level2"
+                  onChange={(event) => setCity(event.target.value)}
+                  type="text"
+                  value={city}
+                />
+              </FormField>
+              <FormField hint="Optional." label="Region or county">
+                <Input
+                  autoComplete="address-level1"
+                  onChange={(event) => setRegion(event.target.value)}
+                  type="text"
+                  value={region}
+                />
+              </FormField>
+              <FormField hint="Optional." label="Delivery notes or order note">
+                <Textarea
+                  onChange={(event) => setNote(event.target.value)}
+                  rows={3}
+                  value={note}
+                />
+              </FormField>
+            </div>
+          </FormSection>
 
           <p className="checkout-terms-note">
             By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
           </p>
-
-          {error && <p className="shop-error" role="alert">{error}</p>}
-          <button className="button button-primary" disabled={submitting} type="submit">
-            {submitting ? 'Starting secure payment…' : `Pay ${formatKes(total)}`}
-          </button>
+          {error && (
+            <p className="shop-error" role="alert">
+              {error}
+            </p>
+          )}
+          <ActionBar>
+            <Button
+              disabled={submitting}
+              loading={submitting}
+              type="submit"
+              variant="primary"
+            >
+              {submitting ? 'Starting secure payment…' : `Pay ${formatKes(total)}`}
+            </Button>
+          </ActionBar>
         </form>
 
-        <aside className="cart-summary">
+        <aside className="cart-summary checkout-summary">
           <h2>Order summary</h2>
           <ul className="checkout-items">
             {items.map((item) => (
@@ -214,12 +295,23 @@ function CheckoutPage() {
               </li>
             ))}
           </ul>
-          <p className="cart-summary-line"><span>Subtotal</span><strong>{formatKes(subtotal)}</strong></p>
-          {deliveryFee > 0 && (
-            <p className="cart-summary-line"><span>Delivery</span><strong>{formatKes(deliveryFee)}</strong></p>
+          <p className="cart-summary-line">
+            <span>Subtotal</span>
+            <strong>{formatKes(subtotal)}</strong>
+          </p>
+          <p className="cart-summary-line">
+            <span>Delivery</span>
+            <strong>{deliveryFee > 0 ? formatKes(deliveryFee) : 'Free'}</strong>
+          </p>
+          <p className="cart-summary-line cart-summary-total">
+            <span>Total</span>
+            <strong>{formatKes(total)}</strong>
+          </p>
+          {settings?.collection_hours && method === 'COLLECTION' && (
+            <p className="cart-summary-note">
+              Collection hours: {settings.collection_hours}
+            </p>
           )}
-          <p className="cart-summary-line cart-summary-total"><span>Total</span><strong>{formatKes(total)}</strong></p>
-          {settings?.collection_hours && <p className="cart-summary-note">Collection hours: {settings.collection_hours}</p>}
         </aside>
       </div>
     </main>

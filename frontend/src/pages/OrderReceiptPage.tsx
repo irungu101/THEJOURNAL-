@@ -1,17 +1,12 @@
-import { ArrowLeft, Printer } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings, ShopOrder } from '../features/cart/shopApi'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatKes } from '../lib/money'
 import './ShopPages.css'
-
-function formatKes(value: string | number) {
-  const amount = Number(value)
-  if (!Number.isFinite(amount)) return 'KES 0'
-  return `KES ${Math.round(amount).toLocaleString('en-KE')}`
-}
 
 function formatDate(value: string | null) {
   if (!value) return '—'
@@ -52,7 +47,9 @@ function OrderReceiptPage() {
         setSettings(settingsValue)
       })
       .catch((caught) => {
-        if (active) setError(caught instanceof ApiError ? caught.message : 'This order could not be loaded.')
+        if (active) {
+          setError(caught instanceof ApiError ? caught.message : 'This order could not be loaded.')
+        }
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -101,22 +98,50 @@ function OrderReceiptPage() {
     )
   }
 
+  const confirmationTime =
+    settings?.confirmation_time_message?.trim() || 'within 1 to 2 hours'
+  const fulfilmentLabel =
+    order.fulfilment_method === 'COLLECTION' ? 'pickup' : 'delivery'
+  const paid = order.status !== 'PENDING' && order.status !== 'CANCELLED'
+
   return (
     <main className="shop-page receipt-page">
       <Link className="receipt-back" to="/account?tab=orders">
         <ArrowLeft size={15} aria-hidden="true" /> My orders
       </Link>
-      <header className="shop-page-header receipt-header">
-        <span className="eyebrow">Order receipt</span>
-        <h1>{order.order_number}</h1>
-        <p>
-          Status: <strong>{order.status_display}</strong> · Placed {formatDate(order.created_at)}
-        </p>
-      </header>
+
+      {paid ? (
+        <header className="receipt-thanks">
+          <span className="receipt-thanks-icon" aria-hidden="true">
+            <CheckCircle2 size={26} />
+          </span>
+          <span className="eyebrow">Order {order.order_number}</span>
+          <h1>Thank you, {order.customer_name}! We received your payment.</h1>
+          <p>
+            You will receive a confirmation from us {confirmationTime}. We will
+            contact you on {order.phone} about {fulfilmentLabel}.
+          </p>
+        </header>
+      ) : (
+        <header className="shop-page-header receipt-header">
+          <span className="eyebrow">Order receipt</span>
+          <h1>{order.order_number}</h1>
+          <p>
+            Status: <strong>{order.status === 'PENDING' ? 'Awaiting payment' : order.status_display}</strong>{' '}
+            · Placed {formatDate(order.created_at)}
+          </p>
+        </header>
+      )}
 
       {order.status === 'NEEDS_ATTENTION' && (
         <p className="shop-error" role="alert">
           This paid order needs attention. The owner will contact you directly to resolve it.
+        </p>
+      )}
+
+      {paid && (
+        <p className="receipt-meta">
+          Order <strong>{order.order_number}</strong> · Placed {formatDate(order.created_at)}
         </p>
       )}
 
@@ -134,26 +159,53 @@ function OrderReceiptPage() {
           ))}
         </ul>
         <dl className="receipt-totals">
-          <div><dt>Subtotal</dt><dd>{formatKes(order.subtotal)}</dd></div>
+          <div>
+            <dt>Subtotal</dt>
+            <dd>{formatKes(order.subtotal)}</dd>
+          </div>
           {Number(order.delivery_fee) > 0 && (
-            <div><dt>Delivery</dt><dd>{formatKes(order.delivery_fee)}</dd></div>
+            <div>
+              <dt>Delivery</dt>
+              <dd>{formatKes(order.delivery_fee)}</dd>
+            </div>
           )}
-          <div className="receipt-total"><dt>Total</dt><dd>{formatKes(order.total)}</dd></div>
-          <div><dt>Payment reference</dt><dd><code>{order.payment_reference || '—'}</code></dd></div>
-          <div><dt>Your details</dt><dd>{order.customer_name} · {order.phone} · {order.email}</dd></div>
+          <div className="receipt-total">
+            <dt>Total</dt>
+            <dd>{formatKes(order.total)}</dd>
+          </div>
+          <div>
+            <dt>Payment reference</dt>
+            <dd>
+              <code>{order.payment_reference || '—'}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Your details</dt>
+            <dd>
+              {order.customer_name} · {order.phone} · {order.email}
+            </dd>
+          </div>
         </dl>
       </section>
 
       {order.fulfilment_method === 'COLLECTION' ? (
         <section className="receipt-card receipt-collection">
-          <h2>Collection</h2>
+          <h2>Pick up</h2>
           {order.collection_code && (
             <p className="receipt-code-label">Collection code</p>
           )}
           {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
-          <p>Show this code or your order number at collection.</p>
-          {settings?.collection_address && <p><strong>Address:</strong> {settings.collection_address}</p>}
-          {settings?.collection_hours && <p><strong>Hours:</strong> {settings.collection_hours}</p>}
+          <p>Show this code or your order number at pickup.</p>
+          {settings?.collection_address && (
+            <p>
+              <strong>Address:</strong> {settings.collection_address}
+            </p>
+          )}
+          {settings?.collection_hours && (
+            <p>
+              <strong>Hours:</strong> {settings.collection_hours}
+            </p>
+          )}
           {settings?.instructions && <p>{settings.instructions}</p>}
         </section>
       ) : (
@@ -162,8 +214,14 @@ function OrderReceiptPage() {
           <p>
             {[order.delivery_address, order.delivery_city, order.delivery_region]
               .filter(Boolean)
-              .join(', ')}
+              .join(', ') || 'We will contact you to arrange delivery.'}
           </p>
+          {order.collection_code && (
+            <>
+              <p className="receipt-code-label">Collection code</p>
+              <p className="receipt-code">{order.collection_code}</p>
+            </>
+          )}
           {settings?.instructions && <p>{settings.instructions}</p>}
         </section>
       )}
@@ -188,7 +246,11 @@ function OrderReceiptPage() {
           {resending ? 'Sending…' : 'Resend receipt'}
         </button>
       </div>
-      {resendMessage && <p role="status" className="receipt-message">{resendMessage}</p>}
+      {resendMessage && (
+        <p role="status" className="receipt-message">
+          {resendMessage}
+        </p>
+      )}
     </main>
   )
 }

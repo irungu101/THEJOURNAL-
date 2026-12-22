@@ -13,6 +13,7 @@ class SiteSettings(models.Model):
     announcement_enabled = models.BooleanField(default=False)
     announcement_end_at = models.DateTimeField(null=True, blank=True)
     studio_banner_url = models.CharField(max_length=500, blank=True, default="")
+    owner_notification_email = models.EmailField(blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -46,6 +47,8 @@ class Notification(models.Model):
         REPLIED = "REPLIED", "Replied to"
         REWARD_RECEIVED = "REWARD_RECEIVED", "Reward received"
         ORDER_READY = "ORDER_READY", "Order ready for collection"
+        ORDER_PAID = "ORDER_PAID", "New paid order"
+        ORDER_CONFIRMED = "ORDER_CONFIRMED", "Order confirmed"
         MODERATION = "MODERATION", "Community notice"
 
     user = models.ForeignKey(

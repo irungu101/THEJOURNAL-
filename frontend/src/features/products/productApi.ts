@@ -81,6 +81,8 @@ interface PublicProductExtras {
   category_slug?: string
   sale_price?: string | null
   compare_at_price?: string | null
+  effective_price?: string
+  is_on_sale?: boolean
   variants?: Array<{
     id: number
     name: string
@@ -114,6 +116,8 @@ function toPublicProduct(input: ProductResponse): PublicProduct {
     categorySlug: product.category_slug ?? '',
     salePrice: product.sale_price ?? null,
     compareAtPrice: product.compare_at_price ?? null,
+    effectivePrice: product.effective_price ?? product.price,
+    isOnSale: Boolean(product.is_on_sale),
     variants: (product.variants ?? []).map((variant) => ({
       id: variant.id,
       name: variant.name,

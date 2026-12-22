@@ -204,7 +204,7 @@
   background: var(--color-white);
 }
 
-.checkout-form label {
+.checkout-form > label {
   display: grid;
   gap: 5px;
   color: var(--color-ink-soft);
@@ -291,6 +291,105 @@
 
 .receipt-page {
   max-width: 820px;
+}
+
+.receipt-thanks {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 24px;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: var(--color-white);
+}
+
+.receipt-thanks-icon {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-lavender);
+  color: var(--color-purple);
+}
+
+.receipt-thanks h1 {
+  margin: 0;
+  color: var(--color-plum);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 500;
+  line-height: 1.18;
+}
+
+.receipt-thanks p {
+  margin: 0;
+  color: var(--color-ink-soft);
+  line-height: 1.6;
+}
+
+.receipt-meta {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.checkout-page {
+  max-width: 1080px;
+}
+
+.checkout-form {
+  gap: 18px;
+}
+
+.checkout-form .studio-form-section {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.checkout-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.checkout-summary {
+  position: sticky;
+  top: 96px;
+}
+
+.checkout-terms-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.checkout-form .studio-form-actionbar {
+  margin-top: 0;
+  padding-top: 14px;
+}
+
+.checkout-form .studio-form-actionbar .studio-form-button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.cart-row-image-empty {
+  display: inline-block;
+  border: 1px solid var(--color-line);
+  background: var(--color-lavender);
+}
+
+@media (max-width: 760px) {
+  .checkout-summary {
+    position: static;
+  }
+}
+
+@media (max-width: 420px) {
+  .cart-summary .button {
+    min-height: 44px;
+  }
 }
 
 .receipt-back {
