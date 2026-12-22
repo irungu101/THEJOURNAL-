@@ -160,7 +160,7 @@ export function StudioChatPanel() {
               <input
                 id="studio-chat-member-search"
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Name or email"
+                placeholder="Name or username"
                 type="search"
                 value={searchInput}
               />
@@ -179,7 +179,6 @@ export function StudioChatPanel() {
               <article className="studio-reader-history-card" key={member.userId}>
                 <div>
                   <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
-                  <small>{member.email}</small>
                   <small>
                     Pass ends {formatMembershipDate(member.passExpiresAt)}
                     {member.muted ? ' · Muted' : ''}
@@ -261,8 +260,7 @@ export function StudioChatPanel() {
           {inbox.map((item) => (
             <article className="studio-reader-history-card" key={item.channelSlug}>
               <div>
-                <strong>{item.memberName}</strong>
-                <small>{item.memberEmail}</small>
+                <strong>@{item.memberUsername || item.memberName}</strong>
                 <small>{item.lastMessage || 'No messages yet.'}</small>
               </div>
               <div className="studio-chat-actions">

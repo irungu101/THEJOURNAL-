@@ -238,9 +238,9 @@ class CommunityAuditLogView(APIView):
                 "results": [
                     {
                         "id": row.id,
-                        "actor": row.actor.email if row.actor else "system",
+                        "actor": (row.actor.username or row.actor.display_name or "system") if row.actor else "system",
                         "action": row.action,
-                        "target_user": row.target_user.email if row.target_user else None,
+                        "target_user": (row.target_user.username or row.target_user.display_name) if row.target_user else None,
                         "target_user_id": row.target_user_id,
                         "target_message_id": row.target_message_id,
                         "reason": row.reason,

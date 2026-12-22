@@ -187,7 +187,7 @@ export default function CommunityManageSheet({
                   <li key={member.userId}>
                     <div>
                       <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
-                      <small>{member.email}</small>
+
                       <small>
                         Pass ends {member.passExpiresAt ? new Date(member.passExpiresAt).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi' }) : '—'}
                         {member.muted ? ' · Muted' : ''}

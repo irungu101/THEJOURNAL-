@@ -48,7 +48,7 @@ def get_direct_channel(user):
     slug = f"direct-{user.id}"
     channel, _ = CommunityChannel.objects.get_or_create(
         slug=slug,
-        defaults={"name": f"Message the creator: {user.display_name or user.email}", "kind": CommunityChannel.Kind.DIRECT, "owner_only_post": False},
+        defaults={"name": f"Message the creator: {user.username or user.display_name or 'Reader'}", "kind": CommunityChannel.Kind.DIRECT, "owner_only_post": False},
     )
     return channel
 
@@ -498,8 +498,9 @@ class CommunityOwnerInboxView(APIView):
             data.append(
                 {
                     "channel_slug": channel.slug,
-                    "member_email": member.email if member else member_id,
-                    "member_name": (member.username or member.display_name or member.email) if member else member_id,
+                    "member_id": member.id if member else None,
+                    "member_username": (member.username or member.display_name or "Reader") if member else "Reader",
+                    "member_name": (member.username or member.display_name or "Reader") if member else "Reader",
                     "last_message": (
                         "message removed"
                         if last_message and last_message.deleted_at
@@ -517,7 +518,6 @@ class CommunityOwnerInboxView(APIView):
                 item
                 for item in data
                 if search in item["member_name"].lower()
-                or search in item["member_email"].lower()
                 or search in (item["last_message"] or "").lower()
             ]
         resolved_by_slug = {
@@ -546,7 +546,7 @@ class CommunityReportsView(APIView):
                 "id": report.id,
                 "message_id": report.message_id,
                 "body": report.message.body,
-                "reporter": report.reporter.email,
+                "reporter": report.reporter.username or report.reporter.display_name or "Reader",
                 "reason": report.reason,
                 "created_at": report.created_at,
             }
@@ -589,16 +589,15 @@ class CommunityMembersView(APIView):
         data = []
         for membership in memberships:
             user = membership.reader
-            names = [user.email.lower(), (user.display_name or "").lower(), (user.username or "").lower()]
+            names = [(user.display_name or "").lower(), (user.username or "").lower()]
             if search and not any(search in value for value in names):
                 continue
             state = CommunityMembershipState.objects.filter(user=user).first()
             data.append(
                 {
                     "user_id": user.id,
-                    "email": user.email,
                     "username": user.username,
-                    "display_name": user.username or user.display_name or user.email,
+                    "display_name": user.username or user.display_name or "Reader",
                     "pass_expires_at": membership.period_end,
                     "muted": bool(state and state.is_muted(now)),
                     "muted_until": state.muted_until if state and state.is_muted(now) else None,
