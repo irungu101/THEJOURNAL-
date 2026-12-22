@@ -344,7 +344,7 @@ export default function FinanceDashboardSection() {
               <div><span>Orders awaiting collection</span><strong>{operational.orders_awaiting_collection ?? 0}</strong></div>
               <div><span>Payments needing attention</span><strong>{operational.payments_needing_attention ?? 0}</strong></div>
               <div><span>Low-stock products</span><strong>{operational.low_stock_products ?? 0}</strong></div>
-              <div><span>Value given away (estimate, list prices)</span><strong>{formatWholeKes(operational.value_given_away)}</strong></div>
+              <div><span>Value given away (estimate)</span><strong>{formatWholeKes(operational.value_given_away)}</strong></div>
             </div>
             {upcomingEvents.length > 0 && (
               <>

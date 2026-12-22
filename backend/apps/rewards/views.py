@@ -83,9 +83,13 @@ class OwnerGrantView(APIView):
     def post(self, request):
         data = request.data
         User = get_user_model()
-        user_ids = data.get("user_ids") or []
+        raw_user_ids = list(data.get("user_ids") or [])
         if data.get("user_id"):
-            user_ids.append(data["user_id"])
+            raw_user_ids.append(data["user_id"])
+        try:
+            target_ids = set(int(value) for value in raw_user_ids)
+        except (TypeError, ValueError):
+            return Response({"detail": "Choose valid members."}, status=400)
         usernames = data.get("usernames") or []
         if isinstance(usernames, str):
             usernames = [
@@ -110,10 +114,6 @@ class OwnerGrantView(APIView):
         emails = data.get("emails") or []
         if isinstance(emails, str):
             emails = [part.strip() for part in emails.replace("\n", ",").split(",") if part.strip()]
-        try:
-            target_ids = set(int(value) for value in user_ids)
-        except (TypeError, ValueError):
-            return Response({"detail": "Choose valid members."}, status=400)
         if emails:
             found = {user.email.lower(): user for user in User.objects.all()}
             missing = [email for email in emails if email.lower() not in found]
@@ -207,7 +207,8 @@ class OwnerGiftCodeView(APIView):
                 credits=data.get("credits") or 0,
                 max_uses=data.get("max_uses") or 1,
                 expires_at=_parse_dt(data.get("expires_at")),
-                label=data.get("label", ""),
+                label=                data.get("label", ""),
+                custom_code=data.get("custom_code") or data.get("code") or "",
             )
         except RewardError as error:
             return Response({"detail": str(error)}, status=400)
@@ -323,12 +324,24 @@ class RedeemGiftCodeView(APIView):
             return Response({"detail": str(error)}, status=400)
         except RewardError as error:
             return Response({"detail": str(error)}, status=400)
+        if grant.kind == grant.Kind.PASS:
+            days = grant.pass_days or 0
+            detail = (
+                f"Code applied: you received {days} day{'s' if days != 1 else ''} "
+                "of membership."
+            )
+        else:
+            credits = grant.credits_granted or 0
+            detail = (
+                f"Code applied: you received {credits} free article "
+                f"credit{'s' if credits != 1 else ''}."
+            )
         return Response(
             {
                 "kind": grant.kind,
                 "pass_days": grant.pass_days,
                 "credits": grant.credits_granted,
-                "detail": "Gift code redeemed. Your reward is ready.",
+                "detail": detail,
             },
             status=201,
         )

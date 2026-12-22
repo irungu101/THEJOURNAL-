@@ -17,6 +17,7 @@ import type {
 interface ReaderResponse {
   id: number
   email: string
+  username?: string
   display_name: string
   created_at: string
   is_active: boolean
@@ -180,6 +181,7 @@ function mapReader(reader: ReaderResponse): StudioReader {
   return {
     id: reader.id,
     email: reader.email,
+    username: reader.username ?? '',
     displayName: reader.display_name,
     createdAt: reader.created_at,
     isActive: reader.is_active,

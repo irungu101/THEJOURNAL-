@@ -119,8 +119,8 @@ function ArticleAccessPanel({
         <LockKeyhole size={19} />
       </div>
       <span className="eyebrow">{planLabel}</span>
-      <h2 id="article-access-title">This article requires individual access</h2>
-      <p>Buy this article or get all-access to every paid story.</p>
+      <h2 id="article-access-title">Unlock this story</h2>
+      <p>Buy this story on its own, or get all-access to every paid story.</p>
       <div className="article-paywall-actions">
         {user?.role === 'READER' && creditBalance > 0 && (
           <button
@@ -129,7 +129,7 @@ function ArticleAccessPanel({
             onClick={() => void handleUseCredit()}
             type="button"
           >
-            {usingCredit ? 'Unlocking…' : `Use a credit (${creditBalance} available)`}
+            {usingCredit ? 'Unlocking…' : `Use a free article (${creditBalance} left)`}
           </button>
         )}
         {creditError && <p className="article-access-error" role="alert">{creditError}</p>}

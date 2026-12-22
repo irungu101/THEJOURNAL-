@@ -162,7 +162,7 @@ describe('ArticleAccessPanel', () => {
     })
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    const creditButton = await screen.findByRole('button', { name: /Use a credit \(2 available\)/i })
+    const creditButton = await screen.findByRole('button', { name: /Use a free article \(2 left\)/i })
     fireEvent.click(creditButton)
     await waitFor(() => expect(useCredit).toHaveBeenCalledWith(21))
     expect(useCredit).toHaveBeenCalledTimes(1)

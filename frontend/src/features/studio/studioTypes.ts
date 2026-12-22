@@ -3,6 +3,7 @@ export type StudioReaderStatus = 'active' | 'inactive' | ''
 export interface StudioReader {
   id: number
   email: string
+  username?: string
   displayName: string
   createdAt: string
   isActive: boolean
