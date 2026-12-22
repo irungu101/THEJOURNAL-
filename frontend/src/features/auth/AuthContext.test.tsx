@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SiteHeader from '../../components/common/SiteHeader'
+import { membershipApi } from '../memberships/membershipApi'
+import { notificationsApi } from '../notifications/notificationsApi'
 import { ApiError, getJson } from './apiClient'
 import { authApi } from './authApi'
 import { AuthProvider } from './AuthContext'
@@ -447,6 +449,13 @@ describe('AuthProvider authentication lifecycle', () => {
 
   it('clears an expired session when a protected request returns 401', async () => {
     vi.spyOn(authApi, 'getCurrentUser').mockResolvedValue(readerProfile)
+    vi.spyOn(notificationsApi, 'count').mockResolvedValue(0)
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      results: [],
+      count: 0,
+      next: null,
+      previous: null,
+    })
     mockFetchSequence([
       { status: 401, body: { detail: 'Authentication credentials were not provided.' } },
     ])
