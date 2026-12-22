@@ -402,7 +402,7 @@ function ReaderAccountPage() {
               <article className="account-home-card">
                 <span className="account-home-icon" aria-hidden="true"><BookOpen size={22} /></span>
                 <h2>My library</h2>
-                <p>
+                <p className="account-home-stat">
                   {purchasesQuery.data
                     ? purchasesQuery.data.count > 0
                       ? `${purchasesQuery.data.count} article${purchasesQuery.data.count === 1 ? '' : 's'} unlocked.`
@@ -414,13 +414,13 @@ function ReaderAccountPage() {
                 </button>
               </article>
 
-              <article className="account-home-card">
+              <article className="account-home-card is-pass">
                 <span className="account-home-icon" aria-hidden="true"><CreditCard size={22} /></span>
                 <h2>My pass</h2>
                 {activeMembership ? (
                   <>
                     <p className="account-home-card-strong">{activeMembership.plan.name} · Active</p>
-                    <p>
+                    <p className="account-home-stat">
                       {passDaysLeft === null
                         ? 'Your pass is active.'
                         : passDaysLeft === 0
@@ -438,7 +438,7 @@ function ReaderAccountPage() {
                   </>
                 ) : (
                   <>
-                    <p>You do not have an active pass yet.</p>
+                    <p className="account-home-stat">No active pass yet.</p>
                     <Link className="button button-primary" to="/membership">
                       View plans <ArrowRight size={14} aria-hidden="true" />
                     </Link>
@@ -450,20 +450,22 @@ function ReaderAccountPage() {
                 <article className="account-home-card">
                   <span className="account-home-icon" aria-hidden="true"><Package size={22} /></span>
                   <h2>My orders and tickets</h2>
-                  {shopEnabled && (
-                    <p>
-                      {productOrdersQuery.data
-                        ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}.`
-                        : 'Loading your orders…'}
-                    </p>
-                  )}
-                  {eventsEnabled && (
-                    <p>
-                      {ticketOrdersQuery.data
-                        ? `${ticketOrdersQuery.data.count} event ticket order${ticketOrdersQuery.data.count === 1 ? '' : 's'}.`
-                        : 'Loading your tickets…'}
-                    </p>
-                  )}
+                  <p className="account-home-stat">
+                    {[
+                      shopEnabled
+                        ? productOrdersQuery.data
+                          ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}`
+                          : 'Loading orders…'
+                        : '',
+                      eventsEnabled
+                        ? ticketOrdersQuery.data
+                          ? `${ticketOrdersQuery.data.count} event ticket${ticketOrdersQuery.data.count === 1 ? '' : 's'}`
+                          : 'Loading tickets…'
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
                   <div className="account-home-actions">
                     {shopEnabled && (
                       <button className="button button-outline" onClick={() => selectTab('orders')} type="button">
@@ -482,7 +484,7 @@ function ReaderAccountPage() {
               <article className="account-home-card">
                 <span className="account-home-icon" aria-hidden="true"><Gift size={22} /></span>
                 <h2>My rewards</h2>
-                <p>Pass days, article credits and gift codes from the publication.</p>
+                <p className="account-home-stat">Pass days, credits and gift codes.</p>
                 <button className="button button-outline" onClick={() => selectTab('rewards')} type="button">
                   Open rewards <ArrowRight size={14} aria-hidden="true" />
                 </button>
@@ -491,7 +493,7 @@ function ReaderAccountPage() {
               <article className="account-home-card">
                 <span className="account-home-icon" aria-hidden="true"><UserRound size={22} /></span>
                 <h2>Community</h2>
-                <p>Talk with the creator and other readers in the members’ room.</p>
+                <p className="account-home-stat">Talk with the creator and other readers.</p>
                 <Link className="button button-outline" to="/community">
                   Open community <ArrowRight size={14} aria-hidden="true" />
                 </Link>

@@ -284,8 +284,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topArticles.map((row) => (
                     <li key={row.slug}>
-                      <span>{row.title} <small>{row.count} sold</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.title} <small>{row.count} sold</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -299,8 +299,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topProducts.map((row) => (
                     <li key={row.name}>
-                      <span>{row.name} <small>{row.quantity} sold</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.name} <small>{row.quantity} sold</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -314,8 +314,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topEvents.map((row) => (
                     <li key={row.title}>
-                      <span>{row.title} <small>{row.orders} orders · {row.tickets} tickets</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.title} <small>{row.orders} orders · {row.tickets} tickets</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -329,8 +329,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topReaders.map((row) => (
                     <li key={row.reader_id}>
-                      <span>{row.name || row.email} <small>{row.count} payments</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.name || row.email} <small>{row.count} payments</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>

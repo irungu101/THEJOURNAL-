@@ -31,6 +31,7 @@ function ArticlesPage() {
 
   const [searchTerm, setSearchTerm] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
+  const [loadedArticles, setLoadedArticles] = useState<ReturnType<typeof toArticleCardData>[]>([])
 
   if (urlQuery !== prevUrlQuery) {
     setPrevUrlQuery(urlQuery)
@@ -108,11 +109,23 @@ function ArticlesPage() {
 
   const totalCount = articlesResponse?.count ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / 12))
-  const featuredStory = page === 1 ? articles.find((article) => article.featured) : undefined
+
+  useEffect(() => {
+    if (!articlesResponse) return
+    setLoadedArticles((current) => {
+      if (page <= 1) return articles
+      const known = new Set(current.map((article) => article.slug))
+      return [...current, ...articles.filter((article) => !known.has(article.slug))]
+    })
+  }, [articlesResponse, articles, page])
+
+  const featuredStory = loadedArticles.find((article) => article.featured)
   const remainingArticles = featuredStory
-    ? articles.filter((article) => article.slug !== featuredStory.slug)
-    : articles
+    ? loadedArticles.filter((article) => article.slug !== featuredStory.slug)
+    : loadedArticles
   const hasActiveFilters = Boolean(urlQuery || categoryParam || sortParam !== '-published_at')
+  const hasMoreArticles = loadedArticles.length < totalCount && page < totalPages
+  const showInitialSkeleton = isLoading && loadedArticles.length === 0
 
   return (
     <>
@@ -180,7 +193,7 @@ function ArticlesPage() {
             ))}
           </div>
 
-          {isLoading ? (
+          {showInitialSkeleton ? (
             <>
               <p className="sr-only" role="status">Loading stories from the journal…</p>
               <div aria-hidden="true" className="article-grid article-grid-home">
@@ -236,38 +249,17 @@ function ArticlesPage() {
                   </div>
                 </section>
               )}
-              {totalPages > 1 && (
-                <nav className="articles-pagination" aria-label="Article pages">
+              {hasMoreArticles && (
+                <div className="articles-load-more">
                   <button
                     className="button button-outline"
-                    disabled={page <= 1 || isFetching}
-                    onClick={() => {
-                      updateFilter('page', String(page - 1))
-                      document
-                        .getElementById('articles-content')
-                        ?.scrollIntoView({ behavior: 'smooth' })
-                    }}
+                    disabled={isFetching}
+                    onClick={() => updateFilter('page', String(page + 1))}
                     type="button"
                   >
-                    Previous
+                    {isFetching ? 'Loading more…' : 'Load more'}
                   </button>
-                  <span className="pagination-info">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    className="button button-outline"
-                    disabled={page >= totalPages || isFetching}
-                    onClick={() => {
-                      updateFilter('page', String(page + 1))
-                      document
-                        .getElementById('articles-content')
-                        ?.scrollIntoView({ behavior: 'smooth' })
-                    }}
-                    type="button"
-                  >
-                    Next
-                  </button>
-                </nav>
+                </div>
               )}
             </>
           ) : (

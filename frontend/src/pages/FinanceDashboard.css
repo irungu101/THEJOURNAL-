@@ -163,10 +163,23 @@
 }
 
 .finance-rank li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 10px;
   font-size: 13px;
+}
+
+.finance-rank-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finance-rank-amount {
+  justify-self: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .finance-rank small {
