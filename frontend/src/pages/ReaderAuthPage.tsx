@@ -7,6 +7,7 @@ import { checkUsernameAvailability } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
 import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../features/auth/validation'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
 
 interface ReaderAuthPageProps {
   mode: 'login' | 'register'
@@ -16,10 +17,31 @@ const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
 
 type AuthField = 'username' | 'email' | 'password'
 
+function googleErrorMessage(code: string | null): string {
+  if (!code) return ''
+  if (code === 'access_denied' || code === 'cancelled') {
+    return 'Google sign-in was cancelled. You can try again or use your email.'
+  }
+  if (code === 'invalid_state' || code === 'state_expired') {
+    return 'Your Google sign-in expired. Please try again.'
+  }
+  if (code === 'email_unverified') {
+    return 'Your Google email is not verified. Verify it with Google or sign up with email.'
+  }
+  if (code === 'account_disabled') {
+    return 'This account is not active. Please contact support.'
+  }
+  if (code === 'missing_code' || code === 'token_exchange_failed' || code === 'invalid_id_token') {
+    return 'We could not sign you in with Google. Please try again.'
+  }
+  return 'Google sign-in could not be completed. Please try again.'
+}
+
 function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const isRegister = mode === 'register'
   const [searchParams] = useSearchParams()
   const returnTo = getSafeReturnPath(searchParams.get('next'))
+  const siteSettings = useSiteSettings()
   const navigate = useNavigate()
   const { isLoading, login, register, user } = useAuth()
   const [username, setUsername] = useState('')
@@ -28,7 +50,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const [password, setPassword] = useState('')
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<AuthField, string>>>({})
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(() => googleErrorMessage(searchParams.get('oauth_error')))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
 
@@ -274,32 +296,36 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
             </button>
             {status && <p className="account-notice" role="alert">{status}</p>}
 
-            <div className="account-divider"><span>or</span></div>
+            {siteSettings.googleEnabled && (
+              <>
+                <div className="account-divider"><span>or</span></div>
 
-            <button
-              className="button button-secondary account-submit"
-              disabled={isLoading || isGoogleSubmitting}
-              onClick={async () => {
-                setIsGoogleSubmitting(true)
-                try {
-                  const response = await fetch(
-                    `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
-                    { credentials: 'include' },
-                  )
-                  const payload = (await response.json()) as { authorization_url?: string; detail?: string }
-                  if (!response.ok || !payload.authorization_url) {
-                    throw new Error(payload.detail ?? 'Google sign-in is not available right now.')
-                  }
-                  window.location.assign(payload.authorization_url)
-                } catch (error) {
-                  setStatus(error instanceof Error ? error.message : 'Google sign-in is not available right now.')
-                  setIsGoogleSubmitting(false)
-                }
-              }}
-              type="button"
-            >
-              {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
-            </button>
+                <button
+                  className="button button-secondary account-submit"
+                  disabled={isLoading || isGoogleSubmitting}
+                  onClick={async () => {
+                    setIsGoogleSubmitting(true)
+                    try {
+                      const response = await fetch(
+                        `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
+                        { credentials: 'include' },
+                      )
+                      const payload = (await response.json()) as { authorization_url?: string; detail?: string }
+                      if (!response.ok || !payload.authorization_url) {
+                        throw new Error('Google sign-in is not available right now.')
+                      }
+                      window.location.assign(payload.authorization_url)
+                    } catch {
+                      setStatus('Google sign-in is not available right now. Please try again.')
+                      setIsGoogleSubmitting(false)
+                    }
+                  }}
+                  type="button"
+                >
+                  {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
+                </button>
+              </>
+            )}
           </form>
 
           <p className="account-switch">

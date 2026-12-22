@@ -277,6 +277,7 @@ REST_FRAMEWORK = {
         "account_login": "10/hour",
         "account_registration": "10/hour",
         "account_username_check": "60/min",
+        "account_google": "60/min",
         "account_sensitive": "10/hour",
         "account_invitation_redeem": "10/hour",
         "account_password_reset_request": "5/hour",

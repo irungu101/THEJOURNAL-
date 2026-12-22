@@ -5,6 +5,7 @@ export interface PublicSiteSettings {
   tagline: string
   eventsEnabled: boolean
   shopEnabled: boolean
+  googleEnabled: boolean
   announcement: {
     active: boolean
     text: string
@@ -29,6 +30,7 @@ export const defaultSiteSettings: PublicSiteSettings = {
   tagline: 'A space for the in-between',
   eventsEnabled: true,
   shopEnabled: true,
+  googleEnabled: false,
   announcement: { active: false, text: '', link: '' },
 }
 

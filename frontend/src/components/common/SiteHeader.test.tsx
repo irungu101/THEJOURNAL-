@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../features/auth/auth-context'
 import type { AuthContextValue } from '../../features/auth/authTypes'
 import { ApiError } from '../../features/auth/apiClient'
+import { membershipApi } from '../../features/memberships/membershipApi'
+import { notificationsApi } from '../../features/notifications/notificationsApi'
 import SiteHeader from './SiteHeader'
 
 const reader: NonNullable<AuthContextValue['user']> = {
@@ -103,14 +105,24 @@ describe('SiteHeader authentication state', () => {
     expect(container.querySelector('.login-link-pending')).not.toBeNull()
   })
 
-  it('shows the reader account and log out once authenticated in the account menu', () => {
+  it('shows the reader account links and log out once authenticated in the account menu', () => {
     renderHeader(buildAuthValue({ isLoading: false, user: reader }))
 
     expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
     openAccountMenu()
-    expect(screen.getByRole('link', { name: /reader account/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute(
       'href',
-      '/account',
+      '/account?tab=library',
+    )
+    expect(screen.getByRole('link', { name: 'My pass' })).toHaveAttribute('href', '/account?tab=pass')
+    expect(screen.getByRole('link', { name: 'My orders and tickets' })).toHaveAttribute(
+      'href',
+      '/account?tab=orders',
+    )
+    expect(screen.getByRole('link', { name: 'My rewards' })).toHaveAttribute('href', '/account?tab=rewards')
+    expect(screen.getByRole('link', { name: 'Account settings' })).toHaveAttribute(
+      'href',
+      '/account?tab=settings',
     )
     expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument()
     expect(screen.getByText('Reader account', { selector: 'small' })).toBeInTheDocument()
@@ -119,11 +131,11 @@ describe('SiteHeader authentication state', () => {
   it('shows Studio navigation only to an authorized manager', () => {
     const { rerender } = renderHeader(buildAuthValue({ user: manager }))
 
-    openAccountMenu()
-    expect(screen.getByRole('link', { name: 'Studio' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /open studio/i })).toHaveAttribute(
       'href',
       '/studio',
     )
+    openAccountMenu()
     expect(screen.getAllByText('Publication manager').length).toBeGreaterThan(0)
 
     openMobileMenu()
@@ -240,9 +252,141 @@ describe('SiteHeader authentication state', () => {
     const toggle = screen.getByRole('button', { name: 'Open navigation menu' })
     openMobileMenu()
     expect(screen.getByRole('link', { name: 'Reader account' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Offers' })).toBeInTheDocument()
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('link', { name: 'Reader account' })).toBeNull()
     expect(toggle).toHaveFocus()
+  })
+
+  it('keeps About and Offers out of the main navigation', () => {
+    renderHeader(buildAuthValue({ user: null }))
+    const mainNav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(mainNav).not.toHaveTextContent('About')
+    expect(mainNav).not.toHaveTextContent('Offers')
+    expect(mainNav).toHaveTextContent('Home')
+    expect(mainNav).toHaveTextContent('Articles')
+    expect(mainNav).toHaveTextContent('Community')
+    expect(mainNav).toHaveTextContent('Membership')
+  })
+})
+
+describe('SiteHeader membership state', () => {
+  it('shows Become a member only to readers without an active pass', async () => {
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    renderHeader(buildAuthValue({ user: reader }))
+    expect(
+      await screen.findByRole('link', { name: /become a member/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows My pass with days left to an active member', async () => {
+    const periodEnd = new Date(Date.now() + 10 * 86_400_000).toISOString()
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 1,
+          plan: {
+            id: 1,
+            name: 'Monthly',
+            slug: 'monthly',
+            description: '',
+            price: '500.00',
+            currency: 'KES',
+            durationDays: 30,
+            billingInterval: 'MONTHLY',
+            benefits: [],
+            isActive: true,
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          },
+          status: 'ACTIVE',
+          startDate: '2026-12-01T00:00:00Z',
+          periodStart: '2026-12-01T00:00:00Z',
+          periodEnd,
+          cancelledAt: null,
+          isCurrentlyActive: true,
+          isComplimentary: false,
+          grantedAt: null,
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    })
+    renderHeader(buildAuthValue({ user: reader }))
+    const pass = await screen.findByRole('link', { name: /my pass/i })
+    expect(pass).toHaveAttribute('href', '/account?tab=pass')
+    expect(pass).toHaveTextContent(/days left/i)
+    expect(screen.queryByRole('link', { name: /become a member/i })).toBeNull()
+  })
+})
+
+describe('NotificationBell popover', () => {
+  it('renders the panel as a dialog outside the navigation flow and closes on Escape', async () => {
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    vi.spyOn(notificationsApi, 'count').mockResolvedValue(2)
+    vi.spyOn(notificationsApi, 'list').mockResolvedValue({
+      results: [
+        {
+          id: 1,
+          kind: 'MENTIONED',
+          text: 'Ada mentioned you in General',
+          link: '/community',
+          read: false,
+          created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        },
+      ],
+      unread_count: 2,
+      has_more: false,
+      page: 1,
+    })
+    renderHeader(buildAuthValue({ user: reader }))
+
+    const bell = await screen.findByRole('button', { name: /Notifications, 2 unread/i })
+    fireEvent.click(bell)
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' })
+    expect(panel).toBeInTheDocument()
+    expect(panel.closest('nav')).toBeNull()
+    expect(panel.parentElement).not.toBe(bell.parentElement?.closest('nav'))
+    expect(await screen.findByText('Ada mentioned you in General')).toBeInTheDocument()
+    expect(screen.getByText('2h ago')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mark all read/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/notifications')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull()
+  })
+
+  it('shows the empty state when there are no notifications', async () => {
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    vi.spyOn(notificationsApi, 'count').mockResolvedValue(0)
+    vi.spyOn(notificationsApi, 'list').mockResolvedValue({
+      results: [],
+      unread_count: 0,
+      has_more: false,
+      page: 1,
+    })
+    renderHeader(buildAuthValue({ user: reader }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }))
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument()
   })
 })

@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { checkUsernameAvailability } from '../features/auth/authApi'
+import { getSafeReturnPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
 
 const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
 
 function ChooseUsernamePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const nextPath = getSafeReturnPath(searchParams.get('next'))
   const { user, chooseUsername } = useAuth()
   const [username, setUsername] = useState(user?.username ?? '')
   const [error, setError] = useState('')
@@ -56,7 +59,7 @@ function ChooseUsernamePage() {
     setSaving(true)
     try {
       await chooseUsername(value)
-      navigate('/account', { replace: true })
+      navigate(nextPath ?? '/account', { replace: true })
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.fieldErrors.username || caught.message)

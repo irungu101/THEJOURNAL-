@@ -420,6 +420,24 @@
   background: var(--color-purple-hover);
 }
 
+.header-pass-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--color-purple);
+  color: var(--color-plum);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.header-pass-link span {
+  color: var(--color-purple);
+  font-weight: 500;
+}
+
 .header-search {
   position: absolute;
   z-index: 2;
@@ -2969,7 +2987,7 @@
   clip-path: inset(50%);
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1024px) {
   .header-inner {
     width: min(100% - 48px, 1360px);
     min-height: 76px;
@@ -3132,8 +3150,13 @@
 @media (max-width: 760px) {
   .header-actions .login-link,
   .header-actions .account-menu-wrap,
-  .header-join {
+  .header-join,
+  .header-pass-link {
     display: none;
+  }
+
+  .site-header {
+    z-index: 110;
   }
 
   .account-menu {

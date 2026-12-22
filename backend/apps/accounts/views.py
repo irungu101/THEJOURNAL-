@@ -793,6 +793,8 @@ from urllib.error import HTTPError, URLError
 
 from django.http import HttpResponseRedirect
 
+GOOGLE_STATE_MAX_AGE_SECONDS = 600
+
 
 def _safe_next_path(value):
     if not isinstance(value, str):
@@ -815,8 +817,13 @@ def _google_configured():
 
 
 def _verify_google_id_token(id_token):
+    """Verify a Google ID token and return (claims, error_code).
+
+    Google's tokeninfo endpoint validates the signature and issuer on
+    Google's side. We also check the audience, expiry and verified email.
+    """
     if not isinstance(id_token, str) or not id_token.strip():
-        return None
+        return None, "invalid_id_token"
     try:
         with urlopen(
             "https://oauth2.googleapis.com/tokeninfo?id_token="
@@ -825,24 +832,24 @@ def _verify_google_id_token(id_token):
         ) as response:
             claims = json.loads(response.read(100000))
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
-        return None
+        return None, "invalid_id_token"
     if not isinstance(claims, dict):
-        return None
+        return None, "invalid_id_token"
     if claims.get("aud") != settings.GOOGLE_OAUTH_CLIENT_ID:
-        return None
+        return None, "invalid_id_token"
     if claims.get("iss") not in {"https://accounts.google.com", "accounts.google.com"}:
-        return None
-    email_verified = claims.get("email_verified")
-    if email_verified not in (True, "true"):
-        return None
+        return None, "invalid_id_token"
     try:
         if int(claims.get("exp", 0)) <= int(timezone.now().timestamp()):
-            return None
+            return None, "invalid_id_token"
     except (TypeError, ValueError):
-        return None
+        return None, "invalid_id_token"
     if not isinstance(claims.get("email"), str) or not claims["email"].strip():
-        return None
-    return claims
+        return None, "invalid_id_token"
+    email_verified = claims.get("email_verified")
+    if email_verified not in (True, "true"):
+        return None, "email_unverified"
+    return claims, None
 
 
 def _exchange_google_code(code, verifier):
@@ -875,6 +882,8 @@ def _exchange_google_code(code, verifier):
 class GoogleOAuthStartView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_google"
 
     def get(self, request):
         if not _google_configured():
@@ -891,6 +900,7 @@ class GoogleOAuthStartView(APIView):
         )
         request.session["google_oauth_state"] = state
         request.session["google_oauth_verifier"] = verifier
+        request.session["google_oauth_started_at"] = timezone.now().timestamp()
         request.session["google_oauth_next"] = _safe_next_path(
             request.query_params.get("next")
         )
@@ -912,18 +922,22 @@ class GoogleOAuthStartView(APIView):
 class GoogleOAuthCallbackView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_google"
 
     def get(self, request):
         frontend = settings.FRONTEND_URL
         error = request.query_params.get("error")
         if error:
+            code = "access_denied" if str(error) == "access_denied" else "cancelled"
             return HttpResponseRedirect(
-                f"{frontend}/login?oauth_error={quote(str(error))}"
+                f"{frontend}/login?oauth_error={quote(code)}"
             )
 
         state = request.query_params.get("state")
         expected_state = request.session.pop("google_oauth_state", None)
         verifier = request.session.pop("google_oauth_verifier", None)
+        started_at = request.session.pop("google_oauth_started_at", None)
         next_path = _safe_next_path(request.session.pop("google_oauth_next", "/"))
         if (
             not isinstance(state, str)
@@ -931,6 +945,19 @@ class GoogleOAuthCallbackView(APIView):
             or not secrets.compare_digest(state, expected_state)
             or not verifier
         ):
+            return HttpResponseRedirect(
+                f"{frontend}/login?oauth_error=invalid_state"
+            )
+        try:
+            if (
+                started_at is None
+                or timezone.now().timestamp() - float(started_at)
+                > GOOGLE_STATE_MAX_AGE_SECONDS
+            ):
+                return HttpResponseRedirect(
+                    f"{frontend}/login?oauth_error=state_expired"
+                )
+        except (TypeError, ValueError):
             return HttpResponseRedirect(
                 f"{frontend}/login?oauth_error=invalid_state"
             )
@@ -947,27 +974,54 @@ class GoogleOAuthCallbackView(APIView):
                 f"{frontend}/login?oauth_error=token_exchange_failed"
             )
 
-        claims = _verify_google_id_token(token_data.get("id_token"))
+        claims, verify_error = _verify_google_id_token(token_data.get("id_token"))
         if not claims:
             return HttpResponseRedirect(
-                f"{frontend}/login?oauth_error=invalid_id_token"
+                f"{frontend}/login?oauth_error={verify_error or 'invalid_id_token'}"
             )
 
         email = claims["email"].strip().lower()
+        avatar_url = str(claims.get("picture") or "").strip()[:500]
+        display_name = str(claims.get("name") or "").strip()[:150]
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
-            user = User.objects.create(
+            user = User.objects.create_user(
                 email=email,
-                display_name=str(claims.get("name") or "").strip()[:150],
+                password=None,
+                display_name=display_name,
                 role=User.Role.READER,
             )
+            user.avatar_url = avatar_url
+            user.needs_username_confirmation = True
             user.set_unusable_password()
-            user.save(update_fields=("password", "display_name", "updated_at"))
-        elif user.role != User.Role.READER:
-            return HttpResponseRedirect(
-                f"{frontend}/login?oauth_error=account_type_not_supported"
+            user.save(
+                update_fields=(
+                    "avatar_url",
+                    "needs_username_confirmation",
+                    "password",
+                    "updated_at",
+                )
             )
+        else:
+            if not user.is_active:
+                return HttpResponseRedirect(
+                    f"{frontend}/login?oauth_error=account_disabled"
+                )
+            update_fields = []
+            if avatar_url and not user.avatar_url:
+                user.avatar_url = avatar_url
+                update_fields.append("avatar_url")
+            if display_name and not user.display_name:
+                user.display_name = display_name
+                update_fields.append("display_name")
+            if update_fields:
+                update_fields.append("updated_at")
+                user.save(update_fields=update_fields)
 
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         enforce_session_limit(user, request.session.session_key)
+        if user.needs_username_confirmation:
+            return HttpResponseRedirect(
+                f"{frontend}/choose-username?next={quote(next_path, safe='/')}"
+            )
         return HttpResponseRedirect(f"{frontend}{next_path}")

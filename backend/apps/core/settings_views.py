@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -14,6 +15,11 @@ def public_settings_payload(settings_obj):
         "tagline": settings_obj.tagline,
         "eventsEnabled": settings_obj.events_enabled,
         "shopEnabled": settings_obj.shop_enabled,
+        "googleEnabled": bool(
+            settings.GOOGLE_OAUTH_CLIENT_ID
+            and settings.GOOGLE_OAUTH_CLIENT_SECRET
+            and settings.GOOGLE_OAUTH_REDIRECT_URI
+        ),
         "announcement": {
             "active": settings_obj.announcement_is_active(),
             "text": settings_obj.announcement_text if settings_obj.announcement_is_active() else "",

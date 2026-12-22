@@ -130,7 +130,7 @@ class SiteSettingsTests(TestCase):
         data = response.json()
         self.assertEqual(
             set(data.keys()),
-            {"siteName", "tagline", "eventsEnabled", "shopEnabled", "announcement"},
+            {"siteName", "tagline", "eventsEnabled", "shopEnabled", "googleEnabled", "announcement"},
         )
         self.assertTrue(data["eventsEnabled"])
         self.assertTrue(data["shopEnabled"])

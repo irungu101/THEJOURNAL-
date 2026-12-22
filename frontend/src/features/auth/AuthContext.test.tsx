@@ -283,7 +283,7 @@ describe('AuthProvider authentication lifecycle', () => {
       await screen.findByRole('button', { name: 'Account' }),
     )
     expect(
-      await screen.findByRole('link', { name: /reader account/i }),
+      await screen.findByRole('link', { name: /account settings/i }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument()
 
@@ -298,7 +298,7 @@ describe('AuthProvider authentication lifecycle', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Account' }))
     expect(
-      screen.getByRole('link', { name: /reader account/i }),
+      screen.getByRole('link', { name: /account settings/i }),
     ).toBeInTheDocument()
   })
 

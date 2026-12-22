@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
 import type { AuthContextValue } from '../features/auth/authTypes'
+import { SiteSettingsContext } from '../features/site/SiteSettingsContext'
+import { defaultSiteSettings } from '../features/site/siteSettingsApi'
 import ReaderAuthPage from './ReaderAuthPage'
 
 const manager = {
@@ -81,11 +83,13 @@ describe('ReaderAuthPage authenticated redirects', () => {
   it('shows a short sign-up form with email, password and username only', () => {
     render(
       <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null }}>
-        <MemoryRouter initialEntries={['/register']}>
-          <Routes>
-            <Route element={<ReaderAuthPage mode="register" />} path="/register" />
-          </Routes>
-        </MemoryRouter>
+        <SiteSettingsContext.Provider value={{ ...defaultSiteSettings, googleEnabled: true }}>
+          <MemoryRouter initialEntries={['/register']}>
+            <Routes>
+              <Route element={<ReaderAuthPage mode="register" />} path="/register" />
+            </Routes>
+          </MemoryRouter>
+        </SiteSettingsContext.Provider>
       </AuthContext.Provider>,
     )
     expect(screen.getByLabelText('Username')).toBeInTheDocument()
@@ -99,5 +103,38 @@ describe('ReaderAuthPage authenticated redirects', () => {
     expect(screen.getByText('Choose a username.')).toBeInTheDocument()
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
     expect(screen.getByText('Enter a password.')).toBeInTheDocument()
+  })
+
+  it('hides Continue with Google when Google sign-in is not configured', () => {
+    render(
+      <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null }}>
+        <SiteSettingsContext.Provider value={{ ...defaultSiteSettings, googleEnabled: false }}>
+          <MemoryRouter initialEntries={['/login']}>
+            <Routes>
+              <Route element={<ReaderAuthPage mode="login" />} path="/login" />
+            </Routes>
+          </MemoryRouter>
+        </SiteSettingsContext.Provider>
+      </AuthContext.Provider>,
+    )
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Log in/i })).toBeInTheDocument()
+  })
+
+  it('shows a friendly message when Google consent is cancelled', () => {
+    render(
+      <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null }}>
+        <SiteSettingsContext.Provider value={{ ...defaultSiteSettings, googleEnabled: true }}>
+          <MemoryRouter initialEntries={['/login?oauth_error=access_denied']}>
+            <Routes>
+              <Route element={<ReaderAuthPage mode="login" />} path="/login" />
+            </Routes>
+          </MemoryRouter>
+        </SiteSettingsContext.Provider>
+      </AuthContext.Provider>,
+    )
+    expect(
+      screen.getByText(/Google sign-in was cancelled/i),
+    ).toBeInTheDocument()
   })
 })

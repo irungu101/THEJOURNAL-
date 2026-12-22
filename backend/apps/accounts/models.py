@@ -73,6 +73,7 @@ class User(AbstractUser):
         db_index=True,
     )
     owner_note = models.TextField(blank=True, default="")
+    avatar_url = models.URLField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
