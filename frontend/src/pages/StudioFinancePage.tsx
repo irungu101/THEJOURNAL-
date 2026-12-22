@@ -9,6 +9,7 @@ import type {
   StudioProductOrder,
 } from '../features/studio/financeApi'
 import FinanceDashboardSection from './FinanceDashboardSection'
+import { formatMoney } from '../lib/money'
 import './StudioMemberships.css'
 import './FinanceDashboard.css'
 
@@ -21,16 +22,6 @@ const orderStatuses: Array<{ value: string; label: string }> = [
 function errorText(error: unknown) {
   if (error instanceof ApiError) return error.message
   return error instanceof Error ? error.message : 'The request could not be completed.'
-}
-
-function formatMoney(amount: string, currency: string) {
-  const value = Number(amount)
-  if (!Number.isFinite(value)) return `${currency} ${amount}`
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)
-  } catch {
-    return `${currency} ${value.toFixed(2)}`
-  }
 }
 
 function ProductOrderRow({ order }: { order: StudioProductOrder }) {

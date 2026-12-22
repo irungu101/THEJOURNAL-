@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { formatMoney } from '../lib/money'
 import {
   useCreatorProducts,
   useUpdateProduct,
@@ -52,16 +53,7 @@ const availabilityLabels: Record<ProductAvailability, string> = {
 }
 
 function formatPrice(price: string, currency: string) {
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${currency} ${price}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
-  }
+  return formatMoney(price, currency)
 }
 
 function StudioProductsPage() {

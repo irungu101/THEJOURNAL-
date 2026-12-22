@@ -10,16 +10,11 @@ import { usePaymentAutoRetry } from '../features/memberships/usePaymentAutoRetry
 import { useVerifyProductOrder } from '../features/products/productQueries'
 import type { ProductOrderVerification } from '../features/products/productTypes'
 import type { EventTicketVerification } from '../features/events/eventTypes'
+import { formatMoney } from '../lib/money'
 import './MembershipExperience.css'
 
 function formatAmount(amount: string, currency: string) {
-  const value = Number(amount)
-  if (!Number.isFinite(value)) return `${currency} ${amount}`
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)
-  } catch {
-    return `${currency} ${value.toFixed(2)}`
-  }
+  return formatMoney(amount, currency)
 }
 
 function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {

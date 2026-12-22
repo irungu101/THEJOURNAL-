@@ -4,6 +4,7 @@ import { usePublicProducts } from '../features/products/productQueries'
 import type { ProductType } from '../features/products/productTypes'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatMoney } from '../lib/money'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
@@ -13,16 +14,7 @@ const typeLabels: Record<ProductType, string> = {
 }
 
 function formatPrice(price: string, currency: string) {
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${currency} ${price}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
-  }
+  return formatMoney(price, currency)
 }
 
 function ProductsPage() {

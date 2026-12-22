@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
 import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
 import {
@@ -11,6 +12,7 @@ import {
 } from '../features/events/eventQueries'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatMoney } from '../lib/money'
 import './StudioEvents.css'
 
 function formatEventDate(value: string | null) {
@@ -32,16 +34,7 @@ function formatEventDate(value: string | null) {
 }
 
 function formatPrice(price: string, currency: string) {
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${currency} ${price}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
-  }
+  return formatMoney(price, currency)
 }
 
 function EventDetailPage() {
@@ -291,9 +284,9 @@ function EventDetailPage() {
         )}
         {event.ticketTypes.length > 0 && freeOrderId === null && user?.role === 'READER' && (
           <form onSubmit={(event) => void handleCheckout(event)} noValidate>
-            <label>
-              Ticket type
-              <select
+            <FormField label="Ticket type">
+              <Select
+                aria-label="Ticket type"
                 onChange={(changeEvent) => setTicketTypeId(changeEvent.target.value)}
                 value={selectedTicket ? String(selectedTicket.id) : ''}
               >
@@ -306,11 +299,11 @@ function EventDetailPage() {
                     ({remaining(ticket)} available)
                   </option>
                 ))}
-              </select>
-            </label>
-            <label>
-              Quantity
-              <input
+              </Select>
+            </FormField>
+            <FormField label="Quantity">
+              <Input
+                aria-label="Quantity"
                 inputMode="numeric"
                 max={Math.max(1, Math.min(10, selectedTicket ? remaining(selectedTicket) : 1))}
                 min={1}
@@ -318,25 +311,25 @@ function EventDetailPage() {
                 type="number"
                 value={quantity}
               />
-            </label>
-            <label>
-              Ticket holder name
-              <input
+            </FormField>
+            <FormField label="Ticket holder name">
+              <Input
+                aria-label="Ticket holder name"
                 onChange={(changeEvent) => setHolderNameDraft(changeEvent.target.value)}
                 required
                 type="text"
                 value={holderName}
               />
-            </label>
-            <label>
-              Ticket holder email
-              <input
+            </FormField>
+            <FormField label="Ticket holder email">
+              <Input
+                aria-label="Ticket holder email"
                 onChange={(changeEvent) => setHolderEmailDraft(changeEvent.target.value)}
                 required
                 type="email"
                 value={holderEmail}
               />
-            </label>
+            </FormField>
             {selectedTicket && (
               <p className="public-event-meta">
                 Total due now:{' '}
@@ -361,14 +354,15 @@ function EventDetailPage() {
                 {checkoutError}
               </p>
             )}
-            <button
-              className="button button-primary"
+            <Button
               disabled={
                 checkout.isPending ||
                 !selectedTicket ||
                 salesState !== 'ON_SALE'
               }
+              loading={checkout.isPending}
               type="submit"
+              variant="primary"
             >
               {checkout.isPending && (
                 <LoaderCircle aria-hidden="true" size={15} />
@@ -378,7 +372,7 @@ function EventDetailPage() {
                 : selectedTicket && Number(selectedTicket.price) === 0
                   ? 'Get free ticket'
                   : 'Pay for tickets'}
-            </button>
+            </Button>
           </form>
         )}
       </section>

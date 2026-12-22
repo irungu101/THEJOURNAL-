@@ -18,6 +18,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import { formatMoney } from '../lib/money'
 import { editorialPhotos } from '../features/articles/photos'
 import {
   useCreateProduct,
@@ -73,16 +74,7 @@ const coverImageOptions = Object.entries(editorialPhotos).map(([key, photo]) => 
 }))
 
 function formatPrice(price: string, currency: string) {
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${currency} ${price || '0.00'}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency || 'USD'} ${amount.toFixed(2)}`
-  }
+  return formatMoney(price, currency || 'USD')
 }
 
 function initialValues(product?: CreatorProduct): ProductFormValues {

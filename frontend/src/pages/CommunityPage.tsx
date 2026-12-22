@@ -20,6 +20,7 @@ import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../features/auth/apiClient'
+import { Input } from '../components/ui/StudioForm'
 import { useAuth } from '../features/auth/useAuth'
 import { REACTION_EMOJIS, communityApi } from '../features/community/communityApi'
 import type { CommunityChannel, CommunityInboxItem, CommunityMessage } from '../features/community/communityApi'
@@ -1077,7 +1078,7 @@ function CommunityPage() {
               {!selectedThread ? (
                 <div className="community-inbox-list">
                   <div className="community-inbox-filters">
-                    <input
+                    <Input
                       aria-label="Search conversations"
                       onChange={(event) => setInboxSearch(event.target.value)}
                       placeholder="Search by username or message"

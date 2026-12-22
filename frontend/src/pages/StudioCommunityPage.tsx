@@ -2,6 +2,8 @@ import { ArrowRight, Eye, EyeOff, Search } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import {
   useModerateStudioCommunityComment,
   useStudioCommunityComments,
@@ -81,25 +83,30 @@ function StudioCommunityPage() {
         </span>
       </aside>
 
+      <StudioSuccessNotice
+        notice={notice ? { message: notice } : null}
+        onDismiss={() => setNotice('')}
+      />
+
       <div className="studio-community-controls">
         <form className="studio-community-search" onSubmit={submitSearch}>
-          <label htmlFor="studio-community-search">Search comments</label>
-          <div>
-            <input
+          <FormField label="Search comments">
+            <Input
+              aria-label="Search comments"
               id="studio-community-search"
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Comment, reader, or article"
               type="search"
               value={searchInput}
             />
-            <button aria-label="Search comments" type="submit">
-              <Search aria-hidden="true" size={16} />
-            </button>
-          </div>
+          </FormField>
+          <Button aria-label="Search comments" type="submit" variant="secondary">
+            <Search aria-hidden="true" size={16} />
+          </Button>
         </form>
-        <label htmlFor="studio-community-status">
-          Visibility
-          <select
+        <FormField label="Visibility">
+          <Select
+            aria-label="Visibility"
             id="studio-community-status"
             onChange={(event) => {
               setStatus(event.target.value as StudioCommentStatus | '')
@@ -110,11 +117,9 @@ function StudioCommunityPage() {
             <option value="">All comments</option>
             <option value="PUBLISHED">Published</option>
             <option value="HIDDEN">Hidden</option>
-          </select>
-        </label>
+          </Select>
+        </FormField>
       </div>
-
-      {notice && <p className="studio-community-notice-success" role="status">{notice}</p>}
       {actionError && <p className="studio-membership-error" role="alert">{actionError}</p>}
       {commentsQuery.isPending && <p className="studio-reader-state" role="status">Loading comments…</p>}
       {commentsQuery.isError && (

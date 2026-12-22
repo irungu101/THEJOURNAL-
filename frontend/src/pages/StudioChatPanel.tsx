@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import { Button, FormField, Input } from '../components/ui/StudioForm'
 import { communityApi } from '../features/community/communityApi'
 import type {
   CommunityInboxItem,
@@ -159,19 +160,19 @@ export function StudioChatPanel() {
       {tab === 'members' && (
         <>
           <form className="studio-community-search" onSubmit={submitSearch}>
-            <label htmlFor="studio-chat-member-search">Search members</label>
-            <div>
-              <input
+            <FormField label="Search members">
+              <Input
+                aria-label="Search members"
                 id="studio-chat-member-search"
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Name or username"
                 type="search"
                 value={searchInput}
               />
-              <button aria-label="Search members" type="submit">
-                <Search aria-hidden="true" size={16} />
-              </button>
-            </div>
+            </FormField>
+            <Button aria-label="Search members" type="submit" variant="secondary">
+              <Search aria-hidden="true" size={16} />
+            </Button>
           </form>
           {!loading && members.length === 0 && (
             <div className="studio-reader-state">

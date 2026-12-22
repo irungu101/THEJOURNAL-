@@ -1,5 +1,6 @@
 import { ArrowUpRight, Image } from 'lucide-react'
 import type { PublicPromotion } from '../../features/promotions/promotionTypes'
+import { formatMoney } from '../../lib/money'
 import './PublicPromotionCard.css'
 
 const typeLabels: Record<PublicPromotion['promotionType'], string> = {
@@ -14,8 +15,7 @@ const typeLabels: Record<PublicPromotion['promotionType'], string> = {
 
 function formatPrice(price: string | null, currency: string) {
   if (price === null) return null
-  const amount = Number(price)
-  return Number.isFinite(amount) ? `${currency} ${amount.toFixed(2)}` : `${price} ${currency}`
+  return formatMoney(price, currency)
 }
 
 function PublicPromotionCard({
