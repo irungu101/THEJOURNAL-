@@ -24,6 +24,7 @@ import {
   Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
+import { formatMoney } from '../lib/money'
 import {
   useCreatePromotion,
   useCreatorPromotions,
@@ -69,9 +70,7 @@ function formatDate(value: string | null) {
 
 function formatPrice(price: string | null, currency: string) {
   if (price === null) return 'No price listed'
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${price} ${currency}`
-  return `${currency} ${amount.toFixed(2)}`
+  return formatMoney(price, currency)
 }
 
 function toLocalDateTime(value: string | null) {

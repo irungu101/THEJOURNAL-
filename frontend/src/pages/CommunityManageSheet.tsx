@@ -2,6 +2,7 @@ import { RefreshCw, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
 import { communityApi } from '../features/community/communityApi'
 import type { CommunityOwnerMember, CommunityReportItem } from '../features/community/communityApi'
 import { communityExtras } from '../features/community/communityExtras'
@@ -157,27 +158,32 @@ export default function CommunityManageSheet({
           {tab === 'members' && (
             <>
               <form className="community-sheet-search" onSubmit={submitSearch}>
-                <label className="sr-only" htmlFor="community-manage-search">Search members</label>
-                <input
-                  id="community-manage-search"
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Search by @username, name, or email"
-                  type="search"
-                  value={searchInput}
-                />
-                <button aria-label="Search members" type="submit">
+                <FormField label="Search members">
+                  <Input
+                    aria-label="Search members"
+                    id="community-manage-search"
+                    onChange={(event) => setSearchInput(event.target.value)}
+                    placeholder="Search by @username, name, or email"
+                    type="search"
+                    value={searchInput}
+                  />
+                </FormField>
+                <Button aria-label="Search members" type="submit" variant="secondary">
                   <Search size={16} aria-hidden="true" />
-                </button>
+                </Button>
               </form>
-              <label className="community-mute-duration">
-                Mute length
-                <select onChange={(event) => setMuteMinutes(event.target.value)} value={muteMinutes}>
+              <FormField label="Mute length">
+                <Select
+                  aria-label="Mute length"
+                  onChange={(event) => setMuteMinutes(event.target.value)}
+                  value={muteMinutes}
+                >
                   <option value="15">15 minutes</option>
                   <option value="60">1 hour</option>
                   <option value="1440">1 day</option>
                   <option value="10080">7 days</option>
-                </select>
-              </label>
+                </Select>
+              </FormField>
               {loading && <p className="community-sheet-state" role="status">Loading members…</p>}
               {!loading && members.length === 0 && (
                 <p className="community-sheet-state">No members with an active pass match this search.</p>
@@ -187,7 +193,7 @@ export default function CommunityManageSheet({
                   <li key={member.userId}>
                     <div>
                       <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
-                      <small>{member.email}</small>
+
                       <small>
                         Pass ends {member.passExpiresAt ? new Date(member.passExpiresAt).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi' }) : '—'}
                         {member.muted ? ' · Muted' : ''}

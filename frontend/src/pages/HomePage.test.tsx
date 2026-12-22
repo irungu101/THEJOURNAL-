@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext } from '../features/auth/auth-context'
+import type { AuthContextValue } from '../features/auth/authTypes'
 import HomePage from './HomePage'
 
 const mocks = vi.hoisted(() => ({
@@ -56,11 +58,14 @@ function apiArticle(
   }
 }
 
-function renderHomePage() {
-  return render(
+function renderHomePage(auth?: AuthContextValue) {
+  const page = (
     <MemoryRouter>
       <HomePage />
-    </MemoryRouter>,
+    </MemoryRouter>
+  )
+  return render(
+    auth ? <AuthContext.Provider value={auth}>{page}</AuthContext.Provider> : page,
   )
 }
 
@@ -73,6 +78,66 @@ describe('HomePage', () => {
       data: { results: [] },
       isError: false,
     })
+  })
+
+  it('renders the landing hero with the owner photo, dimensions and buttons', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    renderHomePage()
+    const image = screen.getByAltText('The creator of The Journal')
+    expect(image).toHaveAttribute('src', '/images/owner-home.jpg')
+    expect(image).toHaveAttribute('width', '800')
+    expect(image).toHaveAttribute('height', '1000')
+    expect(image).toHaveAttribute('loading', 'eager')
+    expect(screen.getByText('A space for the in-between')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Read the latest/i })).toHaveAttribute(
+      'href',
+      '/articles',
+    )
+    expect(screen.getByRole('link', { name: 'Become a member' })).toHaveAttribute(
+      'href',
+      '/membership',
+    )
+  })
+
+  it('shows Go to Community for signed-in members', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    renderHomePage({
+      user: {
+        id: 1,
+        email: 'member@example.test',
+        displayName: 'Member',
+        role: 'READER',
+        createdAt: '2026-01-01T00:00:00Z',
+        isPlatformOwner: false,
+        isPublicationManager: false,
+        isPrimaryOwner: false,
+      },
+      isLoading: false,
+      authError: null,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+      retrySession: vi.fn(),
+    })
+    expect(screen.getByRole('link', { name: 'Go to Community' })).toHaveAttribute(
+      'href',
+      '/community',
+    )
+    expect(screen.queryByRole('link', { name: 'Become a member' })).toBeNull()
   })
 
   it('shows a loading state while articles are loading', () => {

@@ -2,6 +2,8 @@ import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import AuthLayout from '../components/auth/AuthLayout'
+import { Button, FormField, Input } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import {
   confirmPasswordReset,
@@ -18,9 +20,7 @@ function AccountActionPage({ action }: AccountActionPageProps) {
   const navigate = useNavigate()
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
   const token = fragment.get('token') ?? ''
-  const invitationPurpose = fragment.get('purpose') === 'manager'
-    ? 'manager'
-    : 'owner'
+  const invitationPurpose = fragment.get('purpose') === 'manager' ? 'manager' : 'owner'
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [error, setError] = useState('')
@@ -47,14 +47,15 @@ function AccountActionPage({ action }: AccountActionPageProps) {
     setStatus('')
     setIsSubmitting(true)
     try {
-      const response = action === 'reset'
-        ? await confirmPasswordReset(token, password, passwordConfirmation)
-        : await redeemAccountInvitation(
-            invitationPurpose,
-            token,
-            password,
-            passwordConfirmation,
-          )
+      const response =
+        action === 'reset'
+          ? await confirmPasswordReset(token, password, passwordConfirmation)
+          : await redeemAccountInvitation(
+              invitationPurpose,
+              token,
+              password,
+              passwordConfirmation,
+            )
       setStatus(response.detail)
       setPassword('')
       setPasswordConfirmation('')
@@ -63,12 +64,13 @@ function AccountActionPage({ action }: AccountActionPageProps) {
     } catch (requestError) {
       if (requestError instanceof ApiError) {
         setError(
-          requestError.fieldErrors.password
-          ?? requestError.fieldErrors.password_confirmation
-          ?? requestError.message,
+          requestError.fieldErrors.password ??
+            requestError.fieldErrors.password_confirmation ??
+            requestError.message,
         )
+      } else {
+        setError('We could not save your password right now. Please try again.')
       }
-      else throw requestError
     } finally {
       setIsSubmitting(false)
     }
@@ -78,68 +80,78 @@ function AccountActionPage({ action }: AccountActionPageProps) {
   const title = isSetup ? 'Set up your account.' : 'Choose a new password.'
 
   return (
-    <section className="account-page auth-page" aria-labelledby="account-heading">
-      <div className="account-layout">
-        <div className="account-form-panel">
-          <span className="eyebrow">{isSetup ? 'Secure invitation' : 'Account recovery'}</span>
-          <h1 id="account-heading">{title}</h1>
-          <p className="account-intro">
-            {isSetup
-              ? invitationPurpose === 'manager'
-                ? 'Create a password for your separate publication manager account.'
-                : 'Create a password for the publication owner account.'
-              : 'Choose a new password for your account. The reset link can only be used once.'}
-          </p>
-          {!completed && (
-            <form className="account-form" noValidate onSubmit={handleSubmit}>
-              <div className="account-field">
-                <label htmlFor="action-password">New password</label>
-                <input
-                  autoComplete="new-password"
-                  id="action-password"
-                  minLength={MIN_PASSWORD_LENGTH}
-                  onChange={(event) => {
-                    setPassword(event.target.value)
-                    setError('')
-                  }}
-                  required
-                  type="password"
-                  value={password}
-                />
-              </div>
-              <div className="account-field">
-                <label htmlFor="action-password-confirmation">Confirm password</label>
-                <input
-                  autoComplete="new-password"
-                  id="action-password-confirmation"
-                  onChange={(event) => {
-                    setPasswordConfirmation(event.target.value)
-                    setError('')
-                  }}
-                  required
-                  type="password"
-                  value={passwordConfirmation}
-                />
-              </div>
-              <button
-                className="button button-primary account-submit"
-                disabled={isSubmitting}
-                type="submit"
-              >
-                {isSubmitting ? 'Saving…' : isSetup ? 'Set password' : 'Update password'}
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-              {error && <p className="account-field-error" role="alert">{error}</p>}
-              {status && <p className="account-notice" role="status">{status}</p>}
-            </form>
+    <AuthLayout
+      eyebrow={isSetup ? 'Secure invitation' : 'Account recovery'}
+      footerLinks={[
+        { label: 'About The Journal', to: '/about' },
+        { label: 'Privacy policy', to: '/privacy-policy' },
+      ]}
+      intro={
+        isSetup
+          ? invitationPurpose === 'manager'
+            ? 'Create a password for your separate publication manager account.'
+            : 'Create a password for the publication owner account.'
+          : 'Choose a new password for your account. The reset link can only be used once.'
+      }
+      title={title}
+      titleId="account-heading"
+    >
+      {!completed && (
+        <form className="auth-form" noValidate onSubmit={(event) => void handleSubmit(event)}>
+          <FormField label="New password">
+            <Input
+              aria-label="New password"
+              autoComplete="new-password"
+              id="action-password"
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setError('')
+              }}
+              required
+              type="password"
+              value={password}
+            />
+          </FormField>
+          <FormField label="Confirm password">
+            <Input
+              aria-label="Confirm password"
+              autoComplete="new-password"
+              id="action-password-confirmation"
+              onChange={(event) => {
+                setPasswordConfirmation(event.target.value)
+                setError('')
+              }}
+              required
+              type="password"
+              value={passwordConfirmation}
+            />
+          </FormField>
+          <p className="auth-rules">Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+          <Button loading={isSubmitting} type="submit" variant="primary">
+            {isSubmitting ? 'Saving…' : isSetup ? 'Set password' : 'Update password'}
+            {!isSubmitting && <ArrowRight size={16} aria-hidden="true" />}
+          </Button>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
           )}
-          {completed && <p className="account-notice" role="status">{status}</p>}
-          <p className="account-switch">
-            <Link to="/login">Return to login</Link>
-          </p>
-        </div>
+          {status && (
+            <p className="auth-notice" role="status">
+              {status}
+            </p>
+          )}
+        </form>
+      )}
+      {completed && (
+        <p className="auth-notice" role="status">
+          {status}
+        </p>
+      )}
+      <div className="auth-secondary-links">
+        <Link to="/login">Return to login</Link>
       </div>
-    </section>
+    </AuthLayout>
   )
 }
 

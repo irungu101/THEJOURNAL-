@@ -1,22 +1,17 @@
-import { ArrowLeft, LoaderCircle, Star } from 'lucide-react'
-import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { ArrowLeft, Minus, Plus, Star } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
-import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
-import {
-  useInitializeProductCheckout,
-  usePublicProduct,
-} from '../features/products/productQueries'
-import type {
-  ProductCheckoutInitialization,
-  ProductType,
-} from '../features/products/productTypes'
-import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { useCart } from '../features/cart/CartContext'
+import { usePublicProduct } from '../features/products/productQueries'
+import type { ProductType } from '../features/products/productTypes'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
+import { Button, FormField, Select } from '../components/ui/StudioForm'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatKes } from '../lib/money'
 import './StudioProducts.css'
+import './ShopPages.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
@@ -24,40 +19,48 @@ const typeLabels: Record<ProductType, string> = {
   SERVICE: 'Service',
 }
 
-function formatPrice(price: string, currency: string) {
-  const amount = Number(price)
-  if (!Number.isFinite(amount)) return `${currency} ${price}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
-  }
-}
-
 function ProductDetailPage() {
-  usePageMeta('Product — The Journal', 'Product details and checkout from The Journal.')
+  usePageMeta('Product — The Journal', 'Product details from The Journal.')
   const { slug } = useParams()
-  const location = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
+  const { shopEnabled } = useSiteSettings()
   const productQuery = usePublicProduct(slug)
-  const checkout = useInitializeProductCheckout()
-  const [quantity, setQuantity] = useState('1')
-  const [recipientName, setRecipientName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [addressLine1, setAddressLine1] = useState('')
-  const [addressLine2, setAddressLine2] = useState('')
-  const [city, setCity] = useState('')
-  const [region, setRegion] = useState('')
-  const [postalCode, setPostalCode] = useState('')
-  const [country, setCountry] = useState('')
-  const [checkoutError, setCheckoutError] = useState('')
-  const [freeOrder, setFreeOrder] = useState<ProductCheckoutInitialization | null>(null)
-  const [selectedVariantId, setSelectedVariantId] = useState('')
-  const [cartMessage, setCartMessage] = useState('')
   const { addItem } = useCart()
+  const [selectedVariantId, setSelectedVariantId] = useState('')
+  const [quantity, setQuantity] = useState(1)
+  const [activeImage, setActiveImage] = useState(0)
+  const [cartMessage, setCartMessage] = useState('')
+  const [selected, setSelected] = useState<'add' | 'buy' | null>(null)
+
+  const gallery = useMemo(() => {
+    const product = productQuery.data
+    if (!product) return [] as Array<{ url: string; alt: string }>
+    const entries: Array<{ url: string; alt: string }> = []
+    if (product.coverImageUrl) {
+      entries.push({ url: product.coverImageUrl, alt: product.name })
+    }
+    for (const image of product.images ?? []) {
+      if (image.imageUrl && !entries.some((entry) => entry.url === image.imageUrl)) {
+        entries.push({ url: image.imageUrl, alt: image.altText || product.name })
+      }
+    }
+    return entries
+  }, [productQuery.data])
+
+  if (!shopEnabled) {
+    return (
+      <main className="public-product-detail">
+        <div className="public-products-state">
+          <h1>The shop is paused.</h1>
+          <p>Check back soon for new books and editions.</p>
+          <Link className="text-link" to="/">
+            <ArrowLeft aria-hidden="true" size={14} /> Return home
+          </Link>
+        </div>
+      </main>
+    )
+  }
 
   if (productQuery.isLoading) {
     return (
@@ -82,7 +85,7 @@ function ProductDetailPage() {
               : 'The product could not be loaded right now. Please try again later.'}
           </p>
           <Link className="text-link" to="/products">
-            <ArrowLeft aria-hidden="true" size={14} /> Back to products
+            <ArrowLeft aria-hidden="true" size={14} /> Back to the shop
           </Link>
         </div>
       </main>
@@ -91,339 +94,237 @@ function ProductDetailPage() {
 
   const product = productQuery.data
   const isPhysical = product.productType === 'PHYSICAL'
-  const numericPrice = Number(product.price)
-  const isFree = Number.isFinite(numericPrice) && numericPrice === 0
-  const stock = product.stockQuantity
+  const activeVariants = (product.variants ?? []).filter((variant) => variant.isActive)
+  const selectedVariant = activeVariants.find(
+    (variant) => String(variant.id) === selectedVariantId,
+  )
+  const currentPrice = Number(
+    selectedVariant?.priceOverride ??
+      (product.isOnSale && product.effectivePrice
+        ? product.effectivePrice
+        : product.effectivePrice ?? product.price),
+  )
+  const oldPrice = selectedVariant?.priceOverride
+    ? null
+    : Number(product.compareAtPrice ?? product.price)
+  const discounted = Boolean(oldPrice && Number.isFinite(oldPrice) && oldPrice > currentPrice)
+  const discountPercent = discounted
+    ? Math.round(((oldPrice! - currentPrice) / oldPrice!) * 100)
+    : 0
+  const stock =
+    selectedVariant?.stockQuantity ?? (isPhysical ? product.stockQuantity ?? null : null)
   const unavailable =
     product.availability !== 'AVAILABLE' ||
-    (isPhysical && typeof stock === 'number' && stock <= 0)
-  const loginPath = getAuthPath(
-    '/login',
-    `${location.pathname}${location.search}`,
-  )
+    (typeof stock === 'number' && stock <= 0) ||
+    (isPhysical && typeof product.stockQuantity === 'number' && product.stockQuantity <= 0 && !selectedVariant)
+  const maxQuantity =
+    typeof stock === 'number' && stock > 0 ? Math.min(20, stock) : 20
 
-  async function handleCheckout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCheckoutError('')
-    const parsedQuantity = Number(quantity)
-    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
-      setCheckoutError('Choose a valid quantity.')
-      return
-    }
-    if (isPhysical) {
-      if (!recipientName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !country.trim()) {
-        setCheckoutError('Enter the recipient name, phone, address, city and country for delivery.')
-        return
-      }
-    }
-    try {
-      const result = await checkout.mutateAsync({
-        product_id: product.id,
-        quantity: parsedQuantity,
-        ...(isPhysical
-          ? {
-              recipient_name: recipientName.trim(),
-              phone: phone.trim(),
-              address_line_1: addressLine1.trim(),
-              address_line_2: addressLine2.trim(),
-              city: city.trim(),
-              region: region.trim(),
-              postal_code: postalCode.trim(),
-              country: country.trim(),
-            }
-          : {}),
-      })
-      if (result.status === 'successful' && result.free) {
-        setFreeOrder(result)
-        return
-      }
-      if (result.authorizationUrl) {
-        const authorizationUrl = checkoutNavigation.getSafePaystackAuthorizationUrl(
-          result.authorizationUrl,
-        )
-        if (!authorizationUrl) {
-          setCheckoutError(
-            'Checkout could not be opened safely. Please try again later.',
-          )
-          return
-        }
-        checkoutNavigation.redirectToPaystack(authorizationUrl)
-        return
-      }
-      setCheckoutError('Checkout could not be started. Please try again.')
-    } catch (error) {
-      setCheckoutError(
-        error instanceof ApiError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : 'Checkout could not be started. Please try again.',
-      )
-    }
-  }
-
-  const activeVariants = (product.variants ?? []).filter((variant) => variant.isActive)
-  const selectedVariant = activeVariants.find((variant) => String(variant.id) === selectedVariantId)
-  const unitPrice = Number(selectedVariant?.priceOverride ?? product.salePrice ?? product.price)
-
-  function handleAddToCart() {
+  function handleAddToCart(goToCheckout: boolean) {
+    setCartMessage('')
     if (activeVariants.length > 0 && !selectedVariant) {
-      setCartMessage('Choose an option before adding to cart.')
+      setCartMessage('Choose an option first.')
       return
     }
-    const quantityNumber = Math.max(1, Math.floor(Number(quantity) || 1))
-    const variantStock = selectedVariant?.stockQuantity ?? null
-    const availableStock = variantStock ?? (isPhysical ? stock ?? null : null)
-    if (typeof availableStock === 'number' && availableStock <= 0) {
-      setCartMessage('This item is sold out.')
+    if (unavailable) {
+      setCartMessage('This item is not available right now.')
       return
     }
+    const quantityNumber = Math.min(maxQuantity, Math.max(1, Math.floor(quantity || 1)))
     addItem(
       {
         productId: product.id,
         variantId: selectedVariant?.id ?? null,
         slug: product.slug,
         name: product.name,
-        variantName: selectedVariant ? `${selectedVariant.name}: ${selectedVariant.value}` : undefined,
-        price: Number.isFinite(unitPrice) ? unitPrice : 0,
-        imageUrl: product.coverImageUrl,
-        stock: availableStock,
+        variantName: selectedVariant
+          ? `${selectedVariant.name}: ${selectedVariant.value}`
+          : undefined,
+        price: Number.isFinite(currentPrice) ? currentPrice : 0,
+        imageUrl: product.coverImageUrl || gallery[0]?.url || '',
+        stock: typeof stock === 'number' ? stock : null,
       },
       quantityNumber,
     )
+    if (goToCheckout) {
+      setSelected('buy')
+      navigate('/checkout')
+      return
+    }
+    setSelected('add')
     setCartMessage('Added to cart.')
   }
 
+  const loginPath = `/login?next=${encodeURIComponent(`/products/${product.slug}`)}`
+
   return (
-    <main className="public-product-detail">
-      <Link className="text-link" to="/products">
+    <main className="product-detail-page">
+      <Link className="text-link product-detail-back" to="/products">
         <ArrowLeft aria-hidden="true" size={14} /> All products
       </Link>
-      <div className="public-product-badges" style={{ marginTop: '1rem' }}>
-        <span className="public-product-badge">
-          {typeLabels[product.productType]}
-        </span>
-        {product.isFeatured && (
-          <span className="public-product-badge is-featured">
-            <Star aria-hidden="true" size={11} /> Featured
-          </span>
-        )}
-        {unavailable && (
-          <span className="public-product-badge is-unavailable">
-            {isPhysical && typeof stock === 'number' && stock <= 0
-              ? 'Out of stock'
-              : 'Currently unavailable'}
-          </span>
-        )}
-      </div>
-      <h1>{product.name}</h1>
-      <p className="public-product-meta">
-        {isFree ? 'Free' : formatPrice(product.price, product.currency)} ·{' '}
-        {unavailable ? 'Currently unavailable' : 'Available'}
-        {product.sku && ` · SKU: ${product.sku}`}
-        {isPhysical && typeof stock === 'number' && stock > 0 && ` · ${stock} in stock`}
-      </p>
-      {product.coverImageUrl && (
-        <img
-          alt=""
-          className="public-product-detail-cover"
-          src={product.coverImageUrl}
-        />
-      )}
-      {product.shortDescription && (
-        <p className="public-product-detail-description">
-          {product.shortDescription}
-        </p>
-      )}
-      {product.fullDescription && (
-        <p className="public-product-detail-description">
-          {product.fullDescription}
-        </p>
-      )}
-      {product.productType === 'PHYSICAL' && (
-        <p className="public-product-note">
-          Physical product. The publication arranges delivery using the address
-          you provide at checkout.
-        </p>
-      )}
 
-      {freeOrder ? (
-        <section className="public-product-note" role="status">
-          <h2>Order confirmed</h2>
-          <p>Your free order has been recorded in your reader account.</p>
-          <Link className="text-link" to="/account#product-orders">
-            View your product orders
-          </Link>
-        </section>
-      ) : unavailable ? (
-        <p className="public-product-note">
-          This product is not available for purchase right now.
-        </p>
-      ) : !user ? (
-        <section className="public-product-note">
-          <p>Sign in with a reader account to purchase this product.</p>
-          <Link className="button button-primary" to={loginPath}>
-            Log in to continue
-          </Link>
-        </section>
-      ) : user.role !== 'READER' ? (
-        <p className="public-product-note">
-          Product checkout is available from a reader account. This account
-          cannot place orders.
-        </p>
-      ) : (
-        <section aria-labelledby="product-checkout-title">
-          <h2 id="product-checkout-title" className="eyebrow">
-            Checkout
-          </h2>
-          <p className="public-product-meta">
-            Price confirmed by the publication at checkout:{' '}
-            <strong>{isFree ? 'Free' : formatPrice(product.price, product.currency)}</strong>
-          </p>
-          <form onSubmit={(event) => void handleCheckout(event)} noValidate>
-            {isPhysical && (
-              <div className="public-product-meta">
-                <label>
-                  Recipient name
-                  <input
-                    onChange={(event) => setRecipientName(event.target.value)}
-                    required
-                    type="text"
-                    value={recipientName}
-                  />
-                </label>
-                <label>
-                  Phone
-                  <input
-                    onChange={(event) => setPhone(event.target.value)}
-                    required
-                    type="text"
-                    value={phone}
-                  />
-                </label>
-                <label>
-                  Address line 1
-                  <input
-                    onChange={(event) => setAddressLine1(event.target.value)}
-                    required
-                    type="text"
-                    value={addressLine1}
-                  />
-                </label>
-                <label>
-                  Address line 2 (optional)
-                  <input
-                    onChange={(event) => setAddressLine2(event.target.value)}
-                    type="text"
-                    value={addressLine2}
-                  />
-                </label>
-                <label>
-                  City
-                  <input
-                    onChange={(event) => setCity(event.target.value)}
-                    required
-                    type="text"
-                    value={city}
-                  />
-                </label>
-                <label>
-                  Region / County
-                  <input
-                    onChange={(event) => setRegion(event.target.value)}
-                    type="text"
-                    value={region}
-                  />
-                </label>
-                <label>
-                  Postal code (optional)
-                  <input
-                    onChange={(event) => setPostalCode(event.target.value)}
-                    type="text"
-                    value={postalCode}
-                  />
-                </label>
-                <label>
-                  Country
-                  <input
-                    onChange={(event) => setCountry(event.target.value)}
-                    required
-                    type="text"
-                    value={country}
-                  />
-                </label>
+      <div className="product-detail-grid">
+        <section className="product-gallery" aria-label="Product photos">
+          {gallery.length > 0 ? (
+            <>
+              <div className="product-gallery-main">
+                <img
+                  alt={gallery[activeImage]?.alt || product.name}
+                  src={gallery[activeImage]?.url}
+                />
               </div>
-            )}
-            {activeVariants.length > 0 && (
-              <label>
-                Option
-                <select
-                  onChange={(event) => setSelectedVariantId(event.target.value)}
-                  required
-                  value={selectedVariantId}
-                >
-                  <option value="">Choose an option</option>
-                  {activeVariants.map((variant) => (
-                    <option
-                      disabled={variant.stockQuantity !== null && variant.stockQuantity <= 0}
-                      key={variant.id}
-                      value={variant.id}
+              {gallery.length > 1 && (
+                <div className="product-gallery-thumbs">
+                  {gallery.map((image, index) => (
+                    <button
+                      aria-label={`Show photo ${index + 1}`}
+                      aria-pressed={index === activeImage}
+                      className={index === activeImage ? 'is-active' : ''}
+                      key={`${image.url}-${index}`}
+                      onClick={() => setActiveImage(index)}
+                      type="button"
                     >
-                      {variant.name}: {variant.value}
-                      {variant.stockQuantity !== null && variant.stockQuantity <= 0 ? ' (Sold out)' : ''}
-                    </option>
+                      <img alt="" src={image.url} />
+                    </button>
                   ))}
-                </select>
-              </label>
-            )}
-            <label>
-              Quantity
-              <input
-                inputMode="numeric"
-                max={Math.min(25, isPhysical && typeof stock === 'number' ? stock : 25)}
-                min={1}
-                onChange={(event) => setQuantity(event.target.value)}
-                required
-                type="number"
-                value={quantity}
-              />
-            </label>
-            <button className="button button-outline" onClick={handleAddToCart} type="button">
-              Add to cart
-            </button>
-            {cartMessage && <p role="status">{cartMessage}</p>}
-            <p className="checkout-terms-note">
-              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
-            </p>
-            {checkoutError && (
-              <p className="public-products-state" role="alert">
-                {checkoutError}
-              </p>
-            )}
-            {isPhysical && (
-              <p className="public-product-meta">
-                We use your delivery details only to send your order.
-                Shipping and tracking are managed manually by the publication.
-              </p>
-            )}
-            <button
-              className="button button-primary"
-              disabled={checkout.isPending}
-              type="submit"
-            >
-              {checkout.isPending && (
-                <LoaderCircle aria-hidden="true" size={15} />
+                </div>
               )}
-              {isFree
-                ? 'Complete free order'
-                : `Pay ${formatPrice(
-                    (numericPrice * (Number(quantity) || 1)).toFixed(2),
-                    product.currency,
-                  )}`}
-            </button>
-          </form>
+            </>
+          ) : (
+            <div className="product-gallery-placeholder" aria-hidden="true">
+              The Journal
+            </div>
+          )}
         </section>
-      )}
+
+        <section className="product-info">
+          <div className="public-product-badges">
+            <span className="public-product-badge">
+              {typeLabels[product.productType]}
+            </span>
+            {product.isFeatured && (
+              <span className="public-product-badge is-featured">
+                <Star aria-hidden="true" size={11} /> Featured
+              </span>
+            )}
+            {unavailable && (
+              <span className="public-product-badge is-unavailable">
+                {typeof stock === 'number' && stock <= 0 ? 'Sold out' : 'Unavailable'}
+              </span>
+            )}
+          </div>
+          <h1>{product.name}</h1>
+
+          <div className="product-price-row">
+            <strong className="product-price">
+              {Number.isFinite(currentPrice) && currentPrice === 0
+                ? 'Free'
+                : formatKes(currentPrice)}
+            </strong>
+            {discounted && (
+              <>
+                <s className="product-old-price">{formatKes(oldPrice!)}</s>
+                <span className="product-discount-badge">-{discountPercent}%</span>
+              </>
+            )}
+          </div>
+
+          {product.shortDescription && (
+            <p className="product-description">{product.shortDescription}</p>
+          )}
+          {product.fullDescription && (
+            <p className="product-description">{product.fullDescription}</p>
+          )}
+
+          {activeVariants.length > 0 && (
+            <FormField label="Option" required>
+              <Select
+                onChange={(event) => {
+                  setSelectedVariantId(event.target.value)
+                  setQuantity(1)
+                  setCartMessage('')
+                }}
+                value={selectedVariantId}
+              >
+                <option value="">Choose an option</option>
+                {activeVariants.map((variant) => (
+                  <option
+                    disabled={
+                      variant.stockQuantity !== null && variant.stockQuantity <= 0
+                    }
+                    key={variant.id}
+                    value={variant.id}
+                  >
+                    {variant.name}: {variant.value}
+                    {variant.stockQuantity !== null && variant.stockQuantity <= 0
+                      ? ' (Sold out)'
+                      : ''}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
+
+          <div className="product-buy-row">
+            <div className="product-qty" aria-label="Quantity">
+              <button
+                aria-label="Decrease quantity"
+                disabled={quantity <= 1}
+                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                type="button"
+              >
+                <Minus aria-hidden="true" size={15} />
+              </button>
+              <span aria-live="polite">{quantity}</span>
+              <button
+                aria-label="Increase quantity"
+                disabled={quantity >= maxQuantity}
+                onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                type="button"
+              >
+                <Plus aria-hidden="true" size={15} />
+              </button>
+            </div>
+            <Button
+              disabled={unavailable}
+              loading={selected === 'buy'}
+              onClick={() => handleAddToCart(true)}
+              type="button"
+              variant="primary"
+            >
+              Buy now
+            </Button>
+            <Button
+              disabled={unavailable}
+              loading={selected === 'add'}
+              onClick={() => handleAddToCart(false)}
+              type="button"
+              variant="secondary"
+            >
+              Add to cart
+            </Button>
+          </div>
+
+          {cartMessage && (
+            <p className="product-cart-message" role="status">
+              {cartMessage}
+            </p>
+          )}
+          {unavailable && (
+            <p className="public-product-note">
+              This product is not available for purchase right now.
+            </p>
+          )}
+          {!unavailable && !user && (
+            <p className="product-signin-note">
+              You will sign in or create a reader account at checkout.{' '}
+              <Link className="text-link" to={loginPath}>
+                Sign in first
+              </Link>
+            </p>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

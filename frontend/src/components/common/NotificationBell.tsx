@@ -30,10 +30,12 @@ function timeAgo(value: string) {
 
 function NotificationIcon({ kind }: { kind: AppNotification['kind'] }) {
   if (kind === 'REWARD_RECEIVED') return <Gift aria-hidden="true" size={15} />
-  if (kind === 'MENTIONED' || kind === 'REPLIED') {
+  if (kind === 'MENTIONED' || kind === 'REPLIED' || kind === 'PRIVATE_MESSAGE') {
     return <MessageCircle aria-hidden="true" size={15} />
   }
-  if (kind === 'ORDER_READY') return <ShoppingBag aria-hidden="true" size={15} />
+  if (kind === 'ORDER_READY' || kind === 'ORDER_PAID' || kind === 'ORDER_CONFIRMED') {
+    return <ShoppingBag aria-hidden="true" size={15} />
+  }
   if (kind === 'MODERATION') return <ShieldCheck aria-hidden="true" size={15} />
   return <Bell aria-hidden="true" size={15} />
 }

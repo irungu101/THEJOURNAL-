@@ -2,7 +2,15 @@ import { getJson, postJson } from '../auth/apiClient'
 
 export interface AppNotification {
   id: number
-  kind: 'MENTIONED' | 'REPLIED' | 'REWARD_RECEIVED' | 'ORDER_READY' | 'MODERATION'
+  kind:
+    | 'MENTIONED'
+    | 'REPLIED'
+    | 'PRIVATE_MESSAGE'
+    | 'REWARD_RECEIVED'
+    | 'ORDER_READY'
+    | 'ORDER_PAID'
+    | 'ORDER_CONFIRMED'
+    | 'MODERATION'
   text: string
   link: string
   read: boolean

@@ -51,6 +51,7 @@ function RevenueRows({
 }
 
 const CHECKLIST_DISMISSED_KEY = 'studio.gettingStarted.dismissed'
+const DEFAULT_STUDIO_BANNER = '/images/owner-studio.jpg'
 
 function nairobiGreeting() {
   const hour = Number(
@@ -149,15 +150,13 @@ function StudioDashboardPage() {
       aria-labelledby="studio-page-title"
       className="studio-section-page studio-dashboard-page"
     >
-      <div className={`studio-hero${bannerUrl ? ' has-image' : ''}`}>
-        {bannerUrl && (
-          <img
-            alt="Studio banner"
-            className="studio-hero-image"
-            loading="lazy"
-            src={bannerUrl}
-          />
-        )}
+      <div className="studio-hero has-image">
+        <img
+          alt="Studio banner"
+          className={`studio-hero-image${bannerUrl ? '' : ' is-default'}`}
+          loading="lazy"
+          src={bannerUrl || DEFAULT_STUDIO_BANNER}
+        />
         <div className="studio-hero-overlay" aria-hidden="true" />
         <div className="studio-hero-content">
           <p className="studio-hero-eyebrow">Studio overview</p>

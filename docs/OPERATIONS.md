@@ -1,5 +1,26 @@
 # Operations Guide
 
+## Database security
+
+Supabase exposes the `public` schema through its public REST API unless row
+level security (RLS) is on. Django connects directly as the table-owner role
+and does not use the Supabase `anon` or `authenticated` roles. A `post_migrate`
+receiver in the core app (`apps/core/db_security.py`) runs after each migrate
+on PostgreSQL only. It is idempotent and never fails a deploy. It does three
+things:
+
+1. Enables row level security (with no policies) on every table in `public`.
+   It does not use `FORCE ROW LEVEL SECURITY`, so Django keeps full access.
+2. When the `anon` and `authenticated` roles exist, revokes all privileges on
+   all tables, sequences and functions in `public` from those roles.
+3. Revokes default privileges in `public` for those roles, so new tables and
+   sequences are closed as well.
+
+The browser never receives a Supabase key. Uploads use
+`SUPABASE_SERVICE_KEY` only on the server (`apps/core/storage.py`), and the
+frontend does not call the Supabase REST API directly. The same SQL can be run
+by hand in the Supabase SQL editor if a deploy cannot run it.
+
 ## Deployment shape
 
 One Render free web service serves both the API (`/api/...`) and the compiled

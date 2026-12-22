@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FormField, Input, Select } from '../components/ui/StudioForm'
 import {
   useCategories,
   useCreatorArticles,
@@ -260,28 +261,26 @@ function StudioArticlesPage() {
         className="studio-article-filters"
         role="group"
       >
-        <label className="studio-article-search">
-          <Search aria-hidden="true" size={17} />
-          <span className="sr-only">Search article titles</span>
-          <input
+        <FormField className="studio-article-search" label={<><Search aria-hidden="true" size={17} /><span className="sr-only">Search article titles</span></>}>
+          <Input
+            aria-label="Search article titles"
             onChange={(event) => updateSearch(event.target.value)}
             placeholder="Search article titles"
             type="search"
             value={search}
           />
-        </label>
-        <label>
-          <span>Status</span>
-          <select onChange={(event) => updateStatus(event.target.value)} value={status}>
+        </FormField>
+        <FormField label="Status">
+          <Select aria-label="Status" onChange={(event) => updateStatus(event.target.value)} value={status}>
             <option value="">All statuses</option>
             {Object.entries(statusLabels).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
-          </select>
-        </label>
-        <label>
-          <span>Category</span>
-          <select
+          </Select>
+        </FormField>
+        <FormField label="Category">
+          <Select
+            aria-label="Category"
             onChange={(event) => updateCategory(event.target.value)}
             value={category}
           >
@@ -289,8 +288,8 @@ function StudioArticlesPage() {
             {(categoriesQuery.data ?? []).map((item) => (
               <option key={item.slug} value={item.slug}>{item.name}</option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </FormField>
       </div>
 
       {actionError && (

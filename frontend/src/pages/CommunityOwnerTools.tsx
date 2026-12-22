@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, Check } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { Button, FormField, Input, Textarea } from '../components/ui/StudioForm'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { THEME_PRESETS, communityExtras } from '../features/community/communityExtras'
 import type { CommunityThemeSettings, OwnerChannel } from '../features/community/communityExtras'
 
@@ -122,22 +124,28 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
       </p>
       <div className="community-settings-grid">
         <div className="community-settings-form">
-          <label>
-            Community name
-            <input onChange={(event) => setName(event.target.value)} value={name} />
-          </label>
-          <label>
-            Tagline
-            <input onChange={(event) => setTagline(event.target.value)} value={tagline} />
-          </label>
-          <label>
-            Welcome message on first visit
-            <textarea onChange={(event) => setWelcome(event.target.value)} rows={2} value={welcome} />
-          </label>
-          <label>
-            Emoji icon
-            <input maxLength={8} onChange={(event) => setEmoji(event.target.value)} value={emoji} />
-          </label>
+          <FormField label="Community name">
+            <Input aria-label="Community name" onChange={(event) => setName(event.target.value)} value={name} />
+          </FormField>
+          <FormField label="Tagline">
+            <Input aria-label="Tagline" onChange={(event) => setTagline(event.target.value)} value={tagline} />
+          </FormField>
+          <FormField label="Welcome message on first visit">
+            <Textarea
+              aria-label="Welcome message on first visit"
+              onChange={(event) => setWelcome(event.target.value)}
+              rows={2}
+              value={welcome}
+            />
+          </FormField>
+          <FormField label="Emoji icon">
+            <Input
+              aria-label="Emoji icon"
+              maxLength={8}
+              onChange={(event) => setEmoji(event.target.value)}
+              value={emoji}
+            />
+          </FormField>
           <fieldset>
             <legend>Theme</legend>
             <div className="community-preset-row">
@@ -158,10 +166,13 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
             </div>
           </fieldset>
           {error && <p className="community-owner-error" role="alert">{error}</p>}
-          {message && <p className="community-owner-success" role="status">{message}</p>}
-          <button className="button button-primary" disabled={saving} onClick={() => void saveSettings()} type="button">
+          <StudioSuccessNotice
+            notice={message ? { message } : null}
+            onDismiss={() => setMessage('')}
+          />
+          <Button disabled={saving} loading={saving} onClick={() => void saveSettings()} type="button" variant="primary">
             {saving ? 'Saving…' : 'Save community settings'}
-          </button>
+          </Button>
         </div>
         <div
           aria-label="Theme preview"
@@ -219,13 +230,16 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
           ))}
       </ul>
       <div className="community-channel-new">
-        <label>
-          New channel name
-          <input onChange={(event) => setNewChannel(event.target.value)} value={newChannel} />
-        </label>
-        <button className="button button-outline" onClick={() => void addChannel()} type="button">
+        <FormField label="New channel name">
+          <Input
+            aria-label="New channel name"
+            onChange={(event) => setNewChannel(event.target.value)}
+            value={newChannel}
+          />
+        </FormField>
+        <Button onClick={() => void addChannel()} type="button" variant="secondary">
           Add channel
-        </button>
+        </Button>
       </div>
     </section>
   )

@@ -351,9 +351,15 @@ function SiteHeader() {
                   <Link onClick={closeOverlays} to="/account?tab=pass">
                     My pass
                   </Link>
-                  <Link onClick={closeOverlays} to="/account?tab=orders">
-                    My orders and tickets
-                  </Link>
+                  {(siteSettings.shopEnabled || siteSettings.eventsEnabled) && (
+                    <Link onClick={closeOverlays} to="/account?tab=orders">
+                      {siteSettings.shopEnabled && siteSettings.eventsEnabled
+                        ? 'My orders and tickets'
+                        : siteSettings.shopEnabled
+                          ? 'My orders'
+                          : 'My tickets'}
+                    </Link>
+                  )}
                   <Link onClick={closeOverlays} to="/account?tab=rewards">
                     My rewards
                   </Link>

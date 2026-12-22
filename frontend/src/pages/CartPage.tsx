@@ -1,14 +1,11 @@
 import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useCart } from '../features/cart/CartContext'
 import { useAuth } from '../features/auth/useAuth'
+import { useCart } from '../features/cart/CartContext'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatKes } from '../lib/money'
 import './ShopPages.css'
-
-function formatKes(value: number) {
-  return `KES ${Math.round(value).toLocaleString('en-KE')}`
-}
 
 function CartPage() {
   usePageMeta('Your cart — The Journal', 'Review your shop items before checkout.')
@@ -22,7 +19,9 @@ function CartPage() {
         <div className="shop-empty">
           <h1>The shop is paused.</h1>
           <p>Check back soon. Your cart is saved on this device.</p>
-          <Link className="button button-primary" to="/">Return home</Link>
+          <Link className="button button-primary" to="/">
+            Return home
+          </Link>
         </div>
       </main>
     )
@@ -33,7 +32,7 @@ function CartPage() {
       <header className="shop-page-header">
         <span className="eyebrow">Shop</span>
         <h1>Your cart</h1>
-        <p>Prices are confirmed by the server when you check out.</p>
+        <p>Your items are saved on this device.</p>
       </header>
 
       {items.length === 0 ? (
@@ -49,12 +48,20 @@ function CartPage() {
           <ul className="cart-list">
             {items.map((item) => (
               <li className="cart-row" key={`${item.productId}-${item.variantId ?? 'base'}`}>
-                {item.imageUrl && (
+                {item.imageUrl ? (
                   <img alt="" className="cart-row-image" src={item.imageUrl} />
+                ) : (
+                  <span className="cart-row-image cart-row-image-empty" aria-hidden="true" />
                 )}
                 <div className="cart-row-main">
                   <h2>
-                    {item.slug ? <Link to={`/products/${encodeURIComponent(item.slug)}`}>{item.name}</Link> : item.name}
+                    {item.slug ? (
+                      <Link to={`/products/${encodeURIComponent(item.slug)}`}>
+                        {item.name}
+                      </Link>
+                    ) : (
+                      item.name
+                    )}
                   </h2>
                   {item.variantName && <p className="cart-row-variant">{item.variantName}</p>}
                   <p className="cart-row-price">{formatKes(item.price)} each</p>
@@ -62,14 +69,19 @@ function CartPage() {
                     <p className="cart-row-warning">Only {item.stock} left</p>
                   )}
                   {typeof item.stock === 'number' && item.stock <= 0 && (
-                    <p className="cart-row-warning" role="alert">Sold out. Remove this item to continue.</p>
+                    <p className="cart-row-warning" role="alert">
+                      Sold out. Remove this item to continue.
+                    </p>
                   )}
                 </div>
                 <div className="cart-row-actions">
                   <div className="cart-qty" aria-label={`Quantity for ${item.name}`}>
                     <button
                       aria-label="Decrease quantity"
-                      onClick={() => updateQuantity(item.productId, item.variantId, item.quantity - 1)}
+                      disabled={item.quantity <= 1}
+                      onClick={() =>
+                        updateQuantity(item.productId, item.variantId, item.quantity - 1)
+                      }
                       type="button"
                     >
                       <Minus size={15} aria-hidden="true" />
@@ -77,14 +89,22 @@ function CartPage() {
                     <span>{item.quantity}</span>
                     <button
                       aria-label="Increase quantity"
-                      disabled={typeof item.stock === 'number' ? item.quantity >= item.stock : item.quantity >= 20}
-                      onClick={() => updateQuantity(item.productId, item.variantId, item.quantity + 1)}
+                      disabled={
+                        typeof item.stock === 'number'
+                          ? item.quantity >= Math.min(20, item.stock)
+                          : item.quantity >= 20
+                      }
+                      onClick={() =>
+                        updateQuantity(item.productId, item.variantId, item.quantity + 1)
+                      }
                       type="button"
                     >
                       <Plus size={15} aria-hidden="true" />
                     </button>
                   </div>
-                  <strong className="cart-row-total">{formatKes(item.price * item.quantity)}</strong>
+                  <strong className="cart-row-total">
+                    {formatKes(item.price * item.quantity)}
+                  </strong>
                   <button
                     aria-label={`Remove ${item.name}`}
                     className="cart-remove"
@@ -104,11 +124,26 @@ function CartPage() {
               <span>Subtotal</span>
               <strong>{formatKes(subtotal)}</strong>
             </p>
-            <p className="cart-summary-note">Delivery, if available, is added at checkout.</p>
-            <Link className="button button-primary" to={user ? '/checkout' : `/login?next=%2Fcheckout`}>
-              {user ? 'Go to checkout' : 'Log in to check out'}
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+            <p className="cart-summary-note">
+              Delivery, if available, is added at checkout.
+            </p>
+            {user ? (
+              <Link className="button button-primary" to="/checkout">
+                Checkout <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            ) : (
+              <>
+                <Link className="button button-primary" to="/login?next=%2Fcart">
+                  Log in to check out <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+                <Link className="button button-outline" to="/register?next=%2Fcart">
+                  Create an account
+                </Link>
+                <p className="cart-summary-note">
+                  Your cart stays intact when you come back.
+                </p>
+              </>
+            )}
             <button className="cart-clear" onClick={clearCart} type="button">
               Clear cart
             </button>

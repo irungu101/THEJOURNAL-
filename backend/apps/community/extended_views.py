@@ -207,6 +207,7 @@ class CommunityMemberSearchView(APIView):
             models.Q(id__in=reader_ids)
             | models.Q(publication_manager__is_active=True)
             | models.Q(is_superuser=True, is_active=True)
+            | models.Q(community_direct_threads__isnull=False)
         ).distinct()
         results = []
         for user in candidates:
@@ -238,9 +239,9 @@ class CommunityAuditLogView(APIView):
                 "results": [
                     {
                         "id": row.id,
-                        "actor": row.actor.email if row.actor else "system",
+                        "actor": (row.actor.username or row.actor.display_name or "system") if row.actor else "system",
                         "action": row.action,
-                        "target_user": row.target_user.email if row.target_user else None,
+                        "target_user": (row.target_user.username or row.target_user.display_name) if row.target_user else None,
                         "target_user_id": row.target_user_id,
                         "target_message_id": row.target_message_id,
                         "reason": row.reason,
@@ -251,6 +252,36 @@ class CommunityAuditLogView(APIView):
                 ]
             }
         )
+
+
+class CommunityInboxUnreadView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, slug):
+        if not is_community_staff(request.user):
+            return Response({"detail": "Moderator access required."}, status=403)
+        channel = CommunityChannel.objects.filter(slug=slug, kind=CommunityChannel.Kind.DIRECT).first()
+        if channel is None:
+            return Response({"detail": "Conversation not found."}, status=404)
+        last_other = channel.messages.exclude(author=request.user).order_by("-id").first()
+        before_id = 0
+        if last_other is not None:
+            before_id = (
+                channel.messages.filter(id__lt=last_other.id)
+                .order_by("-id")
+                .values_list("id", flat=True)
+                .first()
+                or 0
+            )
+        from .models import CommunityChannelReadState
+
+        CommunityChannelReadState.objects.update_or_create(
+            user=request.user,
+            channel=channel,
+            defaults={"last_read_message_id": before_id},
+        )
+        unread = channel.messages.filter(id__gt=before_id, deleted_at__isnull=True).exclude(author=request.user).count()
+        return Response({"unread": True, "unread_count": unread})
 
 
 class CommunityInboxResolveView(APIView):

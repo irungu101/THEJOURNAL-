@@ -344,6 +344,7 @@ class ShopSettingsSerializer(serializers.ModelSerializer):
             "collection_address",
             "collection_hours",
             "instructions",
+            "confirmation_time_message",
             "delivery_enabled",
             "delivery_fee",
             "low_stock_threshold",
@@ -470,7 +471,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "collection_code",
             "reservation_expires_at",
             "status_note",
+            "owner_note",
             "paid_at",
+            "confirmed_at",
             "ready_at",
             "completed_at",
             "refunded_at",
@@ -488,3 +491,7 @@ class OrderTransitionSerializer(serializers.Serializer):
 
 class CollectOrderSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=40, trim_whitespace=True)
+
+
+class OrderOwnerNoteSerializer(serializers.Serializer):
+    owner_note = serializers.CharField(allow_blank=True, max_length=4000)

@@ -14,10 +14,11 @@ import {
   Ticket,
   Undo2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { editorialPhotos } from '../features/articles/photos'
 import {
   useCreateEvent,
@@ -38,6 +39,8 @@ import type {
 } from '../features/events/eventTypes'
 import './StudioEvents.css'
 
+const NAIROBI = 'Africa/Nairobi'
+
 interface EventFormValues {
   title: string
   slug: string
@@ -48,7 +51,11 @@ interface EventFormValues {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string
-  stopSalesAtStart: boolean
+  durationPreset: string
+  salesOpenMode: 'now' | 'custom'
+  salesStartAt: string
+  salesClosePreset: string
+  salesCloseAt: string
   timezone: string
   organizerType: EventOrganizerType
   organizerName: string
@@ -69,51 +76,138 @@ const timezoneOptions = [
   'Asia/Tokyo',
 ]
 
-function toDateTimeLocal(value: string | null | undefined) {
+const durationOptions = [
+  { value: '60', label: '1 hour' },
+  { value: '120', label: '2 hours' },
+  { value: '180', label: '3 hours' },
+  { value: '240', label: 'Half day (4 hours)' },
+  { value: 'allday', label: 'All day (until 23:59)' },
+  { value: 'custom', label: 'Custom' },
+]
+
+const salesCloseOptions = [
+  { value: 'event_end', label: 'When the event ends' },
+  { value: 'event_start', label: 'When the event starts' },
+  { value: '1h', label: '1 hour before it starts' },
+  { value: '2h', label: '2 hours before it starts' },
+  { value: '1d', label: '1 day before it starts' },
+  { value: 'custom', label: 'Choose date and time' },
+]
+
+function toNairobiInput(value: string | null | undefined) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16)
-}
-
-function fromDateTimeLocal(value: string): string | null {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toISOString()
-}
-
-function formatDate(value: string) {
-  if (!value) return 'Not set'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Not set'
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Africa/Nairobi',
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: NAIROBI,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date)
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '00'
+    return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`
+  } catch {
+    return date.toISOString().slice(0, 16)
+  }
+}
+
+function nairobiInputToDate(value: string): Date | null {
+  if (!value) return null
+  const date = new Date(`${value}:00+03:00`)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function fromNairobiInput(value: string): string | null {
+  const date = nairobiInputToDate(value)
+  return date ? date.toISOString() : null
+}
+
+function addMinutesNairobi(value: string, minutes: number) {
+  const date = nairobiInputToDate(value)
+  if (!date) return ''
+  return toNairobiInput(new Date(date.getTime() + minutes * 60_000).toISOString())
+}
+
+function allDayEndNairobi(value: string) {
+  if (!value) return ''
+  return `${value.slice(0, 10)}T23:59`
+}
+
+function durationToEnd(startAt: string, preset: string) {
+  if (!startAt) return ''
+  if (preset === 'allday') return allDayEndNairobi(startAt)
+  const minutes = Number(preset)
+  if (Number.isFinite(minutes) && minutes > 0) return addMinutesNairobi(startAt, minutes)
+  return ''
+}
+
+function formatDate(value: string | null | undefined, options?: Intl.DateTimeFormatOptions) {
+  if (!value) return 'Not set'
+  const date = value.includes('T') && !value.endsWith('Z') && !/[+-]\d\d:\d\d$/.test(value)
+    ? nairobiInputToDate(value)
+    : new Date(value)
+  if (!date || Number.isNaN(date.getTime())) return 'Not set'
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: NAIROBI,
+      ...options,
     }).format(date)
   } catch {
-    return date.toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
+    return date.toLocaleString('en-GB')
   }
 }
 
 function formatPrice(price: string, currency: string) {
   const amount = Number(price)
   if (!Number.isFinite(amount)) return `${currency} ${price}`
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
+  if (currency.toUpperCase() === 'KES') {
+    return `KES ${Math.round(amount).toLocaleString('en-US')}`
   }
+  return `${currency} ${amount}`
+}
+
+function inferDurationPreset(event?: CreatorEvent) {
+  if (!event?.startAt || !event?.endAt) return 'allday'
+  const start = new Date(event.startAt).getTime()
+  const end = new Date(event.endAt).getTime()
+  if (Number.isNaN(start) || Number.isNaN(end)) return 'custom'
+  const minutes = Math.round((end - start) / 60_000)
+  if ([60, 120, 180, 240].includes(minutes)) return String(minutes)
+  const startLocal = toNairobiInput(event.startAt)
+  const endLocal = toNairobiInput(event.endAt)
+  if (endLocal.endsWith('T23:59') && startLocal.slice(0, 10) === endLocal.slice(0, 10)) {
+    return 'allday'
+  }
+  return 'custom'
+}
+
+function inferSalesClosePreset(event?: CreatorEvent) {
+  if (!event) return 'event_end'
+  if (event.stopSalesAtStart) return 'event_start'
+  if (!event.salesEndAt) return 'event_end'
+  const salesEnd = new Date(event.salesEndAt).getTime()
+  const start = new Date(event.startAt).getTime()
+  const end = (event.effectiveEndAt || event.endAt)
+    ? new Date(event.effectiveEndAt ?? event.endAt ?? '').getTime()
+    : NaN
+  const matches = (target: number, offsetMs = 0) =>
+    !Number.isNaN(target) && Math.abs(salesEnd - (target + offsetMs)) < 60_000
+  if (matches(end)) return 'event_end'
+  if (matches(start)) return 'event_start'
+  if (matches(start, -3_600_000)) return '1h'
+  if (matches(start, -7_200_000)) return '2h'
+  if (matches(start, -86_400_000)) return '1d'
+  return 'custom'
 }
 
 const coverImageOptions = Object.entries(editorialPhotos).map(([key, photo]) => ({
@@ -132,15 +226,46 @@ function initialValues(event?: CreatorEvent): EventFormValues {
     venue: event?.venue ?? '',
     location: event?.location ?? '',
     deliveryMode: event?.deliveryMode ?? 'IN_PERSON',
-    startAt: toDateTimeLocal(event?.startAt),
-    endAt: toDateTimeLocal(event?.endAt),
-    stopSalesAtStart: event?.stopSalesAtStart ?? false,
-    timezone: event?.timezone ?? 'UTC',
+    startAt: toNairobiInput(event?.startAt),
+    endAt: event?.endAt ? toNairobiInput(event.endAt) : '',
+    durationPreset: inferDurationPreset(event),
+    salesOpenMode: event?.salesStartAt ? 'custom' : 'now',
+    salesStartAt: event?.salesStartAt ? toNairobiInput(event.salesStartAt) : '',
+    salesClosePreset: inferSalesClosePreset(event),
+    salesCloseAt: event?.salesEndAt && inferSalesClosePreset(event) === 'custom'
+      ? toNairobiInput(event.salesEndAt)
+      : '',
+    timezone: event?.timezone ?? 'Africa/Nairobi',
     organizerType: event?.organizerType ?? 'CREATOR',
     organizerName: event?.organizerName ?? '',
     organizerEmail: event?.organizerEmail ?? '',
     organizerPhone: event?.organizerPhone ?? '',
   }
+}
+
+function resolveSalesClose(
+  preset: string,
+  closeAt: string,
+  startInput: string,
+  endInput: string,
+): Date | null {
+  if (preset === 'custom') return nairobiInputToDate(closeAt)
+  const start = nairobiInputToDate(startInput)
+  const end = nairobiInputToDate(endInput)
+  if (!start || !end) return null
+  if (preset === 'event_end') return end
+  if (preset === 'event_start') return start
+  if (preset === '1h') return new Date(start.getTime() - 3_600_000)
+  if (preset === '2h') return new Date(start.getTime() - 7_200_000)
+  if (preset === '1d') return new Date(start.getTime() - 86_400_000)
+  return null
+}
+
+function closePresetPhrase(preset: string) {
+  return (
+    salesCloseOptions.find((option) => option.value === preset)?.label.toLowerCase() ??
+    'at the chosen time'
+  )
 }
 
 function StudioEventFormPage() {
@@ -201,29 +326,37 @@ function StudioEventFormPage() {
   return <EventEditor event={eventQuery.data} key={id ?? 'new'} />
 }
 
-function TicketTypeManager({
+function TicketTypesSection({
   eventId,
-  eventEndAt,
+  autoOpen,
+  onCountChange,
+  onRequestCreateEvent,
 }: {
-  eventId: number
-  eventEndAt?: string | null
+  eventId?: number
+  autoOpen: boolean
+  onCountChange: (count: number) => void
+  onRequestCreateEvent: () => void
 }) {
   const ticketsQuery = useEventTicketTypes(eventId)
-  const createTicket = useCreateTicketType(eventId)
-  const updateTicket = useUpdateTicketType(eventId)
+  const createTicket = useCreateTicketType(eventId ?? 0)
+  const updateTicket = useUpdateTicketType(eventId ?? 0)
+  const [showForm, setShowForm] = useState(autoOpen)
   const [editingTicketId, setEditingTicketId] = useState<number | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
   const [currency, setCurrency] = useState('KES')
   const [quantity, setQuantity] = useState('50')
-  const [salesStartAt, setSalesStartAt] = useState('')
-  const [salesEndAt, setSalesEndAt] = useState('')
   const [isActive, setIsActive] = useState(true)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
   const [pendingTicketId, setPendingTicketId] = useState<number | null>(null)
+
+  const tickets = ticketsQuery.data ?? []
+  useEffect(() => {
+    onCountChange(tickets.length)
+  }, [tickets.length, onCountChange])
 
   const isSaving = createTicket.isPending || updateTicket.isPending
 
@@ -234,10 +367,19 @@ function TicketTypeManager({
     setPrice('')
     setCurrency('KES')
     setQuantity('50')
-    setSalesStartAt('')
-    setSalesEndAt('')
     setIsActive(true)
     setErrors({})
+  }
+
+  function startAdd() {
+    if (!eventId) {
+      onRequestCreateEvent()
+      return
+    }
+    resetForm()
+    setMessage('')
+    setActionError('')
+    setShowForm(true)
   }
 
   function startEdit(ticket: EventTicketType) {
@@ -247,18 +389,17 @@ function TicketTypeManager({
     setPrice(ticket.price)
     setCurrency(ticket.currency)
     setQuantity(String(ticket.quantityAvailable))
-    setSalesStartAt(toDateTimeLocal(ticket.salesStartAt))
-    setSalesEndAt(toDateTimeLocal(ticket.salesEndAt))
     setIsActive(ticket.isActive)
     setErrors({})
     setMessage('')
     setActionError('')
+    setShowForm(true)
   }
 
-  async function handleSubmit(submitEvent: FormEvent<HTMLFormElement>) {
-    submitEvent.preventDefault()
+  async function handleSubmit() {
     setMessage('')
     setActionError('')
+    if (!eventId) return
     const nextErrors: Record<string, string> = {}
     if (!name.trim()) nextErrors.name = 'Enter a ticket name.'
     const numericPrice = Number(price)
@@ -285,34 +426,6 @@ function TicketTypeManager({
     ) {
       nextErrors.quantityAvailable = 'Enter a whole number of at least 1.'
     }
-    if (salesStartAt && salesEndAt) {
-      const startDate = new Date(salesStartAt)
-      const endDate = new Date(salesEndAt)
-      if (
-        !Number.isNaN(startDate.getTime()) &&
-        !Number.isNaN(endDate.getTime()) &&
-        endDate <= startDate
-      ) {
-        nextErrors.salesEndAt = 'Ticket sales must end after they start.'
-      }
-    }
-    if (eventEndAt) {
-      const eventEnd = new Date(eventEndAt).getTime()
-      if (
-        salesStartAt &&
-        !Number.isNaN(eventEnd) &&
-        new Date(salesStartAt).getTime() >= eventEnd
-      ) {
-        nextErrors.salesStartAt = 'Ticket sales must start before the event ends.'
-      }
-      if (
-        salesEndAt &&
-        !Number.isNaN(eventEnd) &&
-        new Date(salesEndAt).getTime() > eventEnd
-      ) {
-        nextErrors.salesEndAt = 'Ticket sales must end no later than the event ends.'
-      }
-    }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
@@ -322,8 +435,6 @@ function TicketTypeManager({
       price: numericPrice.toFixed(2),
       currency: normalizedCurrency,
       quantityAvailable: numericQuantity,
-      salesStartAt: fromDateTimeLocal(salesStartAt),
-      salesEndAt: fromDateTimeLocal(salesEndAt),
       isActive,
     }
     try {
@@ -338,6 +449,7 @@ function TicketTypeManager({
         setMessage('Ticket type added.')
       }
       resetForm()
+      setShowForm(false)
     } catch (error) {
       setActionError(
         error instanceof ApiError
@@ -370,7 +482,7 @@ function TicketTypeManager({
     }
   }
 
-  const tickets = ticketsQuery.data ?? []
+  const hasTickets = tickets.length > 0
 
   return (
     <section
@@ -378,10 +490,6 @@ function TicketTypeManager({
       className="studio-ticket-section"
     >
       <h2 id="studio-ticket-title">Ticket types</h2>
-      <p className="studio-event-form-note">
-        Set up the ticket options readers can see on the public event page.
-      </p>
-
       {ticketsQuery.isLoading ? (
         <div className="studio-events-loading" role="status">
           <LoaderCircle aria-hidden="true" className="studio-spin" size={20} />
@@ -398,221 +506,211 @@ function TicketTypeManager({
             <RefreshCw aria-hidden="true" size={15} /> Try again
           </button>
         </div>
-      ) : tickets.length === 0 ? (
-        <p className="studio-event-form-note">No ticket types yet.</p>
-      ) : (
-        <div className="studio-ticket-list">
-          {tickets.map((ticket) => (
-            <article className="studio-ticket-row" key={ticket.id}>
-              <div>
-                <h3>{ticket.name}</h3>
-                <div className="studio-ticket-meta">
-                  <span>{formatPrice(ticket.price, ticket.currency)}</span>
-                  <span>{ticket.quantityAvailable} available</span>
-                  <span>
-                    Sales:{' '}
-                    {ticket.salesStartAt
-                      ? formatDate(ticket.salesStartAt)
-                      : 'From now'}{' '}
-                    –{' '}
-                    {ticket.salesEndAt
-                      ? formatDate(ticket.salesEndAt)
-                      : 'Event end'}
-                  </span>
-                  <span
-                    className={`studio-ticket-state${
-                      ticket.isActive ? '' : ' is-inactive'
-                    }`}
-                  >
-                    {ticket.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-                {ticket.description && (
-                  <p className="studio-event-form-note">{ticket.description}</p>
-                )}
-              </div>
-              <div className="studio-ticket-actions">
-                <button
-                  aria-label={`Edit ${ticket.name}`}
-                  className="studio-secondary-action"
-                  disabled={pendingTicketId === ticket.id}
-                  onClick={() => startEdit(ticket)}
-                  type="button"
-                >
-                  <Pencil aria-hidden="true" size={15} /> Edit
-                </button>
-                <button
-                  aria-label={`${
-                    ticket.isActive ? 'Deactivate' : 'Activate'
-                  } ${ticket.name}`}
-                  className="studio-secondary-action"
-                  disabled={pendingTicketId === ticket.id}
-                  onClick={() => void toggleTicket(ticket)}
-                  type="button"
-                >
-                  {ticket.isActive ? 'Deactivate' : 'Activate'}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      <form className="studio-ticket-form" noValidate onSubmit={handleSubmit}>
-        <h3 className="studio-event-form-note">
-          {editingTicketId !== null
-            ? 'Edit ticket type'
-            : 'Add a ticket type'}
-        </h3>
-        <div className="studio-ticket-form-grid">
-          <label className="studio-event-field">
-            <span>Ticket name</span>
-            <input
-              aria-invalid={Boolean(errors.name)}
-              onChange={(event) => setName(event.target.value)}
-              required
-              type="text"
-              value={name}
-            />
-            {errors.name && (
-              <span className="studio-event-field-error">{errors.name}</span>
-            )}
-          </label>
-          <label className="studio-event-field">
-            <span>Price</span>
-            <input
-              aria-invalid={Boolean(errors.price)}
-              inputMode="decimal"
-              onChange={(event) => setPrice(event.target.value)}
-              placeholder="0.00"
-              required
-              type="text"
-              value={price}
-            />
-            {errors.price && (
-              <span className="studio-event-field-error">{errors.price}</span>
-            )}
-          </label>
-          <label className="studio-event-field">
-            <span>Currency</span>
-            <input
-              aria-invalid={Boolean(errors.currency)}
-              maxLength={3}
-              onChange={(event) => setCurrency(event.target.value)}
-              required
-              type="text"
-              value={currency}
-            />
-            {errors.currency && (
-              <span className="studio-event-field-error">
-                {errors.currency}
-              </span>
-            )}
-          </label>
-          <label className="studio-event-field">
-            <span>Available quantity</span>
-            <input
-              aria-invalid={Boolean(errors.quantityAvailable)}
-              inputMode="numeric"
-              min={1}
-              onChange={(event) => setQuantity(event.target.value)}
-              required
-              type="number"
-              value={quantity}
-            />
-            {errors.quantityAvailable && (
-              <span className="studio-event-field-error">
-                {errors.quantityAvailable}
-              </span>
-            )}
-          </label>
-          <label className="studio-event-field">
-            <span>Sales start</span>
-            <input
-              aria-invalid={Boolean(errors.salesStartAt)}
-              onChange={(event) => setSalesStartAt(event.target.value)}
-              type="datetime-local"
-              value={salesStartAt}
-            />
-            {errors.salesStartAt && (
-              <span className="studio-event-field-error">
-                {errors.salesStartAt}
-              </span>
-            )}
-          </label>
-          <label className="studio-event-field">
-            <span>Sales end</span>
-            <input
-              aria-invalid={Boolean(errors.salesEndAt)}
-              onChange={(event) => setSalesEndAt(event.target.value)}
-              type="datetime-local"
-              value={salesEndAt}
-            />
-            {errors.salesEndAt && (
-              <span className="studio-event-field-error">
-                {errors.salesEndAt}
-              </span>
-            )}
-          </label>
-          <label className="studio-event-field is-wide">
-            <span>Ticket description</span>
-            <textarea
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-              value={description}
-            />
-          </label>
-        </div>
-        <label className="studio-ticket-checkbox">
-          <input
-            checked={isActive}
-            onChange={(event) => setIsActive(event.target.checked)}
-            type="checkbox"
-          />
-          Ticket sales active
-        </label>
-        {actionError && (
-          <p className="studio-event-form-error" role="alert">
-            {actionError}
-          </p>
-        )}
-        {message && (
-          <p className="studio-event-success" role="status">
-            {message}
-          </p>
-        )}
-        <div className="studio-event-form-actions">
+      ) : !hasTickets ? (
+        <div className="studio-ticket-empty">
+          <p>Add your first ticket type (free tickets are allowed)</p>
           <button
             className="studio-primary-action"
-            disabled={isSaving}
-            type="submit"
+            onClick={startAdd}
+            type="button"
           >
-            {isSaving ? (
-              <LoaderCircle aria-hidden="true" size={15} />
-            ) : (
-              <Plus aria-hidden="true" size={15} />
-            )}
-            {editingTicketId !== null
-              ? 'Save ticket type'
-              : 'Add ticket type'}
+            <Plus aria-hidden="true" size={15} /> Add ticket type
           </button>
-          {editingTicketId !== null && (
+        </div>
+      ) : (
+        <>
+          <div className="studio-ticket-list">
+            {tickets.map((ticket) => (
+              <article className="studio-ticket-row" key={ticket.id}>
+                <div>
+                  <h3>{ticket.name}</h3>
+                  <div className="studio-ticket-meta">
+                    <span>{formatPrice(ticket.price, ticket.currency)}</span>
+                    <span>{ticket.quantityAvailable} available</span>
+                    <span
+                      className={`studio-ticket-state${
+                        ticket.isActive ? '' : ' is-inactive'
+                      }`}
+                    >
+                      {ticket.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  {ticket.description && (
+                    <p className="studio-event-form-note">{ticket.description}</p>
+                  )}
+                </div>
+                <div className="studio-ticket-actions">
+                  <button
+                    aria-label={`Edit ${ticket.name}`}
+                    className="studio-secondary-action"
+                    disabled={pendingTicketId === ticket.id}
+                    onClick={() => startEdit(ticket)}
+                    type="button"
+                  >
+                    <Pencil aria-hidden="true" size={15} /> Edit
+                  </button>
+                  <button
+                    aria-label={`${
+                      ticket.isActive ? 'Deactivate' : 'Activate'
+                    } ${ticket.name}`}
+                    className="studio-secondary-action"
+                    disabled={pendingTicketId === ticket.id}
+                    onClick={() => void toggleTicket(ticket)}
+                    type="button"
+                  >
+                    {ticket.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          {!showForm && (
             <button
               className="studio-secondary-action"
-              onClick={resetForm}
+              onClick={startAdd}
+              type="button"
+            >
+              <Plus aria-hidden="true" size={15} /> Add ticket type
+            </button>
+          )}
+        </>
+      )}
+
+      {showForm && (
+        <div className="studio-ticket-form">
+          <h3 className="studio-event-form-note">
+            {editingTicketId !== null
+              ? 'Edit ticket type'
+              : 'Add a ticket type'}
+          </h3>
+          <div className="studio-ticket-form-grid">
+            <label className="studio-event-field">
+              <span>Ticket name</span>
+              <input
+                aria-invalid={Boolean(errors.name)}
+                onChange={(event) => setName(event.target.value)}
+                required
+                type="text"
+                value={name}
+              />
+              {errors.name && (
+                <span className="studio-event-field-error">{errors.name}</span>
+              )}
+            </label>
+            <label className="studio-event-field">
+              <span>Price</span>
+              <input
+                aria-invalid={Boolean(errors.price)}
+                inputMode="numeric"
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder="0"
+                required
+                type="text"
+                value={price}
+              />
+              <span className="studio-event-form-note">
+                Enter 0 for a free ticket. Whole shillings only.
+              </span>
+              {errors.price && (
+                <span className="studio-event-field-error">{errors.price}</span>
+              )}
+            </label>
+            <label className="studio-event-field">
+              <span>Currency</span>
+              <input
+                aria-invalid={Boolean(errors.currency)}
+                maxLength={3}
+                onChange={(event) => setCurrency(event.target.value)}
+                required
+                type="text"
+                value={currency}
+              />
+              {errors.currency && (
+                <span className="studio-event-field-error">
+                  {errors.currency}
+                </span>
+              )}
+            </label>
+            <label className="studio-event-field">
+              <span>Available quantity</span>
+              <input
+                aria-invalid={Boolean(errors.quantityAvailable)}
+                inputMode="numeric"
+                min={1}
+                onChange={(event) => setQuantity(event.target.value)}
+                required
+                type="number"
+                value={quantity}
+              />
+              {errors.quantityAvailable && (
+                <span className="studio-event-field-error">
+                  {errors.quantityAvailable}
+                </span>
+              )}
+            </label>
+            <label className="studio-event-field is-wide">
+              <span>Ticket description</span>
+              <textarea
+                onChange={(event) => setDescription(event.target.value)}
+                rows={2}
+                value={description}
+              />
+            </label>
+          </div>
+          <label className="studio-ticket-checkbox">
+            <input
+              checked={isActive}
+              onChange={(event) => setIsActive(event.target.checked)}
+              type="checkbox"
+            />
+            Ticket sales active
+          </label>
+          {actionError && (
+            <p className="studio-event-form-error" role="alert">
+              {actionError}
+            </p>
+          )}
+          {message && (
+            <p className="studio-event-success" role="status">
+              {message}
+            </p>
+          )}
+          <div className="studio-event-form-actions">
+            <button
+              className="studio-primary-action"
+              disabled={isSaving}
+              onClick={() => void handleSubmit()}
+              type="button"
+            >
+              {isSaving ? (
+                <LoaderCircle aria-hidden="true" size={15} />
+              ) : (
+                <Plus aria-hidden="true" size={15} />
+              )}
+              {editingTicketId !== null
+                ? 'Save ticket type'
+                : 'Add ticket type'}
+            </button>
+            <button
+              className="studio-secondary-action"
+              onClick={() => {
+                resetForm()
+                setShowForm(false)
+              }}
               type="button"
             >
               Cancel
             </button>
-          )}
+          </div>
         </div>
-      </form>
+      )}
     </section>
   )
 }
 
 function EventEditor({ event }: { event?: CreatorEvent }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const createEvent = useCreateEvent()
   const updateEvent = useUpdateEvent()
   const [values, setValues] = useState<EventFormValues>(() =>
@@ -623,12 +721,28 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isChangingStatus, setIsChangingStatus] = useState(false)
-  const [minimumStart] = useState(() =>
-    toDateTimeLocal(new Date().toISOString()),
+  const [ticketCount, setTicketCount] = useState(
+    event?.ticketTypes?.length ?? 0,
+  )
+  const autoOpenTickets = Boolean(
+    (location.state as { openTicketForm?: boolean } | null)?.openTicketForm,
   )
 
   const title = event ? 'Edit event' : 'Create event'
   const status = event?.status
+  const todayInput = useMemo(
+    () => `${toNairobiInput(new Date().toISOString()).slice(0, 10)}T00:00`,
+    [],
+  )
+
+  const startDate = nairobiInputToDate(values.startAt)
+  const endDate = nairobiInputToDate(values.endAt)
+  const startIsValid = Boolean(
+    startDate &&
+      startDate.getTime() > Date.now() &&
+      endDate &&
+      endDate.getTime() > startDate.getTime(),
+  )
 
   function setValue<K extends keyof EventFormValues>(
     key: K,
@@ -643,6 +757,40 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     })
   }
 
+  function handleStartChange(nextStart: string) {
+    setValues((current) => ({
+      ...current,
+      startAt: nextStart,
+      endAt:
+        current.durationPreset === 'custom'
+          ? current.endAt
+          : durationToEnd(nextStart, current.durationPreset),
+    }))
+    setErrors((current) => {
+      if (!current.startAt) return current
+      const next = { ...current }
+      delete next.startAt
+      return next
+    })
+  }
+
+  function handleDurationChange(nextPreset: string) {
+    setValues((current) => ({
+      ...current,
+      durationPreset: nextPreset,
+      endAt:
+        nextPreset === 'custom'
+          ? current.endAt || durationToEnd(current.startAt, '60')
+          : durationToEnd(current.startAt, nextPreset),
+    }))
+    setErrors((current) => {
+      if (!current.endAt) return current
+      const next = { ...current }
+      delete next.endAt
+      return next
+    })
+  }
+
   const previewVenue = useMemo(() => {
     if (values.deliveryMode === 'ONLINE') return 'Online event'
     return (
@@ -651,24 +799,74 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     )
   }, [values.deliveryMode, values.location, values.venue])
 
+  const salesCloseDate = resolveSalesClose(
+    values.salesClosePreset,
+    values.salesCloseAt,
+    values.startAt,
+    values.endAt,
+  )
+  const salesOpenDate =
+    values.salesOpenMode === 'custom' ? nairobiInputToDate(values.salesStartAt) : new Date()
+
+  const salesSummary = useMemo(() => {
+    if (!startIsValid || !salesCloseDate) return ''
+    const openText =
+      values.salesOpenMode === 'custom' && salesOpenDate
+        ? formatDate(salesOpenDate.toISOString(), { weekday: undefined })
+        : 'now'
+    const closeText = formatDate(salesCloseDate.toISOString(), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    return `Tickets on sale from ${openText} until ${closeText} (${closePresetPhrase(values.salesClosePreset)})`
+  }, [startIsValid, salesCloseDate, salesOpenDate, values.salesOpenMode, values.salesClosePreset])
+
   function validate(): EventPayload | null {
     const nextErrors: Record<string, string> = {}
     if (!values.title.trim()) nextErrors.title = 'Enter an event title.'
-    if (!values.startAt) nextErrors.startAt = 'Choose a start date and time.'
-    else {
-      const start = new Date(values.startAt)
-      if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) {
-        nextErrors.startAt = 'Start date and time must be in the future.'
+    const start = nairobiInputToDate(values.startAt)
+    const end = nairobiInputToDate(values.endAt)
+    if (!values.startAt || !start) nextErrors.startAt = 'Choose a start date and time.'
+    else if (start.getTime() <= Date.now()) {
+      nextErrors.startAt = 'Start date and time must be in the future.'
+    }
+    if (!values.endAt || !end) {
+      nextErrors.endAt = 'Choose an end date and time.'
+    } else if (start) {
+      if (end.getTime() <= start.getTime()) {
+        nextErrors.endAt = 'The end must be after the start.'
+      } else if (end.getTime() - start.getTime() < 15 * 60_000) {
+        nextErrors.endAt = 'The event must last at least 15 minutes.'
+      } else if (end.getTime() - start.getTime() > 14 * 24 * 60 * 60_000) {
+        nextErrors.endAt = 'An event cannot be longer than 14 days.'
       }
     }
-    if (values.endAt) {
-      const end = new Date(values.endAt)
-      if (Number.isNaN(end.getTime())) {
-        nextErrors.endAt = 'Choose a valid end date and time.'
-      } else if (values.startAt) {
-        const start = new Date(values.startAt)
-        if (!Number.isNaN(start.getTime()) && end.getTime() <= start.getTime()) {
-          nextErrors.endAt = 'The end must be after the start.'
+    if (start && end && start.getTime() > Date.now() && end.getTime() > start.getTime()) {
+      const openAt =
+        values.salesOpenMode === 'custom'
+          ? nairobiInputToDate(values.salesStartAt)
+          : new Date()
+      const closeAt = resolveSalesClose(
+        values.salesClosePreset,
+        values.salesCloseAt,
+        values.startAt,
+        values.endAt,
+      )
+      if (values.salesOpenMode === 'custom') {
+        if (!openAt) nextErrors.salesStartAt = 'Choose when ticket sales open.'
+        else if (openAt.getTime() <= Date.now()) {
+          nextErrors.salesStartAt = 'Ticket sales must open in the future.'
+        }
+      }
+      if (!closeAt) nextErrors.salesCloseAt = 'Choose when ticket sales close.'
+      else {
+        if (openAt && closeAt.getTime() <= openAt.getTime()) {
+          nextErrors.salesCloseAt = 'Ticket sales must close after they open.'
+        } else if (closeAt.getTime() > end.getTime()) {
+          nextErrors.salesCloseAt = 'Ticket sales must close no later than the event ends.'
         }
       }
     }
@@ -689,6 +887,9 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return null
 
+    const startIso = fromNairobiInput(values.startAt) as string
+    const endIso = fromNairobiInput(values.endAt) as string
+    const closeIso = closePresetIso(values.salesClosePreset, values.salesCloseAt, startIso, endIso)
     return {
       title: values.title.trim(),
       slug: values.slug.trim(),
@@ -697,9 +898,11 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       venue: values.venue.trim(),
       location: values.location.trim(),
       deliveryMode: values.deliveryMode,
-      startAt: new Date(values.startAt).toISOString(),
-      endAt: values.endAt ? new Date(values.endAt).toISOString() : null,
-      stopSalesAtStart: values.stopSalesAtStart,
+      startAt: startIso,
+      endAt: endIso,
+      salesStartAt: values.salesOpenMode === 'custom' ? fromNairobiInput(values.salesStartAt) : null,
+      salesEndAt: closeIso,
+      stopSalesAtStart: values.salesClosePreset === 'event_start',
       timezone: values.timezone.trim() || 'UTC',
       organizerType: values.organizerType,
       organizerName: values.organizerName.trim(),
@@ -709,33 +912,45 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     }
   }
 
-  async function handleSubmit(submitEvent: FormEvent<HTMLFormElement>) {
-    submitEvent.preventDefault()
+  function closePresetIso(
+    preset: string,
+    closeAt: string,
+    startIso: string,
+    endIso: string,
+  ) {
+    if (preset === 'custom') return fromNairobiInput(closeAt)
+    const start = new Date(startIso).getTime()
+    if (preset === 'event_end') return endIso
+    if (preset === 'event_start') return startIso
+    if (preset === '1h') return new Date(start - 3_600_000).toISOString()
+    if (preset === '2h') return new Date(start - 7_200_000).toISOString()
+    if (preset === '1d') return new Date(start - 86_400_000).toISOString()
+    return endIso
+  }
+
+  async function saveEvent() {
     setSubmitError('')
     setSuccessMessage('')
     const payload = validate()
-    if (!payload) return
-
+    if (!payload) return null
     setIsSaving(true)
     try {
       if (event) {
         await updateEvent.mutateAsync({ id: event.id, payload })
         setSuccessMessage('Event saved.')
-      } else {
-        const created = await createEvent.mutateAsync({
-          ...payload,
-          status: 'DRAFT',
-        })
-        navigate(`/studio/events/${created.id}/edit`, { replace: true })
+        return event
       }
+      const created = await createEvent.mutateAsync({
+        ...payload,
+        status: 'DRAFT',
+      })
+      return created
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitError(error.message)
         if (Object.keys(error.fieldErrors).length > 0) {
           const mappedErrors: Record<string, string> = {}
-          for (const [key, value] of Object.entries(
-            error.fieldErrors,
-          )) {
+          for (const [key, value] of Object.entries(error.fieldErrors)) {
             const camelKey = key.replace(/_([a-z])/g, (_, letter) =>
               letter.toUpperCase(),
             )
@@ -746,8 +961,28 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       } else {
         setSubmitError('The event could not be saved.')
       }
+      return null
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleSubmit(submitEvent: FormEvent<HTMLFormElement>) {
+    submitEvent.preventDefault()
+    const saved = await saveEvent()
+    if (saved && !event) {
+      navigate(`/studio/events/${saved.id}/edit`, { replace: true })
+    }
+  }
+
+  async function requestCreateEventForTicket() {
+    if (event) return
+    const saved = await saveEvent()
+    if (saved) {
+      navigate(`/studio/events/${saved.id}/edit`, {
+        replace: true,
+        state: { openTicketForm: true },
+      })
     }
   }
 
@@ -788,6 +1023,29 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
     }
   }
 
+  async function publishDraft() {
+    if (!event) return
+    setSubmitError('')
+    setSuccessMessage('')
+    if (ticketCount === 0) return
+    setIsChangingStatus(true)
+    try {
+      await updateEvent.mutateAsync({
+        id: event.id,
+        payload: { status: 'PUBLISHED' },
+      })
+      setSuccessMessage('Event published.')
+    } catch (error) {
+      setSubmitError(
+        error instanceof ApiError
+          ? error.message
+          : 'The event could not be published.',
+      )
+    } finally {
+      setIsChangingStatus(false)
+    }
+  }
+
   return (
     <section
       aria-labelledby="studio-page-title"
@@ -809,7 +1067,7 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       </header>
 
       {event && (
-        <div className="studio-event-form-actions">
+        <div className="studio-event-form-actions studio-event-top-actions">
           <span
             className={`studio-event-status is-${event.status.toLowerCase()}`}
           >
@@ -879,15 +1137,30 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
           </ul>
         </div>
       )}
-      {successMessage && (
-        <p className="studio-event-success" role="status">
-          {successMessage}
-        </p>
-      )}
+      <StudioSuccessNotice
+        notice={
+          successMessage
+            ? {
+                message: successMessage,
+                actions:
+                  successMessage === 'Event published.'
+                    ? [
+                        {
+                          label: 'View event',
+                          to: event ? `/events/${encodeURIComponent(event.slug)}` : '/events',
+                        },
+                        { label: 'Add another', to: '/studio/events/new' },
+                      ]
+                    : undefined,
+              }
+            : null
+        }
+        onDismiss={() => setSuccessMessage('')}
+      />
 
       <form className="studio-event-form" noValidate onSubmit={handleSubmit}>
         <section className="studio-event-form-panel">
-          <h2>Event details</h2>
+          <h2>Details</h2>
           <div className="studio-event-form-grid">
             <label className="studio-event-field is-wide">
               <span>Title</span>
@@ -1077,23 +1350,21 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                 value={values.location}
               />
             </label>
+          </div>
+        </section>
+
+        <section className="studio-event-form-panel">
+          <h2>Date and time</h2>
+          <p className="studio-event-form-note">
+            Times are shown and entered in East Africa Time (Nairobi).
+          </p>
+          <div className="studio-event-form-grid">
             <label className="studio-event-field">
               <span>Start date and time</span>
               <input
                 aria-invalid={Boolean(errors.startAt)}
-                min={minimumStart}
-                onChange={(event) => {
-                  const next = event.target.value
-                  setValue('startAt', next)
-                  if (values.endAt && next) {
-                    if (
-                      new Date(values.endAt).getTime() <=
-                      new Date(next).getTime()
-                    ) {
-                      setValue('endAt', '')
-                    }
-                  }
-                }}
+                min={todayInput}
+                onChange={(event) => handleStartChange(event.target.value)}
                 required
                 type="datetime-local"
                 value={values.startAt}
@@ -1105,76 +1376,186 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
               )}
             </label>
             <label className="studio-event-field">
-              <span>End date and time (optional)</span>
-              <input
-                aria-invalid={Boolean(errors.endAt)}
-                onChange={(event) => setValue('endAt', event.target.value)}
-                type="datetime-local"
-                value={values.endAt}
-              />
-              <span className="studio-event-form-note">
-                Leave blank to end at 11:59 PM on the start day (Nairobi).
-              </span>
-              {errors.endAt && (
-                <span className="studio-event-field-error">
-                  {errors.endAt}
-                </span>
-              )}
-            </label>
-            <label className="studio-ticket-checkbox is-wide">
-              <input
-                checked={values.stopSalesAtStart}
+              <span>Duration</span>
+              <select
                 onChange={(event) =>
-                  setValue('stopSalesAtStart', event.target.checked)
+                  handleDurationChange(event.target.value)
                 }
-                type="checkbox"
-              />
-              Stop ticket sales when the event starts
-            </label>
-          </div>
-          <div className="studio-form-actionbar studio-event-form-actionbar">
-            {event && status === 'DRAFT' && (
-              <button
-                className="studio-primary-action"
-                disabled={isChangingStatus}
-                onClick={() => void changeStatus('PUBLISHED')}
-                type="button"
+                value={values.durationPreset}
               >
-                <Send aria-hidden="true" size={15} /> Publish event
-              </button>
+                {durationOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {values.durationPreset === 'custom' ? (
+              <label className="studio-event-field">
+                <span>End date and time</span>
+                <input
+                  aria-invalid={Boolean(errors.endAt)}
+                  onChange={(event) => setValue('endAt', event.target.value)}
+                  type="datetime-local"
+                  value={values.endAt}
+                />
+                {errors.endAt && (
+                  <span className="studio-event-field-error">
+                    {errors.endAt}
+                  </span>
+                )}
+              </label>
+            ) : (
+              <div className="studio-event-field">
+                <span>Ends</span>
+                <strong className="studio-event-derived-value">
+                  {values.endAt
+                    ? formatDate(values.endAt)
+                    : 'Choose a start date and time'}
+                </strong>
+                {errors.endAt && (
+                  <span className="studio-event-field-error">
+                    {errors.endAt}
+                  </span>
+                )}
+              </div>
             )}
+          </div>
+        </section>
+
+        <section className="studio-event-form-panel">
+          <h2>Ticket sales</h2>
+          {!startIsValid && (
+            <p className="studio-event-form-note">
+              Set the event start first
+            </p>
+          )}
+          <fieldset
+            className="studio-event-sales-window"
+            disabled={!startIsValid}
+          >
+            <div className="studio-event-form-grid">
+              <label className="studio-event-field">
+                <span>Sales open</span>
+                <select
+                  onChange={(event) =>
+                    setValue(
+                      'salesOpenMode',
+                      event.target.value as 'now' | 'custom',
+                    )
+                  }
+                  value={values.salesOpenMode}
+                >
+                  <option value="now">Open now</option>
+                  <option value="custom">Choose date and time</option>
+                </select>
+              </label>
+              {values.salesOpenMode === 'custom' && (
+                <label className="studio-event-field">
+                  <span>Sales open date and time</span>
+                  <input
+                    aria-invalid={Boolean(errors.salesStartAt)}
+                    min={`${toNairobiInput(new Date().toISOString()).slice(0, 10)}T00:00`}
+                    onChange={(event) =>
+                      setValue('salesStartAt', event.target.value)
+                    }
+                    type="datetime-local"
+                    value={values.salesStartAt}
+                  />
+                  {errors.salesStartAt && (
+                    <span className="studio-event-field-error">
+                      {errors.salesStartAt}
+                    </span>
+                  )}
+                </label>
+              )}
+              <label className="studio-event-field">
+                <span>Sales close</span>
+                <select
+                  onChange={(event) =>
+                    setValue('salesClosePreset', event.target.value)
+                  }
+                  value={values.salesClosePreset}
+                >
+                  {salesCloseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {values.salesClosePreset === 'custom' && (
+                <label className="studio-event-field">
+                  <span>Sales close date and time</span>
+                  <input
+                    aria-invalid={Boolean(errors.salesCloseAt)}
+                    onChange={(event) =>
+                      setValue('salesCloseAt', event.target.value)
+                    }
+                    type="datetime-local"
+                    value={values.salesCloseAt}
+                  />
+                  {errors.salesCloseAt && (
+                    <span className="studio-event-field-error">
+                      {errors.salesCloseAt}
+                    </span>
+                  )}
+                </label>
+              )}
+            </div>
+            {salesSummary && (
+              <p className="studio-event-form-note studio-event-sales-summary">
+                {salesSummary}
+              </p>
+            )}
+            {errors.salesCloseAt && values.salesClosePreset !== 'custom' && (
+              <span className="studio-event-field-error">
+                {errors.salesCloseAt}
+              </span>
+            )}
+          </fieldset>
+        </section>
+
+        <TicketTypesSection
+          autoOpen={autoOpenTickets}
+          eventId={event?.id}
+          onCountChange={setTicketCount}
+          onRequestCreateEvent={() => void requestCreateEventForTicket()}
+        />
+
+        <div className="studio-form-actionbar studio-event-form-actionbar studio-event-publish-bar">
+          {event && status === 'DRAFT' && (
             <button
               className="studio-primary-action"
-              disabled={isSaving}
-              type="submit"
+              disabled={isChangingStatus || ticketCount === 0}
+              onClick={() => void publishDraft()}
+              type="button"
             >
-              {isSaving ? (
-                <LoaderCircle aria-hidden="true" size={15} />
-              ) : (
-                <Save aria-hidden="true" size={15} />
-              )}
-              {event ? 'Save changes' : 'Save draft'}
+              <Send aria-hidden="true" size={15} /> Publish event
             </button>
-            <Link className="studio-secondary-action" to="/studio/events">
-              Cancel
-            </Link>
-          </div>
-        </section>
+          )}
+          {event && status === 'DRAFT' && ticketCount === 0 && (
+            <span className="studio-event-publish-hint">
+              Add at least one ticket type.
+            </span>
+          )}
+          <button
+            className="studio-primary-action"
+            disabled={isSaving}
+            type="submit"
+          >
+            {isSaving ? (
+              <LoaderCircle aria-hidden="true" size={15} />
+            ) : (
+              <Save aria-hidden="true" size={15} />
+            )}
+            {event ? 'Save changes' : 'Save draft'}
+          </button>
+          <Link className="studio-secondary-action" to="/studio/events">
+            Cancel
+          </Link>
+        </div>
       </form>
-
-      {event ? (
-        <TicketTypeManager
-          eventEndAt={event.effectiveEndAt ?? event.endAt}
-          eventId={event.id}
-        />
-      ) : (
-        <section className="studio-ticket-section">
-          <h2>Ticket types</h2>
-          <p className="studio-event-form-note">
-            Save the event as a draft first to add ticket types.
-          </p>
-        </section>
-      )}
 
       <section
         aria-labelledby="studio-event-preview-title"
@@ -1205,10 +1586,8 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
             <div className="studio-event-preview-details">
               <span>
                 <CalendarDays aria-hidden="true" size={14} />{' '}
-                {formatDate(fromDateTimeLocal(values.startAt) ?? '')}
-                {values.endAt
-                  ? ` – ${formatDate(fromDateTimeLocal(values.endAt) ?? '')}`
-                  : ' – 11:59 PM on the start day'}
+                {formatDate(values.startAt)}
+                {values.endAt ? ` – ${formatDate(values.endAt)}` : ''}
               </span>
               <span>
                 <MapPin aria-hidden="true" size={14} /> {previewVenue}

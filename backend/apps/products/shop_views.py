@@ -32,6 +32,7 @@ from apps.products.serializers import (
     ShopCategorySerializer,
     ShopSettingsSerializer,
     OrderSerializer,
+    OrderOwnerNoteSerializer,
     OrderTransitionSerializer,
     CollectOrderSerializer,
 )
@@ -133,15 +134,18 @@ class PublicShopSettingsView(APIView):
 
     def get(self, request):
         settings_obj = ShopSettings.load()
-        return Response(
+        response = Response(
             {
                 "collection_address": settings_obj.collection_address,
                 "collection_hours": settings_obj.collection_hours,
                 "instructions": settings_obj.instructions,
+                "confirmation_time_message": settings_obj.confirmation_time_message,
                 "delivery_enabled": settings_obj.delivery_enabled,
                 "delivery_fee": str(settings_obj.delivery_fee),
             }
         )
+        response["Cache-Control"] = "no-store, max-age=0, must-revalidate"
+        return response
 
 
 class ReaderResendOrderReceiptView(APIView):
@@ -237,13 +241,32 @@ class StudioShopOrderListView(APIView):
             queryset = queryset.filter(status=status_filter.upper())
         search = request.query_params.get("search", "").strip()
         if search:
-            queryset = queryset.filter(
+            filters = (
                 Q(order_number__icontains=search)
                 | Q(collection_code__icontains=search)
                 | Q(customer_name__icontains=search)
                 | Q(email__icontains=search)
+                | Q(phone__icontains=search)
             )
+            digits = "".join(ch for ch in search if ch.isdigit())
+            if digits.startswith("0") and len(digits) == 10:
+                filters |= Q(phone__icontains=f"+254{digits[1:]}")
+            queryset = queryset.filter(filters)
         return Response(OrderSerializer(queryset, many=True).data)
+
+
+class StudioShopOrderSummaryView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        return Response(
+            {
+                "unread_count": Order.objects.filter(status=Order.Status.PAID).count(),
+                "needs_attention_count": Order.objects.filter(
+                    status=Order.Status.NEEDS_ATTENTION
+                ).count(),
+            }
+        )
 
 
 class StudioShopOrderDetailView(APIView):
@@ -253,6 +276,16 @@ class StudioShopOrderDetailView(APIView):
         order = Order.objects.filter(pk=pk).prefetch_related("items").first()
         if order is None:
             return Response({"detail": "Order not found."}, status=404)
+        return Response(OrderSerializer(order).data)
+
+    def patch(self, request, pk):
+        order = Order.objects.filter(pk=pk).prefetch_related("items").first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        serializer = OrderOwnerNoteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order.owner_note = serializer.validated_data["owner_note"]
+        order.save(update_fields=("owner_note", "updated_at"))
         return Response(OrderSerializer(order).data)
 
 

@@ -8,7 +8,8 @@ import {
   Send,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import ArticleContentEditor from '../features/articles/components/ArticleContentEditor'
 import {
   useCategories,
@@ -164,6 +165,7 @@ function StudioArticleFormPage() {
 
 function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const createArticle = useCreateArticle()
   const updateArticle = useUpdateArticle()
   const categoriesQuery = useCategories()
@@ -195,6 +197,9 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   const [freeConfirm, setFreeConfirm] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [successMessage, setSuccessMessage] = useState(
+    () => (location.state as { studioNotice?: string } | null)?.studioNotice ?? '',
+  )
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSaving, setIsSaving] = useState(false)
   const [autosaveState, setAutosaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
@@ -367,11 +372,18 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   async function save(forStatus: ArticlePublicationStatus) {
     if (submitLock.current) return
     setSubmitError('')
+    setSuccessMessage('')
     setFieldErrors({})
     const errors = validate(forStatus)
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setSubmitError('Check the highlighted fields before saving.')
+      window.requestAnimationFrame(() => {
+        const target = document.querySelector<HTMLElement>(
+          '[aria-invalid="true"], .studio-form-field-error',
+        )
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      })
       return
     }
     submitLock.current = true
@@ -386,12 +398,14 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
         snapshotRef.current = JSON.stringify(payload)
         setAutosaveState('saved')
         if (result?.slug) setSlug(result.slug)
+        setSuccessMessage(forStatus === 'PUBLISHED' ? 'Article published.' : forStatus === 'SCHEDULED' ? 'Article scheduled.' : 'Article saved.')
       } else {
         const created = await createArticle.mutateAsync(payload)
         snapshotRef.current = JSON.stringify(payload)
         setAutosaveState('saved')
-        if (created?.id) navigate(`/studio/articles/${created.id}/edit`)
-        else navigate('/studio/articles')
+        const notice = forStatus === 'PUBLISHED' ? 'Article published.' : forStatus === 'SCHEDULED' ? 'Article scheduled.' : 'Article saved.'
+        if (created?.id) navigate(`/studio/articles/${created.id}/edit`, { state: { studioNotice: notice } })
+        else navigate('/studio/articles', { state: { studioNotice: notice } })
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -481,6 +495,20 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
           <span><strong>Last edited:</strong> {formatMembershipDate(article.updated_at)}</span>
         </div>
       )}
+
+      <StudioSuccessNotice
+        notice={
+          successMessage
+            ? {
+                message: successMessage,
+                actions: successMessage === 'Article published.' && article?.slug
+                  ? [{ label: 'View article', to: `/articles/${encodeURIComponent(article.slug)}` }]
+                  : undefined,
+              }
+            : null
+        }
+        onDismiss={() => setSuccessMessage('')}
+      />
 
       {submitError && (
         <div className="studio-article-error" role="alert">

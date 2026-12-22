@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
@@ -8,6 +8,7 @@ import type { AuthContextValue } from '../features/auth/authTypes'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import { studioApi } from '../features/studio/studioApi'
 import StudioDashboardPage from './StudioDashboardPage'
+import StudioSettingsPage from './StudioSettingsPage'
 
 const authValue: AuthContextValue = {
   user: {
@@ -59,6 +60,7 @@ describe('Studio overview hero and getting started', () => {
       announcement_enabled: false,
       announcement_end_at: null,
       studio_banner_url: '',
+      owner_notification_email: '',
       updated_at: '2025-01-01T00:00:00Z',
     })
     vi.spyOn(studioApi, 'getDashboard').mockResolvedValue({
@@ -109,6 +111,71 @@ describe('Studio overview hero and getting started', () => {
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument()
   })
 
+  it('falls back to the default studio photo when no custom banner is set', async () => {
+    vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
+      site_name: 'The Journal',
+      tagline: 'Tagline',
+      events_enabled: true,
+      shop_enabled: true,
+      announcement_text: '',
+      announcement_link: '',
+      announcement_enabled: false,
+      announcement_end_at: null,
+      studio_banner_url: '',
+      owner_notification_email: '',
+      updated_at: '2025-01-01T00:00:00Z',
+    })
+    vi.spyOn(studioApi, 'getDashboard').mockRejectedValue(new Error('offline'))
+
+    renderDashboard()
+
+    const image = await screen.findByAltText('Studio banner')
+    expect(image).toHaveAttribute('src', '/images/owner-studio.jpg')
+    expect(image).toHaveClass('is-default')
+  })
+
+  it('resets a custom banner to the default from Settings', async () => {
+    vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
+      site_name: 'The Journal',
+      tagline: 'Tagline',
+      events_enabled: true,
+      shop_enabled: true,
+      announcement_text: '',
+      announcement_link: '',
+      announcement_enabled: false,
+      announcement_end_at: null,
+      studio_banner_url: 'https://example.test/banner.jpg',
+      owner_notification_email: '',
+      updated_at: '2025-01-01T00:00:00Z',
+    })
+    const updateStudio = vi.spyOn(siteSettingsApi, 'updateStudio').mockResolvedValue({
+      site_name: 'The Journal',
+      tagline: 'Tagline',
+      events_enabled: true,
+      shop_enabled: true,
+      announcement_text: '',
+      announcement_link: '',
+      announcement_enabled: false,
+      announcement_end_at: null,
+      studio_banner_url: '',
+      owner_notification_email: '',
+      updated_at: '2025-01-01T00:00:00Z',
+    })
+
+    render(
+      <MemoryRouter>
+        <StudioSettingsPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset to default' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() =>
+      expect(updateStudio).toHaveBeenCalledWith(
+        expect.objectContaining({ studio_banner_url: '' }),
+      ),
+    )
+  })
+
   it('uses a banner image with alt text when one is set', async () => {
     vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
       site_name: 'The Journal',
@@ -120,6 +187,7 @@ describe('Studio overview hero and getting started', () => {
       announcement_enabled: false,
       announcement_end_at: null,
       studio_banner_url: 'https://example.test/banner.jpg',
+      owner_notification_email: '',
       updated_at: '2025-01-01T00:00:00Z',
     })
     vi.spyOn(studioApi, 'getDashboard').mockRejectedValue(new Error('offline'))

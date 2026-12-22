@@ -31,6 +31,8 @@ export interface CreatorEvent {
   startAt: string
   endAt: string | null
   effectiveEndAt?: string | null
+  salesStartAt?: string | null
+  salesEndAt?: string | null
   stopSalesAtStart?: boolean
   salesStatus?: string
   timezone: string
@@ -55,6 +57,8 @@ export interface EventPayload {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  salesStartAt?: string | null
+  salesEndAt?: string | null
   stopSalesAtStart: boolean
   timezone: string
   organizerType?: EventOrganizerType
@@ -70,8 +74,8 @@ export interface TicketTypePayload {
   price: string
   currency: string
   quantityAvailable: number
-  salesStartAt: string | null
-  salesEndAt: string | null
+  salesStartAt?: string | null
+  salesEndAt?: string | null
   isActive: boolean
 }
 
@@ -101,6 +105,8 @@ export interface PublicEvent {
   startAt: string
   endAt: string | null
   effectiveEndAt?: string | null
+  salesStartAt?: string | null
+  salesEndAt?: string | null
   stopSalesAtStart?: boolean
   salesStatus?: string
   timezone: string

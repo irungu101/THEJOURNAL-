@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
 import { financeApi } from '../features/studio/financeApi'
 import type { FinanceDashboard, FinanceTransactionPage } from '../features/studio/financeApi'
 
@@ -65,26 +66,23 @@ function RangeFilter({
 }) {
   return (
     <div className="finance-range">
-      <label>
-        Date range
-        <select onChange={(event) => setRange(event.target.value)} value={range}>
+      <FormField label="Date range">
+        <Select aria-label="Date range" onChange={(event) => setRange(event.target.value)} value={range}>
           {RANGE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </FormField>
       {range === 'custom' && (
         <>
-          <label>
-            From
-            <input onChange={(event) => setStart(event.target.value)} type="date" value={start} />
-          </label>
-          <label>
-            To
-            <input onChange={(event) => setEnd(event.target.value)} type="date" value={end} />
-          </label>
+          <FormField label="From">
+            <Input aria-label="From" onChange={(event) => setStart(event.target.value)} type="date" value={start} />
+          </FormField>
+          <FormField label="To">
+            <Input aria-label="To" onChange={(event) => setEnd(event.target.value)} type="date" value={end} />
+          </FormField>
         </>
       )}
     </div>
@@ -284,8 +282,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topArticles.map((row) => (
                     <li key={row.slug}>
-                      <span>{row.title} <small>{row.count} sold</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.title} <small>{row.count} sold</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -299,8 +297,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topProducts.map((row) => (
                     <li key={row.name}>
-                      <span>{row.name} <small>{row.quantity} sold</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.name} <small>{row.quantity} sold</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -314,8 +312,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topEvents.map((row) => (
                     <li key={row.title}>
-                      <span>{row.title} <small>{row.orders} orders · {row.tickets} tickets</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.title} <small>{row.orders} orders · {row.tickets} tickets</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -329,8 +327,8 @@ export default function FinanceDashboardSection() {
                 <ul className="finance-rank">
                   {topReaders.map((row) => (
                     <li key={row.reader_id}>
-                      <span>{row.name || row.email} <small>{row.count} payments</small></span>
-                      <strong>{formatWholeKes(row.amount)}</strong>
+                      <span className="finance-rank-title">{row.name || row.email} <small>{row.count} payments</small></span>
+                      <strong className="finance-rank-amount">{formatWholeKes(row.amount)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -372,21 +370,23 @@ export default function FinanceDashboardSection() {
             setSearch(searchInput.trim())
           }}
         >
-          <label>
-            Search reference, description or customer
-            <input onChange={(event) => setSearchInput(event.target.value)} value={searchInput} />
-          </label>
-          <label>
-            Type
-            <select onChange={(event) => setTxType(event.target.value)} value={txType}>
+          <FormField label="Search reference, description or customer">
+            <Input
+              aria-label="Search reference, description or customer"
+              onChange={(event) => setSearchInput(event.target.value)}
+              value={searchInput}
+            />
+          </FormField>
+          <FormField label="Type">
+            <Select aria-label="Type" onChange={(event) => setTxType(event.target.value)} value={txType}>
               <option value="all">All types</option>
               <option value="articles">Articles</option>
               <option value="memberships">Memberships</option>
               <option value="shop">Shop orders</option>
               <option value="events">Event tickets</option>
-            </select>
-          </label>
-          <button className="button button-outline" type="submit">Search</button>
+            </Select>
+          </FormField>
+          <Button type="submit" variant="secondary">Search</Button>
           <a className="button button-outline" href={csvHref}>Export CSV</a>
         </form>
         {txLoading && <p role="status">Loading transactions…</p>}

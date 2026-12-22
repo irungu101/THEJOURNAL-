@@ -9,6 +9,7 @@ import {
   Switch,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import type { StudioSiteSettings } from '../features/site/siteSettingsApi'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -97,6 +98,7 @@ function StudioSettingsPage() {
         announcement_enabled: settings.announcement_enabled,
         announcement_end_at: settings.announcement_end_at,
         studio_banner_url: settings.studio_banner_url,
+        owner_notification_email: settings.owner_notification_email,
       })
       setSettings(updated)
       setSavedMessage('Settings saved.')
@@ -114,6 +116,11 @@ function StudioSettingsPage() {
         <h1>Settings</h1>
         <p>Switch parts of the public site on or off, and edit the shared name and announcement.</p>
       </header>
+
+      <StudioSuccessNotice
+        notice={savedMessage ? { message: savedMessage } : null}
+        onDismiss={() => setSavedMessage('')}
+      />
 
       {loading && <p role="status">Loading settings…</p>}
       {error && <p className="studio-form-error" role="alert">{error}</p>}
@@ -147,7 +154,7 @@ function StudioSettingsPage() {
           </FormSection>
 
           <FormSection
-            description="Shown at the top of the Studio overview. Leave it empty for the default purple banner."
+            description="Shown at the top of the Studio overview. Leave it empty to use the default studio photo."
             title="Studio banner"
           >
             {settings.studio_banner_url && (
@@ -187,7 +194,7 @@ function StudioSettingsPage() {
                 type="button"
                 variant="secondary"
               >
-                Remove banner
+                Reset to default
               </Button>
             )}
           </FormSection>
@@ -208,6 +215,25 @@ function StudioSettingsPage() {
               label="Shop"
               onChange={(checked) => update('shop_enabled', checked)}
             />
+          </FormSection>
+
+          <FormSection
+            description="Where new paid order alerts are sent. Leave it empty to use the primary owner's email address."
+            title="Shop order notifications"
+          >
+            <div className="studio-form-grid">
+              <FormField label="Owner notification email">
+                <Input
+                  maxLength={254}
+                  onChange={(event) =>
+                    update('owner_notification_email', event.target.value)
+                  }
+                  placeholder="orders@example.com"
+                  type="email"
+                  value={settings.owner_notification_email ?? ''}
+                />
+              </FormField>
+            </div>
           </FormSection>
 
           <FormSection title="Announcement banner">
@@ -248,7 +274,6 @@ function StudioSettingsPage() {
             </div>
           </FormSection>
 
-          {savedMessage && <p className="studio-form-success" role="status">{savedMessage}</p>}
           <ActionBar>
             <Button loading={saving} type="submit">
               {saving ? 'Saving…' : 'Save settings'}

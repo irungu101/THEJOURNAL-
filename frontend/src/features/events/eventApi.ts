@@ -44,6 +44,8 @@ interface EventResponse {
   start_at: string
   end_at: string | null
   effective_end_at?: string | null
+  sales_start_at?: string | null
+  sales_end_at?: string | null
   stop_sales_at_start?: boolean
   sales_status?: string
   timezone: string
@@ -108,6 +110,8 @@ function toCreatorEvent(event: EventResponse): CreatorEvent {
     startAt: event.start_at,
     endAt: event.end_at,
     effectiveEndAt: event.effective_end_at ?? event.end_at,
+    salesStartAt: event.sales_start_at ?? null,
+    salesEndAt: event.sales_end_at ?? null,
     stopSalesAtStart: Boolean(event.stop_sales_at_start),
     salesStatus: event.sales_status,
     timezone: event.timezone,
@@ -136,6 +140,8 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     startAt: event.start_at,
     endAt: event.end_at,
     effectiveEndAt: event.effective_end_at ?? event.end_at,
+    salesStartAt: event.sales_start_at ?? null,
+    salesEndAt: event.sales_end_at ?? null,
     stopSalesAtStart: Boolean(event.stop_sales_at_start),
     salesStatus: event.sales_status,
     timezone: event.timezone,
@@ -217,6 +223,8 @@ function toEventPayload(payload: Partial<EventPayload>): Record<string, unknown>
     deliveryMode: 'delivery_mode',
     startAt: 'start_at',
     endAt: 'end_at',
+    salesStartAt: 'sales_start_at',
+    salesEndAt: 'sales_end_at',
     stopSalesAtStart: 'stop_sales_at_start',
     timezone: 'timezone',
     organizerType: 'organizer_type',

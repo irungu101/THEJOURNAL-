@@ -2,6 +2,8 @@ import { RefreshCw, Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import { Button, FormField, Input } from '../components/ui/StudioForm'
 import { communityApi } from '../features/community/communityApi'
 import type {
   CommunityInboxItem,
@@ -148,26 +150,29 @@ export function StudioChatPanel() {
         ))}
       </nav>
 
-      {notice && <p className="studio-membership-notice" role="status">{notice}</p>}
+      <StudioSuccessNotice
+        notice={notice ? { message: notice } : null}
+        onDismiss={() => setNotice('')}
+      />
       {error && <p className="studio-membership-error" role="alert">{error}</p>}
       {loading && <p className="studio-reader-state" role="status">Loading community data…</p>}
 
       {tab === 'members' && (
         <>
           <form className="studio-community-search" onSubmit={submitSearch}>
-            <label htmlFor="studio-chat-member-search">Search members</label>
-            <div>
-              <input
+            <FormField label="Search members">
+              <Input
+                aria-label="Search members"
                 id="studio-chat-member-search"
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Name or email"
+                placeholder="Name or username"
                 type="search"
                 value={searchInput}
               />
-              <button aria-label="Search members" type="submit">
-                <Search aria-hidden="true" size={16} />
-              </button>
-            </div>
+            </FormField>
+            <Button aria-label="Search members" type="submit" variant="secondary">
+              <Search aria-hidden="true" size={16} />
+            </Button>
           </form>
           {!loading && members.length === 0 && (
             <div className="studio-reader-state">
@@ -179,7 +184,6 @@ export function StudioChatPanel() {
               <article className="studio-reader-history-card" key={member.userId}>
                 <div>
                   <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
-                  <small>{member.email}</small>
                   <small>
                     Pass ends {formatMembershipDate(member.passExpiresAt)}
                     {member.muted ? ' · Muted' : ''}
@@ -261,8 +265,7 @@ export function StudioChatPanel() {
           {inbox.map((item) => (
             <article className="studio-reader-history-card" key={item.channelSlug}>
               <div>
-                <strong>{item.memberName}</strong>
-                <small>{item.memberEmail}</small>
+                <strong>@{item.memberUsername || item.memberName}</strong>
                 <small>{item.lastMessage || 'No messages yet.'}</small>
               </div>
               <div className="studio-chat-actions">

@@ -413,9 +413,10 @@ class CommunityTests(TestCase):
         self._post(f"direct-{self.other_member.id}", "Question two")
         self.client.force_login(self.owner)
         inbox = self.client.get("/api/v1/community/owner/inbox/").json()["results"]
-        self.assertEqual(inbox[0]["member_email"], "member-two@example.com")
+        self.assertNotIn("member_email", inbox[0])
+        self.assertEqual(inbox[0]["member_username"], "MemberTwo")
         self.assertEqual(inbox[0]["last_message"], "Question two")
-        members = self.client.get("/api/v1/community/owner/members/?search=member-two").json()["results"]
+        members = self.client.get("/api/v1/community/owner/members/?search=membertwo").json()["results"]
         self.assertEqual(len(members), 1)
         self.assertNotIn("badges", members[0])
         self.assertNotIn("recently_active", members[0])

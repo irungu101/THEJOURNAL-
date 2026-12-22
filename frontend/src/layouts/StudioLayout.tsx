@@ -11,6 +11,7 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  ShoppingBag,
   Users,
   X,
 } from 'lucide-react'
@@ -48,6 +49,7 @@ const navigation: StudioNavigationItem[] = [
     icon: CalendarDays,
   },
   { label: 'Rewards', path: '/studio/rewards', icon: Gift },
+  { label: 'Shop', path: '/studio/shop', icon: ShoppingBag },
   { label: 'Products', path: '/studio/products', icon: Gift },
   {
     label: 'Promotions',
@@ -72,6 +74,7 @@ function StudioLayout() {
     return installIdlePrefetch([
       '/studio/articles',
       '/studio/events',
+      '/studio/shop',
       '/studio/products',
       '/studio/finance',
       '/studio/readers',

@@ -23,6 +23,7 @@ export interface StudioSiteSettings {
   announcement_enabled: boolean
   announcement_end_at: string | null
   studio_banner_url: string
+  owner_notification_email: string
   updated_at: string
 }
 

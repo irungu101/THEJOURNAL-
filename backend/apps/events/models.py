@@ -50,6 +50,8 @@ class Event(models.Model):
     )
     start_at = models.DateTimeField()
     end_at = models.DateTimeField(null=True, blank=True)
+    sales_start_at = models.DateTimeField(null=True, blank=True)
+    sales_end_at = models.DateTimeField(null=True, blank=True)
     stop_sales_at_start = models.BooleanField(default=False)
     timezone = models.CharField(max_length=64, default="UTC")
     organizer_type = models.CharField(
@@ -85,11 +87,17 @@ class Event(models.Model):
         return event_effective_end(self)
 
     @property
+    def sales_open_at(self):
+        return self.sales_start_at
+
+    @property
     def sales_close_at(self):
         end = self.effective_end_at
         if self.stop_sales_at_start:
             return min(self.start_at, end) if end else self.start_at
-        return end
+        if self.sales_end_at and end:
+            return min(self.sales_end_at, end)
+        return self.sales_end_at or end
 
     def has_ended(self, at=None):
         at = at or timezone.now()
@@ -104,6 +112,11 @@ class Event(models.Model):
             return "SALES_CLOSED"
         if self.has_ended(at):
             return "EVENT_ENDED"
+        if self.sales_start_at and self.sales_start_at > at:
+            return "NOT_STARTED"
+        close = self.sales_close_at
+        if close is not None and close <= at:
+            return "SALES_CLOSED"
         tickets = list(self.ticket_types.all()) if self.pk else []
         active = [ticket for ticket in tickets if ticket.is_active]
         if not active:
@@ -115,6 +128,8 @@ class Event(models.Model):
             return "SOLD_OUT"
         if "NOT_STARTED" in states:
             return "NOT_STARTED"
+        if states == {"EVENT_ENDED"}:
+            return "EVENT_ENDED"
         return "SALES_CLOSED"
 
     def clean(self):
@@ -156,6 +171,47 @@ class Event(models.Model):
                 errors["end_at"] = (
                     "The end date and time must be after the start date and time."
                 )
+            elif self.end_at - self.start_at < timedelta(minutes=15):
+                errors["end_at"] = "The end must be at least 15 minutes after the start."
+            elif self.end_at - self.start_at > timedelta(days=14):
+                errors["end_at"] = "An event cannot be longer than 14 days."
+        previous = None
+        if self.pk is not None:
+            previous = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values("start_at", "end_at", "sales_start_at", "sales_end_at")
+                .first()
+            )
+        if self.sales_start_at is not None:
+            changed = previous is None or previous["sales_start_at"] != self.sales_start_at
+            if changed and self.sales_start_at <= now:
+                errors["sales_start_at"] = "Ticket sales must open in the future."
+            if self.effective_end_at is not None and self.sales_start_at >= self.effective_end_at:
+                errors["sales_start_at"] = "Ticket sales must open before the event ends."
+        if self.sales_end_at is not None:
+            changed = previous is None or previous["sales_end_at"] != self.sales_end_at
+            open_at = self.sales_start_at or now
+            if changed and self.sales_end_at <= open_at:
+                errors["sales_end_at"] = "Ticket sales must close after they open."
+            if self.effective_end_at is not None and self.sales_end_at > self.effective_end_at:
+                errors["sales_end_at"] = (
+                    "Ticket sales must close no later than the event ends."
+                )
+        if previous is not None and self.pk is not None:
+            sold = EventTicketOrder.objects.filter(
+                event_id=self.pk, status=EventTicketOrder.Status.SUCCESSFUL
+            ).exists()
+            if sold:
+                if previous["start_at"] != self.start_at:
+                    errors["start_at"] = (
+                        "Tickets have already been sold. You cannot change the start date and time."
+                    )
+                old_end = previous["end_at"]
+                if self.end_at is not None and old_end is not None and self.end_at < old_end:
+                    errors["end_at"] = (
+                        "Tickets have already been sold. You cannot shorten the event."
+                    )
         if self.delivery_mode == self.DeliveryMode.IN_PERSON and not (
             self.venue or ""
         ).strip():
@@ -272,6 +328,12 @@ class TicketType(models.Model):
             errors["currency"] = "Enter a three-letter currency code."
         if self.quantity_available is not None and self.quantity_available < 1:
             errors["quantity_available"] = "Available quantity must be at least 1."
+        if self.pk is not None and self.quantity_available is not None:
+            sold = self.sold_quantity()
+            if self.quantity_available < sold:
+                errors["quantity_available"] = (
+                    f"You cannot reduce the quantity below the {sold} already sold."
+                )
         if (
             self.sales_start_at
             and self.sales_end_at
@@ -303,6 +365,10 @@ class TicketType(models.Model):
         if event.has_ended(at):
             return "EVENT_ENDED"
         if event.stop_sales_at_start and event.start_at <= at:
+            return "SALES_CLOSED"
+        if event.sales_start_at and event.sales_start_at > at:
+            return "NOT_STARTED"
+        if event.sales_end_at and event.sales_end_at <= at:
             return "SALES_CLOSED"
         if self.sales_start_at and self.sales_start_at > at:
             return "NOT_STARTED"
