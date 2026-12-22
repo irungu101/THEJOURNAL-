@@ -412,6 +412,62 @@
   gap: 0.35rem;
 }
 
+.studio-ticket-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.4rem 1rem;
+  border: 1px dashed #dcd4df;
+  border-radius: 0.65rem;
+  background: #fcfafc;
+  color: var(--color-ink-soft);
+  text-align: center;
+}
+
+.studio-ticket-empty p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.studio-event-sales-window {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.studio-event-sales-window:disabled {
+  opacity: 0.6;
+}
+
+.studio-event-derived-value {
+  display: flex;
+  align-items: center;
+  min-height: 2.65rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #ece5ee;
+  border-radius: 0.45rem;
+  background: #faf7fb;
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.studio-event-sales-summary {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.45rem;
+  background: #f6f0fa;
+  color: var(--color-plum);
+  font-weight: 500;
+}
+
+.studio-event-publish-hint {
+  color: #7a5b1e;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
 .studio-ticket-form {
   display: grid;
   gap: 0.8rem;

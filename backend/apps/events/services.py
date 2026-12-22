@@ -147,6 +147,10 @@ def _validate_sales(event, ticket_type, now):
         raise TicketUnavailable
     if event.has_ended(now):
         raise TicketSalesClosed
+    if event.sales_start_at and event.sales_start_at > now:
+        raise TicketSalesClosed
+    if event.sales_end_at and event.sales_end_at <= now:
+        raise TicketSalesClosed
     if event.stop_sales_at_start and event.start_at <= now:
         raise TicketSalesClosed
     if ticket_type.sales_start_at and ticket_type.sales_start_at > now:

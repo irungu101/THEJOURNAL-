@@ -19,6 +19,8 @@ const draftEvent: CreatorEvent = {
   deliveryMode: 'IN_PERSON',
   startAt: '2027-01-10T18:00:00Z',
   endAt: '2027-01-10T20:00:00Z',
+  salesStartAt: null,
+  salesEndAt: null,
   timezone: 'UTC',
   status: 'DRAFT',
   publishedAt: null,
@@ -73,6 +75,9 @@ describe('StudioEventFormPage', () => {
     const createEvent = vi.spyOn(eventApi, 'createEvent')
     renderForm('/studio/events/new')
 
+    expect(screen.getByLabelText(/^Sales open/)).toBeDisabled()
+    expect(screen.getByText('Set the event start first')).toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
 
     expect(screen.getByText('Enter an event title.')).toBeInTheDocument()
@@ -88,6 +93,9 @@ describe('StudioEventFormPage', () => {
     fireEvent.change(screen.getByLabelText(/^Start date and time/), {
       target: { value: '2027-03-10T20:00' },
     })
+    fireEvent.change(screen.getByLabelText(/^Duration/), {
+      target: { value: 'custom' },
+    })
     fireEvent.change(screen.getByLabelText(/^End date and time/), {
       target: { value: '2027-03-10T18:00' },
     })
@@ -97,7 +105,7 @@ describe('StudioEventFormPage', () => {
     expect(createEvent).not.toHaveBeenCalled()
   })
 
-  it('creates a draft event with the entered details and cover image', async () => {
+  it('computes the end from the duration preset and sends an explicit end', async () => {
     const createEvent = vi.spyOn(eventApi, 'createEvent').mockResolvedValue({
       ...draftEvent,
       id: 12,
@@ -108,47 +116,99 @@ describe('StudioEventFormPage', () => {
     fireEvent.change(screen.getByLabelText(/^Title/), {
       target: { value: 'A launch evening' },
     })
-    fireEvent.change(screen.getByLabelText(/^Description/), {
-      target: { value: 'Readings and discussion.' },
-    })
     fireEvent.change(screen.getByLabelText(/^Venue/), {
       target: { value: 'The Hall' },
-    })
-    fireEvent.change(screen.getByLabelText(/^Location/), {
-      target: { value: 'Lagos' },
     })
     fireEvent.change(screen.getByLabelText(/^Start date and time/), {
       target: { value: '2027-03-10T18:00' },
     })
-    fireEvent.change(screen.getByLabelText(/^End date and time/), {
-      target: { value: '2027-03-10T20:00' },
+    fireEvent.change(screen.getByLabelText(/^Duration/), {
+      target: { value: '120' },
     })
-    fireEvent.change(
-      screen.getByLabelText(/^Choose an image from the editorial library/),
-      { target: { value: '/images/editorial/photos/hero-640.jpg' } },
-    )
-
-    expect(screen.getByRole('heading', { name: 'A launch evening' })).toBeInTheDocument()
+    expect(screen.getAllByText(/10 Mar, 20:00/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
 
     await waitFor(() => expect(createEvent).toHaveBeenCalledOnce())
     expect(createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'A launch evening',
-        description: 'Readings and discussion.',
         venue: 'The Hall',
-        location: 'Lagos',
-        deliveryMode: 'IN_PERSON',
-        timezone: 'UTC',
-        coverImageUrl: '/images/editorial/photos/hero-640.jpg',
+        startAt: '2027-03-10T15:00:00.000Z',
+        endAt: '2027-03-10T17:00:00.000Z',
+        salesStartAt: null,
+        salesEndAt: '2027-03-10T17:00:00.000Z',
         status: 'DRAFT',
       }),
     )
   })
 
-  it('loads an existing event, edits it, and publishes it', async () => {
+  it('recalculates sales summary and validates custom sales close times', async () => {
+    const createEvent = vi.spyOn(eventApi, 'createEvent')
+    renderForm('/studio/events/new')
+
+    fireEvent.change(screen.getByLabelText(/^Title/), {
+      target: { value: 'A launch evening' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Venue/), {
+      target: { value: 'The Hall' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Start date and time/), {
+      target: { value: '2027-03-10T18:00' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Sales close/), {
+      target: { value: '1h' },
+    })
+    expect(screen.getByText(/Tickets on sale from now until/)).toHaveTextContent(
+      /1 hour before it starts/,
+    )
+
+    fireEvent.change(screen.getByLabelText(/^Sales open/), {
+      target: { value: 'custom' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Sales open date and time/), {
+      target: { value: '2027-03-09T10:00' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Sales close/), {
+      target: { value: 'custom' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Sales close date and time/), {
+      target: { value: '2027-03-09T09:00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
+    expect(
+      screen.getByText('Ticket sales must close after they open.'),
+    ).toBeInTheDocument()
+    expect(createEvent).not.toHaveBeenCalled()
+  })
+
+  it('keeps the publish bar last in the form and disables publish without tickets', async () => {
     vi.spyOn(eventApi, 'getCreatorEvent').mockResolvedValue(draftEvent)
     vi.spyOn(eventApi, 'getTicketTypes').mockResolvedValue([])
+    const { container } = renderForm('/studio/events/7/edit')
+    await screen.findByDisplayValue('Existing event')
+    expect(
+      await screen.findByText('Add your first ticket type (free tickets are allowed)'),
+    ).toBeInTheDocument()
+
+    const form = container.querySelector('form.studio-event-form')
+    expect(form).not.toBeNull()
+    const lastChild = form?.lastElementChild as HTMLElement
+    expect(lastChild.className).toContain('studio-event-publish-bar')
+    expect(
+      screen.getByRole('button', { name: /publish event/i }),
+    ).toBeDisabled()
+    expect(screen.getByText('Add at least one ticket type.')).toBeInTheDocument()
+    const ticketSection = container.querySelector('.studio-ticket-section')
+    expect(ticketSection).not.toBeNull()
+    expect(
+      ticketSection!.compareDocumentPosition(lastChild) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('loads an existing event, edits it, and publishes it with tickets', async () => {
+    vi.spyOn(eventApi, 'getCreatorEvent').mockResolvedValue(draftEvent)
+    vi.spyOn(eventApi, 'getTicketTypes').mockResolvedValue([standardTicket])
     const updateEvent = vi
       .spyOn(eventApi, 'updateEvent')
       .mockResolvedValue({ ...draftEvent, status: 'PUBLISHED' })
@@ -156,6 +216,7 @@ describe('StudioEventFormPage', () => {
     renderForm('/studio/events/7/edit')
 
     expect(await screen.findByDisplayValue('Existing event')).toBeInTheDocument()
+    expect(await screen.findByText('Standard')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/^Title/), {
       target: { value: 'Renamed event' },
     })
@@ -223,13 +284,13 @@ describe('StudioEventFormPage', () => {
     renderForm('/studio/events/7/edit')
     expect(await screen.findByText('Standard')).toBeInTheDocument()
 
-    // Validation errors for an empty ticket form.
+    fireEvent.click(screen.getByRole('button', { name: /add ticket type/i }))
+    expect(screen.queryByLabelText(/^Sales start/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /add ticket type/i }))
     expect(screen.getByText('Enter a ticket name.')).toBeInTheDocument()
     expect(screen.getByText('Enter a price of zero or more.')).toBeInTheDocument()
     expect(createTicketType).not.toHaveBeenCalled()
 
-    // Valid new ticket.
     fireEvent.change(screen.getByLabelText(/^Ticket name/), {
       target: { value: 'VIP' },
     })
@@ -242,18 +303,21 @@ describe('StudioEventFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /add ticket type/i }))
 
     await waitFor(() => expect(createTicketType).toHaveBeenCalledOnce())
-    expect(createTicketType).toHaveBeenCalledWith(7, {
-      name: 'VIP',
-      description: '',
-      price: '25.00',
-      currency: 'KES',
-      quantityAvailable: 15,
-      salesStartAt: null,
-      salesEndAt: null,
-      isActive: true,
-    })
+    expect(createTicketType).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        name: 'VIP',
+        description: '',
+        price: '25.00',
+        currency: 'KES',
+        quantityAvailable: 15,
+        isActive: true,
+      }),
+    )
+    expect(createTicketType.mock.calls[0]?.[1]).not.toHaveProperty(
+      'salesStartAt',
+    )
 
-    // Deactivate an existing ticket.
     fireEvent.click(
       screen.getByRole('button', { name: 'Deactivate Standard' }),
     )
@@ -261,7 +325,6 @@ describe('StudioEventFormPage', () => {
       expect(updateTicketType).toHaveBeenCalledWith(7, 5, { isActive: false })
     })
 
-    // Edit an existing ticket.
     fireEvent.click(screen.getByRole('button', { name: 'Edit Standard' }))
     fireEvent.change(screen.getByLabelText(/^Ticket name/), {
       target: { value: 'Standard plus' },
@@ -294,10 +357,5 @@ describe('StudioEventFormPage', () => {
     expect(
       await screen.findByText('Ticket types could not be loaded.'),
     ).toBeInTheDocument()
-
-    vi.spyOn(eventApi, 'getTicketTypes').mockResolvedValue([])
-    const { unmount: unmountEmpty } = renderForm('/studio/events/7/edit')
-    expect(await screen.findByText('No ticket types yet.')).toBeInTheDocument()
-    unmountEmpty()
   })
 })

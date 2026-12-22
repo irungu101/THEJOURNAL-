@@ -293,7 +293,7 @@ class EventDateLogicTests(TestCase):
 
     def test_reservation_that_cannot_finish_before_end_is_rejected(self):
         event = self.create_event(
-            start_at=self.now + timedelta(minutes=10),
+            start_at=self.now + timedelta(minutes=5),
             end_at=self.now + timedelta(minutes=20),
         )
         ticket = self.create_ticket(event)
