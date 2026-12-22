@@ -198,6 +198,20 @@ describe('QalaDeskWidget', () => {
     })
   })
 
+  it('stays hidden on the Community page so it cannot cover the message composer', () => {
+    render(
+      <MemoryRouter initialEntries={['/community']}>
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route element={<p>Community room</p>} path="/community" />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(document.getElementById(scriptId)).toBeNull()
+  })
+
   it('does not load the widget during reader authentication or account workflows', async () => {
     render(
       <MemoryRouter initialEntries={['/account']}>
