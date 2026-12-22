@@ -9,6 +9,9 @@ class IsCommunityMember(BasePermission):
         user = request.user
         if not user or not user.is_authenticated:
             return False
+        if getattr(user, "needs_username_confirmation", False):
+            self.message = "Choose your username to join the community."
+            return False
         if is_publication_manager(user):
             return True
         from .models import CommunityMembershipState

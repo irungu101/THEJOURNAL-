@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SiteHeader from '../../components/common/SiteHeader'
+import { membershipApi } from '../memberships/membershipApi'
+import { notificationsApi } from '../notifications/notificationsApi'
 import { ApiError, getJson } from './apiClient'
 import { authApi } from './authApi'
 import { AuthProvider } from './AuthContext'
@@ -92,6 +94,7 @@ function AuthProbe() {
         onClick={() => {
           void register({
             displayName: 'Reader',
+            username: 'reader_one',
             email: 'reader@example.test',
             password: 'test-password',
             passwordConfirmation: 'test-password',
@@ -282,7 +285,7 @@ describe('AuthProvider authentication lifecycle', () => {
       await screen.findByRole('button', { name: 'Account' }),
     )
     expect(
-      await screen.findByRole('link', { name: /reader account/i }),
+      await screen.findByRole('link', { name: /account settings/i }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument()
 
@@ -297,7 +300,7 @@ describe('AuthProvider authentication lifecycle', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Account' }))
     expect(
-      screen.getByRole('link', { name: /reader account/i }),
+      screen.getByRole('link', { name: /account settings/i }),
     ).toBeInTheDocument()
   })
 
@@ -446,6 +449,13 @@ describe('AuthProvider authentication lifecycle', () => {
 
   it('clears an expired session when a protected request returns 401', async () => {
     vi.spyOn(authApi, 'getCurrentUser').mockResolvedValue(readerProfile)
+    vi.spyOn(notificationsApi, 'count').mockResolvedValue(0)
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      results: [],
+      count: 0,
+      next: null,
+      previous: null,
+    })
     mockFetchSequence([
       { status: 401, body: { detail: 'Authentication credentials were not provided.' } },
     ])

@@ -75,6 +75,8 @@ export function toArticleCardData(entry: ArticleListEntry): ArticleCardData {
     access: {
       type: accessType,
     },
+    price: entry.price ?? null,
+    currency: entry.currency ?? 'KES',
   }
 }
 

@@ -118,6 +118,63 @@ class FinanceDashboardTests(TestCase):
         self.assertEqual(searched["count"], 1)
         self.assertEqual(searched["results"][0]["reference"], "CSV-2")
 
+    def test_financial_summary_and_dashboard_always_return_every_field(self):
+        self.client.force_login(self.owner)
+        summary = self.client.get("/api/v1/studio/financial-summary/")
+        self.assertEqual(summary.status_code, 200)
+        data = summary.json()
+        for key in ("memberships", "article_purchases", "products", "event_tickets"):
+            self.assertEqual(data["categories"][key], [])
+        self.assertEqual(data["pending"], [])
+        self.assertEqual(data["failed"], [])
+        self.assertEqual(data["refunds"], [])
+        self.assertEqual(data["organiser_settlements"], [])
+        self.assertIn("fees", data["notes"])
+        self.assertIn("customer_fee_surcharge", data["notes"])
+        dashboard = self.client.get("/api/v1/studio/finance/?range=30d").json()
+        for key in (
+            "range", "range_total", "range_refunds", "range_net", "range_pending",
+            "sources", "chart", "top_readers", "top_articles", "top_products",
+            "top_events", "cards", "operational",
+        ):
+            self.assertIn(key, dashboard)
+        self.assertIsInstance(dashboard["sources"], list)
+        self.assertEqual(len(dashboard["sources"]), 4)
+        self.assertIsInstance(dashboard["chart"], list)
+        self.assertIsInstance(dashboard["operational"]["upcoming_events"], list)
+
+    def test_old_style_null_details_do_not_break_finance(self):
+        T = PaymentTransaction.TransactionType
+        blank_reader = User.objects.create_user(
+            email="fin-null-reader@example.com",
+            password="Reader-pass-123!",
+            display_name="",
+        )
+        payment = PaymentTransaction.objects.create(
+            reader=blank_reader,
+            amount=Decimal("250.00"),
+            currency="KES",
+            transaction_type=T.PRODUCT_PURCHASE,
+            status=PaymentTransaction.Status.SUCCESSFUL,
+            internal_reference="NULL-1",
+            external_reference="NULL-1",
+            metadata={},
+            mismatch_reason={},
+        )
+        self.client.force_login(self.owner)
+        dashboard = self.client.get("/api/v1/studio/finance/?range=30d")
+        self.assertEqual(dashboard.status_code, 200)
+        top = dashboard.json()["top_readers"]
+        self.assertEqual(top[0]["name"], "")
+        self.assertEqual(top[0]["email"], blank_reader.email)
+        summary = self.client.get("/api/v1/studio/financial-summary/")
+        self.assertEqual(summary.status_code, 200)
+        listing = self.client.get("/api/v1/studio/finance/transactions/?range=30d")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.json()["count"], 1)
+        self.assertIn("Shop order", listing.json()["results"][0]["description"])
+        self.assertEqual(payment.mismatch_reason, {})
+
     def test_operational_numbers_and_top_lists(self):
         from apps.events.models import Event
         from apps.products.models import Order, Product, ShopSettings

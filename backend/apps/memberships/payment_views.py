@@ -25,6 +25,8 @@ from .paystack import (
     verify_paystack_webhook_signature,
     verify_paystack_transaction,
 )
+from apps.accounts.permissions import HasConfirmedUsername
+
 from .permissions import IsAuthenticatedReader
 from .services import (
     ArticlePurchaseAlreadyAccessible,
@@ -48,7 +50,6 @@ from .services import (
 
 class ProductOrderCheckoutSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=25, required=False, default=1)
     recipient_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     phone = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
@@ -58,13 +59,6 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
     region = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     postal_code = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     country = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -83,17 +77,9 @@ class ProductOrderCheckoutSerializer(serializers.Serializer):
 
 class EventTicketCheckoutSerializer(serializers.Serializer):
     ticket_type_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
     quantity = serializers.IntegerField(min_value=1, max_value=10, required=False, default=1)
     holder_name = serializers.CharField(max_length=150)
     holder_email = serializers.EmailField(max_length=254)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -116,19 +102,19 @@ class IsReaderAccount(IsAuthenticatedReader):
         )
 
 
+class IsConfirmedReaderAccount(IsReaderAccount, HasConfirmedUsername):
+    def has_permission(self, request, view):
+        return bool(
+            IsReaderAccount.has_permission(self, request, view)
+            and HasConfirmedUsername.has_permission(self, request, view)
+        )
+
+
 class MembershipPaymentInitializeSerializer(serializers.Serializer):
-    terms_accepted = serializers.BooleanField(required=True)
     plan_id = serializers.PrimaryKeyRelatedField(
         source="plan",
         queryset=MembershipPlan.objects.filter(is_active=True),
     )
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -161,14 +147,6 @@ class MembershipPaymentVerificationSerializer(serializers.Serializer):
 
 class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
     article_id = serializers.IntegerField(min_value=1)
-    terms_accepted = serializers.BooleanField(required=True)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -184,7 +162,7 @@ class ArticlePurchasePaymentInitializeSerializer(serializers.Serializer):
 
 
 class ArticlePurchasePaymentInitializeView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -349,6 +327,11 @@ class ArticlePurchasePaymentVerifyView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
             return self.activate(reference)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response(
+                {"status": "pending", "reference": reference},
+                status=status.HTTP_202_ACCEPTED,
+            )
         if payment.status != PaymentTransaction.Status.PENDING:
             return Response(
                 {"detail": "This payment is not available for verification."},
@@ -486,7 +469,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         except ArticlePurchasePaymentVerificationError:
-            mark_payment_mismatch(reference)
+            mark_payment_mismatch(reference, provider_verification)
             return Response(
                 {
                     "status": "verification_mismatch",
@@ -522,7 +505,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
 
 
 class MembershipPaymentInitializeView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -852,7 +835,7 @@ class MembershipPaymentVerifyView(APIView):
 
 
 class ProductOrderCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -911,10 +894,6 @@ class ProductOrderCheckoutView(APIView):
                         "product_id": order.product_id,
                         "product_name": order.product_name,
                         "product_type": order.product_type,
-                        "digital_delivery_url": (
-                            order.product.digital_delivery_url
-                            if order.product_type == "DIGITAL" else ""
-                        ),
                     },
                 }
             )
@@ -974,6 +953,8 @@ class ProductOrderVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate a product order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)
@@ -1013,16 +994,12 @@ class ProductOrderVerifyView(APIView):
                 "quantity": order.quantity,
                 "amount": str(order.amount),
                 "currency": order.currency,
-                "digital_delivery_url": (
-                    order.product.digital_delivery_url
-                    if order.product_type == "DIGITAL" else ""
-                ),
             },
         })
 
 
 class EventTicketCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -1129,6 +1106,8 @@ class EventTicketVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate event tickets."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)
@@ -1355,6 +1334,10 @@ def paystack_webhook(request):
         ProductPaymentVerificationError,
         process_verified_product_order,
     )
+    from apps.products.shop_services import (
+        ShopPaymentStateError,
+        ShopPaymentVerificationError,
+    )
 
     try:
         if is_membership_payment:
@@ -1370,6 +1353,7 @@ def paystack_webhook(request):
         MembershipPaymentStateError,
         ArticlePurchasePaymentStateError,
         ProductPaymentStateError,
+        ShopPaymentStateError,
         TicketPaymentStateError,
     ):
         return JsonResponse({"status": "ignored"})
@@ -1377,6 +1361,7 @@ def paystack_webhook(request):
         MembershipPaymentVerificationError,
         ArticlePurchasePaymentVerificationError,
         ProductPaymentVerificationError,
+        ShopPaymentVerificationError,
         TicketPaymentVerificationError,
     ):
         mark_payment_mismatch(reference, verified)
@@ -1579,14 +1564,6 @@ class ShopCheckoutSerializer(serializers.Serializer):
     items = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=50)
     customer = serializers.DictField(required=False, default=dict)
     fulfilment_method = serializers.CharField(required=False, default="COLLECTION")
-    terms_accepted = serializers.BooleanField(required=True)
-
-    def validate_terms_accepted(self, value):
-        if not value:
-            raise serializers.ValidationError(
-                "Please accept the no-refunds policy to continue."
-            )
-        return value
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
@@ -1599,7 +1576,7 @@ class ShopCheckoutSerializer(serializers.Serializer):
 
 
 class ShopCheckoutView(APIView):
-    permission_classes = (IsReaderAccount,)
+    permission_classes = (IsConfirmedReaderAccount,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment_initialize"
 
@@ -1694,6 +1671,8 @@ class ShopPaymentVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate a shop order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
+        if payment.status == PaymentTransaction.Status.MISMATCH:
+            return Response({"status": "pending", "reference": reference}, status=202)
         if payment.status == PaymentTransaction.Status.PENDING:
             try:
                 verified = verify_paystack_transaction(payment.external_reference)

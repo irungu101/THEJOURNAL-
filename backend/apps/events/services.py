@@ -133,7 +133,7 @@ def sync_event_entitlement(order, payment=None):
         content_type=content_type,
         object_id=order.event_id,
         starts_at=order.purchased_at or timezone.now(),
-        ends_at=order.event.end_at,
+        ends_at=order.event.effective_end_at,
     )
 
 
@@ -145,11 +145,13 @@ def _validate_sales(event, ticket_type, now):
         or not ticket_type.is_active
     ):
         raise TicketUnavailable
+    if event.has_ended(now):
+        raise TicketSalesClosed
+    if event.stop_sales_at_start and event.start_at <= now:
+        raise TicketSalesClosed
     if ticket_type.sales_start_at and ticket_type.sales_start_at > now:
         raise TicketSalesClosed
     if ticket_type.sales_end_at and ticket_type.sales_end_at <= now:
-        raise TicketSalesClosed
-    if event.start_at <= now or event.end_at <= now:
         raise TicketSalesClosed
 
 
@@ -170,6 +172,13 @@ def checkout_ticket(reader, ticket_type_id, quantity, holder_name, holder_email)
         raise TicketCheckoutError("Choose between 1 and 10 tickets.")
     if ticket_remaining(ticket_type, now) < quantity:
         raise TicketSoldOut
+    event_end = event.effective_end_at
+    if (
+        ticket_type.price > 0
+        and event_end is not None
+        and event_end <= now + timedelta(minutes=RESERVATION_MINUTES)
+    ):
+        raise TicketSalesClosed
 
     pending = event.ticket_orders.filter(
         reader=reader,
@@ -265,7 +274,10 @@ def fail_pending_ticket_order(payment_id):
     payment = PaymentTransaction.objects.select_for_update().get(pk=payment_id)
     if payment.transaction_type != PaymentTransaction.TransactionType.EVENT_TICKET:
         raise TicketPaymentStateError
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         payment.status = PaymentTransaction.Status.FAILED
         payment.save(update_fields=("status", "updated_at"))
         order = payment.related_ticket_order
@@ -347,22 +359,19 @@ def process_verified_event_ticket_order(reference, provider_verification=None, *
             expected_amount = amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
             raise TicketPaymentVerificationError from None
-        expected_email = payment.reader.email.strip().casefold()
         if (
             provider_verification.reference != payment.external_reference
             or provider_verification.amount != expected_amount
             or provider_verification.currency != payment.currency.strip().upper()
-            or (
-                provider_verification.customer_email is not None
-                and provider_verification.customer_email.strip().casefold()
-                != expected_email
-            )
         ):
             raise TicketPaymentVerificationError
     elif payment.status != PaymentTransaction.Status.SUCCESSFUL:
         raise TicketPaymentVerificationError
 
-    if payment.status == PaymentTransaction.Status.PENDING:
+    if payment.status in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+    ):
         fees = (
             Decimal(provider_verification.fees) / Decimal("100")
             if provider_verification.fees is not None

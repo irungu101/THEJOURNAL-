@@ -5,6 +5,7 @@ import QalaDeskWidget from '../components/common/QalaDeskWidget'
 import SiteFooter from '../components/common/SiteFooter'
 import SiteHeader from '../components/common/SiteHeader'
 import { ParticipationGateProvider } from '../features/auth/ParticipationGate'
+import { ReaderAccessProvider } from '../features/articles/ReaderAccessContext'
 import { SiteSettingsProvider } from '../features/site/SiteSettingsContext'
 import { installIdlePrefetch } from '../lib/routePrefetch'
 
@@ -13,17 +14,19 @@ function SiteLayout() {
 
   return (
     <SiteSettingsProvider>
-      <ParticipationGateProvider>
-        <QalaDeskWidget />
+      <ReaderAccessProvider>
+        <ParticipationGateProvider>
+          <QalaDeskWidget />
         <div className="site-shell">
           <AnnouncementBanner />
           <SiteHeader />
           <main className="page-main">
             <Outlet />
           </main>
-          <SiteFooter />
-        </div>
-      </ParticipationGateProvider>
+            <SiteFooter />
+          </div>
+        </ParticipationGateProvider>
+      </ReaderAccessProvider>
     </SiteSettingsProvider>
   )
 }

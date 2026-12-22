@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import PublicationManager, User
-from .models import Membership, MembershipPlan, PaymentTransaction
+from .models import Membership, MembershipPlan, PaymentAuditLog, PaymentTransaction
 from .paystack import PaystackTransportError, PaystackVerification
 
 
@@ -298,6 +298,112 @@ class StudioPaymentReconciliationTests(TestCase):
         )
         self.assertEqual(typed.status_code, 200)
         self.assertEqual(typed.json()["count"], 2)
+
+    def test_different_paystack_email_fulfils_payment(self):
+        payment = self.create_payment(internal_reference="MEM-other-email")
+        with patch(
+            "apps.memberships.studio_views.verify_paystack_transaction",
+            return_value=self.verification_for(
+                payment, customer_email="other-buyer@example.com"
+            ),
+        ):
+            response = self.reverify(payment.pk, user=self.manager)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["outcome"], "successful")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.SUCCESSFUL)
+        self.assertEqual(Membership.objects.filter(reader=self.reader).count(), 1)
+
+    def test_mismatch_reason_is_plain_and_recheck_fulfils_once(self):
+        payment = self.create_payment(internal_reference="MEM-held")
+        with patch(
+            "apps.memberships.studio_views.verify_paystack_transaction",
+            return_value=self.verification_for(payment, amount=100),
+        ):
+            first = self.reverify(payment.pk, user=self.manager)
+        self.assertEqual(first.json()["outcome"], "mismatch")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
+        reason = payment.mismatch_reason
+        self.assertEqual(reason["reason"], "amount_mismatch")
+        self.assertEqual(reason["expected_amount"], "500.00")
+        self.assertEqual(reason["received_amount"], "1.00")
+        self.assertEqual(reason["expected_currency"], "KES")
+        self.assertEqual(reason["received_currency"], "KES")
+        self.assertNotIn("customer_email", reason)
+        with patch(
+            "apps.memberships.studio_views.verify_paystack_transaction",
+            return_value=self.verification_for(payment),
+        ):
+            second = self.reverify(payment.pk, user=self.manager)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(second.json()["outcome"], "successful")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.SUCCESSFUL)
+        self.assertEqual(payment.mismatch_reason, {})
+        self.assertEqual(Membership.objects.filter(reader=self.reader).count(), 1)
+        with patch(
+            "apps.memberships.studio_views.verify_paystack_transaction"
+        ) as verify:
+            third = self.reverify(payment.pk, user=self.manager)
+        self.assertEqual(third.status_code, 409)
+        verify.assert_not_called()
+        self.assertEqual(Membership.objects.filter(reader=self.reader).count(), 1)
+
+    def test_manual_resolve_is_audited_and_idempotent(self):
+        payment = self.create_payment(
+            internal_reference="MEM-manual",
+            status=PaymentTransaction.Status.MISMATCH,
+            mismatch_reason={"reason": "amount_mismatch"},
+        )
+        url = reverse("studio:payment-resolve", kwargs={"pk": payment.pk})
+        self.client.force_login(self.manager)
+        headers = self.csrf_headers()
+        missing_reason = self.client.post(
+            url, "{}", content_type="application/json", **headers
+        )
+        self.assertEqual(missing_reason.status_code, 400)
+        response = self.client.post(
+            url,
+            {"reason": "Confirmed in Paystack dashboard"},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["outcome"], "successful")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.SUCCESSFUL)
+        self.assertEqual(Membership.objects.filter(reader=self.reader).count(), 1)
+        audit = PaymentAuditLog.objects.get(payment=payment)
+        self.assertEqual(audit.action, PaymentAuditLog.Action.MANUAL_RESOLVE)
+        self.assertEqual(audit.actor, self.manager)
+        self.assertEqual(audit.reason, "Confirmed in Paystack dashboard")
+        again = self.client.post(
+            url,
+            {"reason": "Checked twice"},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(again.status_code, 200, again.content)
+        self.assertEqual(Membership.objects.filter(reader=self.reader).count(), 1)
+        self.assertEqual(PaymentAuditLog.objects.filter(payment=payment).count(), 2)
+
+    def test_reader_cannot_manually_resolve_payment(self):
+        payment = self.create_payment(
+            internal_reference="MEM-manual-reader",
+            status=PaymentTransaction.Status.MISMATCH,
+        )
+        url = reverse("studio:payment-resolve", kwargs={"pk": payment.pk})
+        self.client.force_login(self.reader)
+        response = self.client.post(
+            url,
+            {"reason": "Trying"},
+            content_type="application/json",
+            **self.csrf_headers(),
+        )
+        self.assertEqual(response.status_code, 403)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
 
     def test_reverify_is_throttled(self):
         from rest_framework.throttling import ScopedRateThrottle

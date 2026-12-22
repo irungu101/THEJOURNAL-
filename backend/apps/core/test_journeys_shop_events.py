@@ -36,7 +36,7 @@ class ShopJourneyTests(CommerceBase):
             published_at=timezone.now(),
         )
 
-    def checkout(self, product=None, quantity=1, reader=None, terms_accepted=True):
+    def checkout(self, product=None, quantity=1, reader=None):
         product = product or self.product
         client = self.client
         if reader is not None:
@@ -46,7 +46,6 @@ class ShopJourneyTests(CommerceBase):
             "items": [{"product_id": product.pk, "quantity": quantity, "price": "1.00"}],
             "customer": {"full_name": "Reader One", "phone": "0712345678"},
             "fulfilment_method": "COLLECTION",
-            "terms_accepted": terms_accepted,
         }
         captured = {}
 
@@ -59,12 +58,8 @@ class ShopJourneyTests(CommerceBase):
             response = client.post(self.init_url, payload, content_type="application/json")
         return response, captured, client
 
-    def test_terms_required_and_server_totals_with_reservation(self):
+    def test_checkout_without_terms_flag_uses_server_totals_and_reservation(self):
         self.client.force_login(self.reader)
-        no_terms, _, _ = self.checkout(terms_accepted=False)
-        self.assertEqual(no_terms.status_code, 400)
-        self.assertFalse(Order.objects.exists())
-
         response, captured, _ = self.checkout()
         self.assertEqual(response.status_code, 200, response.content)
         reference = response.json()["reference"]
@@ -227,7 +222,7 @@ class EventJourneyTests(CommerceBase):
             content_type="application/json",
         )
 
-    def ticket_checkout(self, ticket_id, reader, quantity=1, terms_accepted=True):
+    def ticket_checkout(self, ticket_id, reader, quantity=1):
         client = Client()
         client.force_login(reader)
         payload = {
@@ -235,7 +230,6 @@ class EventJourneyTests(CommerceBase):
             "quantity": quantity,
             "holder_name": "Reader One",
             "holder_email": reader.email,
-            "terms_accepted": terms_accepted,
         }
         captured = {}
 
@@ -272,10 +266,6 @@ class EventJourneyTests(CommerceBase):
         self.assertEqual(one_left.status_code, 201, one_left.content)
         paid_id = paid.json()["id"]
         free_id = free.json()["id"]
-
-        # Terms required server-side.
-        no_terms, _ = self.ticket_checkout(paid_id, self.reader, terms_accepted=False)
-        self.assertEqual(no_terms.status_code, 400)
 
         # Paid flow: reservation, webhook, issued ticket code.
         response, captured = self.ticket_checkout(paid_id, self.reader, 1)

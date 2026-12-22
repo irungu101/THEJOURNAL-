@@ -32,7 +32,6 @@ function ArticleAccessPanel({
   const initializePayment = useInitializeArticlePurchase()
   const plansQuery = usePublicMembershipPlans()
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [creditBalance, setCreditBalance] = useState(0)
   const [creditError, setCreditError] = useState('')
   const [usingCredit, setUsingCredit] = useState(false)
@@ -84,10 +83,6 @@ function ArticleAccessPanel({
   async function handlePurchase() {
     if (user?.role !== 'READER') return
     setCheckoutError('')
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
 
     try {
       const initialization = await initializePayment.mutateAsync(articleId)
@@ -124,8 +119,8 @@ function ArticleAccessPanel({
         <LockKeyhole size={19} />
       </div>
       <span className="eyebrow">{planLabel}</span>
-      <h2 id="article-access-title">This article requires individual access</h2>
-      <p>Buy this article or get all-access to every paid story.</p>
+      <h2 id="article-access-title">Unlock this story</h2>
+      <p>Buy this story on its own, or get all-access to every paid story.</p>
       <div className="article-paywall-actions">
         {user?.role === 'READER' && creditBalance > 0 && (
           <button
@@ -134,27 +129,14 @@ function ArticleAccessPanel({
             onClick={() => void handleUseCredit()}
             type="button"
           >
-            {usingCredit ? 'Unlocking…' : `Use a credit (${creditBalance} available)`}
+            {usingCredit ? 'Unlocking…' : `Use a free article (${creditBalance} left)`}
           </button>
         )}
         {creditError && <p className="article-access-error" role="alert">{creditError}</p>}
         {user?.role === 'READER' && supportsArticlePurchase && price && (
-          <label className="checkout-terms-check">
-            <input
-              checked={termsAccepted}
-              onChange={(event) => setTermsAccepted(event.target.checked)}
-              type="checkbox"
-            />
-            <span>
-              All sales are final. See our{' '}
-              <Link to="/refund-policy">No Refunds policy</Link>.
-            </span>
-          </label>
-        )}
-        {user?.role === 'READER' && supportsArticlePurchase && price && (
           <button
             className="button button-primary"
-            disabled={initializePayment.isPending || !termsAccepted}
+            disabled={initializePayment.isPending}
             onClick={() => void handlePurchase()}
             type="button"
           >
@@ -163,6 +145,11 @@ function ArticleAccessPanel({
               : `Buy this article: ${articlePriceText} for ${articleDurationText}`}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
+        )}
+        {user?.role === 'READER' && supportsArticlePurchase && price && (
+          <p className="checkout-terms-note">
+            By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+          </p>
         )}
         {!user && (
           <Link

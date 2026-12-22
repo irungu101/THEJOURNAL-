@@ -163,18 +163,14 @@ class ArticlePurchaseJourneyTests(CommerceBase):
         self.assertFalse(paywalled["has_full_content_access"])
         self.assertNotIn("Secret paid ending.", json.dumps(paywalled["content"]))
 
-    def test_full_purchase_flow_terms_price_webhook_once_and_price_change(self):
+    def test_full_purchase_flow_price_webhook_once_and_price_change(self):
         self.client.force_login(self.reader)
-        no_terms = self.client.post(
-            self.init_url, {"article_id": self.article.id}, content_type="application/json"
-        )
-        self.assertEqual(no_terms.status_code, 400)
-        self.assertFalse(PaymentTransaction.objects.exists())
-
         initialized, captured = self.init_payment(
-            self.init_url, {"article_id": self.article.id, "terms_accepted": True}
+            self.init_url, {"article_id": self.article.id}
         )
         self.assertEqual(initialized.status_code, 200, initialized.content)
+        self.assertNotIn("refund", initialized.content.decode().lower())
+        self.assertNotIn("terms_accepted", initialized.json())
         reference = initialized.json()["reference"]
         self.assertEqual(captured["payload"]["amount"], "20000")
         self.assertEqual(captured["payload"]["currency"], "KES")

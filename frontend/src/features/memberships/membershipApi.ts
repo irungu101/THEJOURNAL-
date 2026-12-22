@@ -23,6 +23,7 @@ interface ReaderResponse {
   id: number
   email: string
   display_name: string
+  username?: string | null
 }
 
 interface MembershipPlanResponse {
@@ -79,6 +80,13 @@ interface CreatorPaymentTransactionResponse {
   status: CreatorPaymentTransaction['status']
   internal_reference: string
   external_reference: string | null
+  mismatch_reason?: {
+    reason?: string
+    expected_amount?: string
+    received_amount?: string | null
+    expected_currency?: string
+    received_currency?: string | null
+  } | null
   confirmed_at: string | null
   refunded_at: string | null
   created_at: string
@@ -176,6 +184,7 @@ function mapReader(reader: ReaderResponse) {
     id: reader.id,
     email: reader.email,
     displayName: reader.display_name,
+    username: reader.username ?? null,
   }
 }
 
@@ -322,6 +331,15 @@ function mapTransaction(
     status: transaction.status,
     internalReference: transaction.internal_reference,
     externalReference: transaction.external_reference,
+    mismatchReason: transaction.mismatch_reason
+      ? {
+          reason: transaction.mismatch_reason.reason,
+          expectedAmount: transaction.mismatch_reason.expected_amount,
+          receivedAmount: transaction.mismatch_reason.received_amount,
+          expectedCurrency: transaction.mismatch_reason.expected_currency,
+          receivedCurrency: transaction.mismatch_reason.received_currency,
+        }
+      : null,
     confirmedAt: transaction.confirmed_at,
     refundedAt: transaction.refunded_at,
     createdAt: transaction.created_at,
@@ -417,7 +435,7 @@ export const membershipApi = {
   ): Promise<MembershipPaymentInitialization> {
     const response = await postJson<MembershipPaymentInitializationResponse>(
       '/payments/membership/initialize/',
-      { plan_id: planId, terms_accepted: true },
+      { plan_id: planId },
     )
     return {
       authorizationUrl: response.authorization_url,
@@ -509,6 +527,9 @@ export const membershipApi = {
       `/memberships/creator/transactions/${buildQuery({
         status: filters.status,
         transaction_type: filters.transactionType,
+        search: filters.search,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
         page: filters.page,
         page_size: filters.pageSize,
       })}`,
@@ -523,6 +544,9 @@ export const membershipApi = {
       `/studio/payments/${buildQuery({
         status: filters.status,
         transaction_type: filters.transactionType,
+        search: filters.search,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
         page: filters.page,
         page_size: filters.pageSize,
       })}`,
@@ -530,11 +554,35 @@ export const membershipApi = {
     return mapPage(response, mapTransaction)
   },
 
+  getStudioPaymentsExportUrl(filters: TransactionFilters = {}): string {
+    return `/api/v1/studio/payments/export/${buildQuery({
+      status: filters.status,
+      transaction_type: filters.transactionType,
+      search: filters.search,
+      date_from: filters.dateFrom,
+      date_to: filters.dateTo,
+    })}`
+  },
+
   async reverifyStudioPayment(id: number): Promise<StudioPaymentReverifyResult> {
     const response = await postJson<{
       outcome: StudioPaymentReverifyResult['outcome']
       payment: CreatorPaymentTransactionResponse
     }>(`/studio/payments/${id}/reverify/`, {})
+    return {
+      outcome: response.outcome,
+      payment: mapTransaction(response.payment),
+    }
+  },
+
+  async resolveStudioPayment(
+    id: number,
+    reason: string,
+  ): Promise<StudioPaymentReverifyResult> {
+    const response = await postJson<{
+      outcome: StudioPaymentReverifyResult['outcome']
+      payment: CreatorPaymentTransactionResponse
+    }>(`/studio/payments/${id}/resolve/`, { reason })
     return {
       outcome: response.outcome,
       payment: mapTransaction(response.payment),

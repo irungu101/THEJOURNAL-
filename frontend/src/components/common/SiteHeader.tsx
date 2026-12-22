@@ -16,6 +16,7 @@ import { useAuth } from '../../features/auth/useAuth'
 import { communityApi } from '../../features/community/communityApi'
 import type { AuthUser } from '../../features/auth/authTypes'
 import { useSiteSettings } from '../../features/site/SiteSettingsContext'
+import { membershipApi } from '../../features/memberships/membershipApi'
 import { useCart } from '../../features/cart/CartContext'
 import { NotificationBell } from './NotificationBell'
 import { prefetchRoute } from '../../lib/routePrefetch'
@@ -25,10 +26,13 @@ const navigation = [
   { label: 'Articles', to: '/articles', flag: null },
   { label: 'Events', to: '/events', flag: 'events' },
   { label: 'Shop', to: '/products', flag: 'shop' },
-  { label: 'About', to: '/about', flag: null },
   { label: 'Community', to: '/community', flag: null },
-  { label: 'Offers', to: '/offers', flag: null },
   { label: 'Membership', to: '/membership', flag: null },
+] as const
+
+const secondaryNavigation = [
+  { label: 'About', to: '/about' },
+  { label: 'Offers', to: '/offers' },
 ] as const
 
 function accountRoleLabel(user: AuthUser): string {
@@ -60,7 +64,9 @@ function SiteHeader() {
     return true
   })
   const [communityUnread, setCommunityUnread] = useState(0)
+  const [passDaysLeft, setPassDaysLeft] = useState<number | null>(null)
   const { pathname } = useLocation()
+  const isShopRoute = /^\/(products|product|category|cart|checkout)(\/|$)/.test(pathname)
   const [logoutError, setLogoutError] = useState('')
   const isReaderProtectedRoute = [
     '/account',
@@ -171,6 +177,44 @@ function SiteHeader() {
     }
   }, [user, pathname])
 
+  useEffect(() => {
+    if (!user || user.role !== 'READER') {
+      setPassDaysLeft(null)
+      return
+    }
+    let active = true
+    membershipApi
+      .getReaderMemberships(1)
+      .then((page) => {
+        if (!active) return
+        const now = Date.now()
+        const activePass = page.results
+          .filter(
+            (item) =>
+              item.isCurrentlyActive &&
+              item.periodEnd &&
+              new Date(item.periodEnd).getTime() > now,
+          )
+          .sort(
+            (a, b) =>
+              new Date(b.periodEnd ?? 0).getTime() -
+              new Date(a.periodEnd ?? 0).getTime(),
+          )[0]
+        if (!activePass?.periodEnd) {
+          setPassDaysLeft(null)
+          return
+        }
+        const remainingMs = new Date(activePass.periodEnd).getTime() - now
+        setPassDaysLeft(Math.max(1, Math.ceil(remainingMs / 86_400_000)))
+      })
+      .catch(() => {
+        if (active) setPassDaysLeft(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [user, pathname])
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -233,7 +277,7 @@ function SiteHeader() {
 
         <div className="header-actions">
           <NotificationBell />
-          {siteSettings.shopEnabled && (
+          {siteSettings.shopEnabled && isShopRoute && (
             <Link
               aria-label={`Cart with ${itemCount} item${itemCount === 1 ? '' : 's'}`}
               className="header-cart-link"
@@ -301,13 +345,20 @@ function SiteHeader() {
                     <span>{user.email}</span>
                     <small>{roleLabel}</small>
                   </div>
-                  {user.isPublicationManager && (
-                    <Link onClick={closeOverlays} to="/studio">
-                      Studio
-                    </Link>
-                  )}
-                  <Link onClick={closeOverlays} to="/account">
-                    Reader account
+                  <Link onClick={closeOverlays} to="/account?tab=library">
+                    My library
+                  </Link>
+                  <Link onClick={closeOverlays} to="/account?tab=pass">
+                    My pass
+                  </Link>
+                  <Link onClick={closeOverlays} to="/account?tab=orders">
+                    My orders and tickets
+                  </Link>
+                  <Link onClick={closeOverlays} to="/account?tab=rewards">
+                    My rewards
+                  </Link>
+                  <Link onClick={closeOverlays} to="/account?tab=settings">
+                    Account settings
                   </Link>
                   <button
                     onClick={() => {
@@ -338,13 +389,23 @@ function SiteHeader() {
               Studio
             </Link>
           )}
-          <Link
-            className="button button-primary header-join"
-            onClick={closeOverlays}
-            to="/membership"
-          >
-            Become a member <ArrowRight size={14} aria-hidden="true" />
-          </Link>
+          {passDaysLeft !== null ? (
+            <Link
+              className="header-pass-link"
+              onClick={closeOverlays}
+              to="/account?tab=pass"
+            >
+              My pass <span>· {passDaysLeft} day{passDaysLeft === 1 ? '' : 's'} left</span>
+            </Link>
+          ) : (
+            <Link
+              className="button button-primary header-join"
+              onClick={closeOverlays}
+              to="/membership"
+            >
+              Become a member <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          )}
           <button
             className="menu-toggle"
             type="button"
@@ -426,6 +487,15 @@ function SiteHeader() {
             )}
           </NavLink>
         ))}
+        {secondaryNavigation.map((item) => (
+          <NavLink
+            key={item.to}
+            onClick={closeOverlays}
+            to={item.to}
+          >
+            {item.label}
+          </NavLink>
+        ))}
         {isLoading || (!user && authError) ? (
           <span aria-hidden="true" className="mobile-nav-placeholder" />
         ) : user ? (
@@ -470,13 +540,23 @@ function SiteHeader() {
             Log in
           </Link>
         )}
-        <Link
-          className="button button-mobile button-mobile-primary"
-          onClick={closeOverlays}
-          to="/membership"
-        >
-          Become a member <ArrowRight size={14} aria-hidden="true" />
-        </Link>
+        {passDaysLeft !== null ? (
+          <Link
+            className="button button-mobile button-mobile-primary"
+            onClick={closeOverlays}
+            to="/account?tab=pass"
+          >
+            My pass · {passDaysLeft} day{passDaysLeft === 1 ? '' : 's'} left
+          </Link>
+        ) : (
+          <Link
+            className="button button-mobile button-mobile-primary"
+            onClick={closeOverlays}
+            to="/membership"
+          >
+            Become a member <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        )}
       </nav>
       )}
     </header>

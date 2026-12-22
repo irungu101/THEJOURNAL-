@@ -23,6 +23,7 @@ interface TicketTypeResponse {
   currency: string
   quantity_available: number
   remaining_quantity?: number
+  sales_status?: string
   sales_start_at: string | null
   sales_end_at: string | null
   is_active: boolean
@@ -41,7 +42,10 @@ interface EventResponse {
   location: string
   delivery_mode: CreatorEvent['deliveryMode']
   start_at: string
-  end_at: string
+  end_at: string | null
+  effective_end_at?: string | null
+  stop_sales_at_start?: boolean
+  sales_status?: string
   timezone: string
   organizer_type?: EventOrganizerType
   organizer_name?: string
@@ -81,6 +85,7 @@ function toTicketType(ticket: TicketTypeResponse): EventTicketType {
     currency: ticket.currency,
     quantityAvailable: ticket.quantity_available,
     remainingQuantity: ticket.remaining_quantity ?? ticket.quantity_available,
+    salesStatus: ticket.sales_status,
     salesStartAt: ticket.sales_start_at,
     salesEndAt: ticket.sales_end_at,
     isActive: ticket.is_active,
@@ -102,6 +107,9 @@ function toCreatorEvent(event: EventResponse): CreatorEvent {
     deliveryMode: event.delivery_mode,
     startAt: event.start_at,
     endAt: event.end_at,
+    effectiveEndAt: event.effective_end_at ?? event.end_at,
+    stopSalesAtStart: Boolean(event.stop_sales_at_start),
+    salesStatus: event.sales_status,
     timezone: event.timezone,
     organizerType: event.organizer_type ?? 'CREATOR',
     organizerName: event.organizer_name ?? '',
@@ -127,6 +135,9 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     deliveryMode: event.delivery_mode,
     startAt: event.start_at,
     endAt: event.end_at,
+    effectiveEndAt: event.effective_end_at ?? event.end_at,
+    stopSalesAtStart: Boolean(event.stop_sales_at_start),
+    salesStatus: event.sales_status,
     timezone: event.timezone,
     organizerType: event.organizer_type ?? 'CREATOR',
     organizerName: event.organizer_name ?? '',
@@ -206,6 +217,7 @@ function toEventPayload(payload: Partial<EventPayload>): Record<string, unknown>
     deliveryMode: 'delivery_mode',
     startAt: 'start_at',
     endAt: 'end_at',
+    stopSalesAtStart: 'stop_sales_at_start',
     timezone: 'timezone',
     organizerType: 'organizer_type',
     organizerName: 'organizer_name',
@@ -352,7 +364,7 @@ export const eventApi = {
       authorization_url?: string
       reference: string
       order?: { id: number }
-    }>('/payments/event/initialize/', { ...payload, terms_accepted: true })
+    }>('/payments/event/initialize/', { ...payload } as Record<string, unknown>)
     return {
       status: response.status,
       free: response.free,

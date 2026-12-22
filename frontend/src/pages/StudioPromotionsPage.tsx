@@ -13,6 +13,16 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import {
+  ActionBar,
+  Button,
+  FormField,
+  Input,
+  RadioCards,
+  Select,
+  Switch,
+  Textarea,
+} from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import {
   useCreatePromotion,
@@ -222,192 +232,165 @@ function PromotionForm({
         </button>
       </header>
 
-      <p className="studio-promotion-form-note">
+      <p className="studio-form-hint">
         Promotions are creator-owned offers. Uploads and payment processing are not available here;
         use an existing image URL and a destination you control.
       </p>
 
-      {saveError && <p className="studio-promotion-error" role="alert">{saveError}</p>}
+      {saveError && <p className="studio-form-error" role="alert">{saveError}</p>}
 
-      <form className="studio-promotion-form" onSubmit={(event) => void submit(event)}>
-        <label className="studio-promotion-field">
-          <span>Title <b aria-hidden="true">*</b></span>
-          <input
-            autoFocus
-            maxLength={255}
-            onChange={(event) => setTitle(event.target.value)}
-            required
-            value={title}
-          />
-          {fieldErrors.title && <small className="studio-promotion-field-error">{fieldErrors.title}</small>}
-        </label>
+      <form className="studio-promotion-form studio-form-stack" noValidate onSubmit={(event) => void submit(event)}>
+        <div className="studio-form-grid">
+          <FormField error={fieldErrors.title} label="Title" required wide>
+            <Input
+              autoFocus
+              maxLength={255}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+              value={title}
+            />
+          </FormField>
 
-        <label className="studio-promotion-field">
-          <span>Slug <small>Optional; generated from the title if blank.</small></span>
-          <input
-            maxLength={255}
-            onChange={(event) => setSlug(event.target.value)}
-            pattern="[A-Za-z0-9_-]+"
-            value={slug}
-          />
-          {fieldErrors.slug && <small className="studio-promotion-field-error">{fieldErrors.slug}</small>}
-        </label>
-
-        <label className="studio-promotion-field">
-          <span>Promotion type</span>
-          <select
-            onChange={(event) => setPromotionType(event.target.value as PromotionType)}
-            value={promotionType}
+          <FormField
+            error={fieldErrors.slug}
+            hint="Optional; generated from the title if blank."
+            label="Slug"
           >
-            {promotionTypes.map((type) => (
-              <option key={type.value} value={type.value}>{type.label}</option>
-            ))}
-          </select>
-        </label>
+            <Input
+              maxLength={255}
+              onChange={(event) => setSlug(event.target.value)}
+              pattern="[A-Za-z0-9_-]+"
+              value={slug}
+            />
+          </FormField>
 
-        <label className="studio-promotion-field">
-          <span>Description</span>
-          <textarea
-            onChange={(event) => setDescription(event.target.value)}
-            rows={4}
-            value={description}
-          />
-        </label>
+          <FormField label="Promotion type">
+            <Select
+              onChange={(event) => setPromotionType(event.target.value as PromotionType)}
+              value={promotionType}
+            >
+              {promotionTypes.map((type) => (
+                <option key={type.value} value={type.value}>{type.label}</option>
+              ))}
+            </Select>
+          </FormField>
 
-        <label className="studio-promotion-field">
-          <span>Image URL</span>
-          <input
-            maxLength={2048}
-            onChange={(event) => setImageUrl(event.target.value)}
-            type="url"
-            value={imageUrl}
-          />
-          {fieldErrors.image_url && <small className="studio-promotion-field-error">{fieldErrors.image_url}</small>}
-          <small>Use a publicly accessible HTTP or HTTPS image URL.</small>
-        </label>
+          <FormField label="Description" wide>
+            <Textarea
+              onChange={(event) => setDescription(event.target.value)}
+              rows={4}
+              value={description}
+            />
+          </FormField>
+
+          <FormField
+            error={fieldErrors.image_url}
+            hint="Use a publicly accessible HTTP or HTTPS image URL."
+            label="Image URL"
+            wide
+          >
+            <Input
+              maxLength={2048}
+              onChange={(event) => setImageUrl(event.target.value)}
+              type="url"
+              value={imageUrl}
+            />
+          </FormField>
+        </div>
 
         <fieldset className="studio-promotion-fieldset">
           <legend>Destination</legend>
-          <div className="studio-promotion-destination-kind">
-            <label>
-              <input
-                checked={destinationKind === 'internal'}
-                onChange={() => setDestinationKind('internal')}
-                type="radio"
-              />
-              Internal publication path
-            </label>
-            <label>
-              <input
-                checked={destinationKind === 'external'}
-                onChange={() => setDestinationKind('external')}
-                type="radio"
-              />
-              External website
-            </label>
-          </div>
+          <RadioCards
+            legend="Destination type"
+            name="destination-kind"
+            onChange={(value) => setDestinationKind(value as 'internal' | 'external')}
+            options={[
+              { value: 'internal', label: 'Internal publication path' },
+              { value: 'external', label: 'External website' },
+            ]}
+            value={destinationKind}
+          />
           {destinationKind === 'internal' ? (
-            <label className="studio-promotion-field">
-              <span>Internal path</span>
-              <input
+            <FormField error={fieldErrors.destination_path} label="Internal path">
+              <Input
                 maxLength={2048}
                 onChange={(event) => setDestinationPath(event.target.value)}
                 placeholder="/about"
                 value={destinationPath}
               />
-              {fieldErrors.destination_path && <small className="studio-promotion-field-error">{fieldErrors.destination_path}</small>}
-            </label>
+            </FormField>
           ) : (
-            <label className="studio-promotion-field">
-              <span>External URL</span>
-              <input
+            <FormField error={fieldErrors.destination_url} label="External URL">
+              <Input
                 maxLength={2048}
                 onChange={(event) => setDestinationUrl(event.target.value)}
                 placeholder="https://example.com/offer"
                 type="url"
                 value={destinationUrl}
               />
-              {fieldErrors.destination_url && <small className="studio-promotion-field-error">{fieldErrors.destination_url}</small>}
-            </label>
+            </FormField>
           )}
-          {fieldErrors.destination && <small className="studio-promotion-field-error">{fieldErrors.destination}</small>}
+          {fieldErrors.destination && <span className="studio-form-field-error">{fieldErrors.destination}</span>}
         </fieldset>
 
         <fieldset className="studio-promotion-fieldset">
           <legend>Price (optional)</legend>
-          <div className="studio-promotion-price-fields">
-            <label className="studio-promotion-field">
-              <span>Amount</span>
-              <input
+          <div className="studio-form-grid">
+            <FormField error={fieldErrors.price} label="Amount">
+              <Input
                 min="0"
                 onChange={(event) => setPrice(event.target.value)}
                 step="0.01"
                 type="number"
                 value={price}
               />
-              {fieldErrors.price && <small className="studio-promotion-field-error">{fieldErrors.price}</small>}
-            </label>
-            <label className="studio-promotion-field">
-              <span>Currency</span>
-              <input
+            </FormField>
+            <FormField error={fieldErrors.currency} label="Currency">
+              <Input
                 maxLength={3}
                 onChange={(event) => setCurrency(event.target.value)}
                 value={currency}
               />
-              {fieldErrors.currency && <small className="studio-promotion-field-error">{fieldErrors.currency}</small>}
-            </label>
+            </FormField>
           </div>
-          <small>Listing a price does not process payments.</small>
+          <small className="studio-form-hint">Listing a price does not process payments.</small>
         </fieldset>
 
-        <label className="studio-promotion-field">
-          <span>Publication status</span>
-          <select
+        <FormField label="Publication status">
+          <Select
             onChange={(event) => setStatus(event.target.value as PromotionStatus)}
             value={status}
           >
             {Object.entries(statusLabels).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </FormField>
 
         <fieldset className="studio-promotion-fieldset">
           <legend>Public placements</legend>
-          <div className="studio-promotion-placements">
-            <label>
-              <input
-                checked={isFeatured}
-                onChange={(event) => setIsFeatured(event.target.checked)}
-                type="checkbox"
-              />
-              Featured promotion
-            </label>
-            <label>
-              <input
-                checked={showOnHomepage}
-                onChange={(event) => setShowOnHomepage(event.target.checked)}
-                type="checkbox"
-              />
-              Homepage cards
-            </label>
-            <label>
-              <input
-                checked={showOnOffers}
-                onChange={(event) => setShowOnOffers(event.target.checked)}
-                type="checkbox"
-              />
-              Offers page
-            </label>
-          </div>
-          {fieldErrors.placements && <small className="studio-promotion-field-error">{fieldErrors.placements}</small>}
-          {fieldErrors.show_on_offers && <small className="studio-promotion-field-error">{fieldErrors.show_on_offers}</small>}
+          <Switch
+            checked={isFeatured}
+            label="Featured promotion"
+            onChange={setIsFeatured}
+          />
+          <Switch
+            checked={showOnHomepage}
+            label="Homepage cards"
+            onChange={setShowOnHomepage}
+          />
+          <Switch
+            checked={showOnOffers}
+            label="Offers page"
+            onChange={setShowOnOffers}
+          />
+          {fieldErrors.placements && <small className="studio-form-field-error">{fieldErrors.placements}</small>}
+          {fieldErrors.show_on_offers && <small className="studio-form-field-error">{fieldErrors.show_on_offers}</small>}
         </fieldset>
 
-        <div className="studio-promotion-date-fields">
-          <label className="studio-promotion-field">
-            <span>Start date <small>Optional</small></span>
-            <input
+        <div className="studio-form-grid">
+          <FormField error={fieldErrors.start_at} hint="Optional" label="Start date">
+            <Input
               min={minimumStart}
               onChange={(event) => {
                 const next = event.target.value
@@ -424,11 +407,9 @@ function PromotionForm({
               type="datetime-local"
               value={startAt}
             />
-            {fieldErrors.start_at && <small className="studio-promotion-field-error">{fieldErrors.start_at}</small>}
-          </label>
-          <label className="studio-promotion-field">
-            <span>End date <small>Optional</small></span>
-            <input
+          </FormField>
+          <FormField error={fieldErrors.end_at} hint="Optional" label="End date">
+            <Input
               min={
                 startAt
                   ? toLocalDateTime(
@@ -442,24 +423,17 @@ function PromotionForm({
               type="datetime-local"
               value={endAt}
             />
-            {fieldErrors.end_at && <small className="studio-promotion-field-error">{fieldErrors.end_at}</small>}
-          </label>
+          </FormField>
         </div>
 
-        <div className="studio-promotion-form-actions">
-          <button
-            className="studio-promotion-secondary"
-            disabled={isSaving}
-            onClick={onCancel}
-            type="button"
-          >
+        <ActionBar>
+          <Button disabled={isSaving} onClick={onCancel} variant="secondary">
             Cancel
-          </button>
-          <button className="studio-promotion-primary" disabled={isSaving} type="submit">
-            {isSaving && <LoaderCircle aria-hidden="true" className="studio-promotion-spin" size={16} />}
+          </Button>
+          <Button loading={isSaving} type="submit">
             {isSaving ? 'Saving…' : initialPromotion ? 'Save changes' : 'Create promotion'}
-          </button>
-        </div>
+          </Button>
+        </ActionBar>
       </form>
     </section>
   )

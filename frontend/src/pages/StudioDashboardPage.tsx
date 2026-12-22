@@ -1,13 +1,17 @@
 import {
   ArrowRight,
   BookOpen,
+  Check,
   FileText,
   Gift,
   RefreshCw,
   Users,
 } from 'lucide-react'
+import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { AuthContext } from '../features/auth/auth-context'
+import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import { useStudioDashboard } from '../features/studio/studioQueries'
 import {
   formatMembershipAmount,
@@ -46,23 +50,170 @@ function RevenueRows({
   )
 }
 
+const CHECKLIST_DISMISSED_KEY = 'studio.gettingStarted.dismissed'
+
+function nairobiGreeting() {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      hour12: false,
+      timeZone: 'Africa/Nairobi',
+    }).format(new Date()),
+  )
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
 function StudioDashboardPage() {
   const dashboardQuery = useStudioDashboard()
   const dashboard = dashboardQuery.data
+  const auth = useContext(AuthContext)
+  const user = auth?.user ?? null
+  const [bannerUrl, setBannerUrl] = useState('')
+  const [checklistDismissed, setChecklistDismissed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    siteSettingsApi
+      .getStudio()
+      .then((value) => {
+        if (active) setBannerUrl(value.studio_banner_url || '')
+      })
+      .catch(() => undefined)
+    try {
+      if (window.localStorage.getItem(CHECKLIST_DISMISSED_KEY) === '1') {
+        setChecklistDismissed(true)
+      }
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+    return () => {
+      active = false
+    }
+  }, [])
+
+  function dismissChecklist() {
+    setChecklistDismissed(true)
+    try {
+      window.localStorage.setItem(CHECKLIST_DISMISSED_KEY, '1')
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+  }
+
+  const ownerName = user?.displayName || user?.username || 'there'
+  const summaryExtra = dashboard?.summaryExtra
+  const revenueToday = summaryExtra?.revenueToday ?? '0'
+  const ordersToPrepare = summaryExtra?.ordersToPrepare ?? 0
+  const reportsToReview = summaryExtra?.openCommunityReports ?? 0
+  const checklistItems = dashboard
+    ? [
+        {
+          label: 'Write your first article',
+          to: '/studio/articles/new',
+          done: dashboard.summary.publishedArticles > 0,
+        },
+        {
+          label: 'Set your membership prices',
+          to: '/studio/memberships',
+          done: Boolean(summaryExtra?.hasMembershipPlans),
+        },
+        {
+          label: 'Add a product',
+          to: '/studio/products/new',
+          done: Boolean(summaryExtra?.hasProducts),
+        },
+        {
+          label: 'Create an event',
+          to: '/studio/events/new',
+          done: Boolean(summaryExtra?.hasEvents),
+        },
+        {
+          label: 'Invite readers',
+          to: '/studio/readers',
+          done: dashboard.summary.registeredReaders > 0,
+        },
+      ]
+    : []
+  const checklistDone = checklistItems.filter((item) => item.done).length
+  const showChecklist =
+    checklistItems.length > 0 && !checklistDismissed && checklistDone < checklistItems.length
 
   return (
     <section
       aria-labelledby="studio-page-title"
       className="studio-section-page studio-dashboard-page"
     >
-      <header className="studio-page-heading">
-        <span className="studio-eyebrow">Publication workspace</span>
-        <h1 id="studio-page-title">Studio overview</h1>
-        <p>
-          A current view of publication operations, based on records stored by
-          the platform.
-        </p>
-      </header>
+      <div className={`studio-hero${bannerUrl ? ' has-image' : ''}`}>
+        {bannerUrl && (
+          <img
+            alt="Studio banner"
+            className="studio-hero-image"
+            loading="lazy"
+            src={bannerUrl}
+          />
+        )}
+        <div className="studio-hero-overlay" aria-hidden="true" />
+        <div className="studio-hero-content">
+          <p className="studio-hero-eyebrow">Studio overview</p>
+          <h1 id="studio-page-title">
+            {nairobiGreeting()}, {ownerName}
+          </h1>
+          <p className="studio-hero-summary">
+            Today: {formatMembershipAmount(String(revenueToday || '0'), 'KES')} earned,{' '}
+            {plural(ordersToPrepare, 'order', 'orders')} to prepare,{' '}
+            {plural(reportsToReview, 'report', 'reports')} to review
+          </p>
+          <div className="studio-hero-actions">
+            <Link className="studio-hero-button is-primary" to="/studio/articles/new">
+              Write an article
+            </Link>
+            <Link className="studio-hero-button" to="/studio/products/new">
+              Add a product
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {showChecklist && (
+        <section aria-labelledby="studio-getting-started-title" className="studio-getting-started">
+          <header className="studio-dashboard-panel-heading">
+            <div>
+              <span className="studio-eyebrow">
+                {checklistDone} of {checklistItems.length} done
+              </span>
+              <h2 id="studio-getting-started-title">Getting started</h2>
+            </div>
+            <button
+              className="studio-dashboard-link"
+              onClick={dismissChecklist}
+              type="button"
+            >
+              Dismiss
+            </button>
+          </header>
+          <ul className="studio-getting-started-list">
+            {checklistItems.map((item) => (
+              <li className={item.done ? 'is-done' : ''} key={item.to}>
+                <Link to={item.to}>
+                  <span aria-hidden="true" className="studio-getting-started-tick">
+                    {item.done ? <Check size={14} /> : null}
+                  </span>
+                  <span>{item.label}</span>
+                  <span className="studio-getting-started-state">
+                    {item.done ? 'Done' : 'Open'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {dashboardQuery.isPending && (
         <div className="studio-dashboard-state" role="status">
@@ -211,7 +362,7 @@ function StudioDashboardPage() {
               </div>
             </div>
             <p className="studio-dashboard-footnote">
-              Totals include successful, unrefunded transactions confirmed
+              Totals include successful transactions confirmed
               during this period. Amounts are shown separately by currency.
             </p>
           </section>

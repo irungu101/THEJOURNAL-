@@ -36,6 +36,7 @@ class AccountJourneyTests(TestCase):
     def register(self, client=None, **overrides):
         payload = {
             "display_name": "Journey Reader",
+            "username": "journey_reader",
             "email": "journey@example.com",
             "password": "Reader-password-123!",
             "password_confirmation": "Reader-password-123!",
@@ -63,19 +64,25 @@ class AccountJourneyTests(TestCase):
         self.assertEqual(duplicate.status_code, 400)
         self.assertIn("already exists", str(duplicate.json()).lower())
 
-        weak = self.register(email="weak@example.com", password="123", password_confirmation="123")
+        weak = self.register(
+            email="weak@example.com",
+            username="weak_reader",
+            password="123",
+            password_confirmation="123",
+        )
         self.assertEqual(weak.status_code, 400)
         self.assertIn("password", weak.json())
 
         mismatch = self.register(
             email="mismatch@example.com",
+            username="mismatch_reader",
             password="Reader-password-123!",
             password_confirmation="Different-password-123!",
         )
         self.assertEqual(mismatch.status_code, 400)
         self.assertIn("do not match", str(mismatch.json()).lower())
 
-        bad = self.register(email="not-an-email", display_name="")
+        bad = self.register(email="not-an-email", display_name="", username="bad_reader")
         self.assertEqual(bad.status_code, 400)
         self.assertIn("email", bad.json())
         self.assertIn("display_name", bad.json())
@@ -211,6 +218,7 @@ class AccountJourneyTests(TestCase):
             reverse("accounts:register"),
             {
                 "display_name": "Journey Reader",
+                "username": "journey_reader",
                 "email": "journey@example.com",
                 "password": "Reader-password-123!",
                 "password_confirmation": "Reader-password-123!",

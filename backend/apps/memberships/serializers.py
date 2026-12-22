@@ -13,7 +13,7 @@ from .models import (
 class StudioReaderSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
-        fields = ("id", "email", "display_name")
+        fields = ("id", "email", "display_name", "username")
         read_only_fields = fields
 
 
@@ -168,6 +168,7 @@ class CreatorPaymentTransactionSerializer(ReaderPaymentTransactionSerializer):
         fields = ReaderPaymentTransactionSerializer.Meta.fields + (
             "external_reference",
             "metadata",
+            "mismatch_reason",
             "reader",
         )
         read_only_fields = fields

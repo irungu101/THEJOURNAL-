@@ -1,41 +1,35 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowRight,
-  Check,
-  Flag,
+  ChevronDown,
   LockKeyhole,
   MessageCircle,
+  MoreHorizontal,
   Pin,
   RefreshCw,
   Send,
+  Smile,
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
-import {
-  REACTION_EMOJIS,
-  communityApi,
-} from '../features/community/communityApi'
-import type {
-  CommunityChannel,
-  CommunityMessage,
-} from '../features/community/communityApi'
-import {
-  communityQueryKeys,
-  useCommunityChannels,
-  useCommunityStatus,
-} from '../features/community/communityQueries'
+import { REACTION_EMOJIS, communityApi } from '../features/community/communityApi'
+import type { CommunityChannel, CommunityMessage } from '../features/community/communityApi'
+import { communityQueryKeys, useCommunityChannels, useCommunityStatus } from '../features/community/communityQueries'
 import { usePageMeta } from '../hooks/usePageMeta'
-import './CommunityPage.css'
 import { communityExtras } from '../features/community/communityExtras'
 import type { CommunityThemeSettings } from '../features/community/communityExtras'
-import { CommunityPolls } from '../features/community/CommunityPolls'
+import CommunityManageSheet from './CommunityManageSheet'
+import './CommunityPage.css'
+
+const QUICK_EMOJIS = ['😊', '😂', '❤️', '🙏', '👍', '👏', '🔥', '🎉']
+const WELCOME_SEEN_KEY = 'journal-community-welcome-seen'
 
 function nairobiTime(value: string): string {
   const date = new Date(value)
@@ -59,11 +53,53 @@ function nairobiDate(value: string): string {
   }).format(date)
 }
 
+function nairobiDayKey(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Nairobi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+function dayLabel(value: string): string {
+  const key = nairobiDayKey(value)
+  const now = new Date()
+  const todayKey = nairobiDayKey(now.toISOString())
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  const yesterdayKey = nairobiDayKey(yesterday.toISOString())
+  if (key === todayKey) return 'Today'
+  if (key === yesterdayKey) return 'Yesterday'
+  const date = new Date(value)
+  return new Intl.DateTimeFormat('en-KE', {
+    timeZone: 'Africa/Nairobi',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
+}
+
 function errorText(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.status > 0 && error.status < 500 && error.message) {
     return error.message
   }
   return fallback
+}
+
+function renderBody(body: string): ReactNode {
+  const parts = body.split(/(https?:\/\/[^\s<]+)/g)
+  return parts.map((part, index) => {
+    if (/^https?:\/\//.test(part)) {
+      return (
+        <a href={part} key={index} rel="noopener noreferrer nofollow" target="_blank">
+          {part}
+        </a>
+      )
+    }
+    return <span key={index}>{part}</span>
+  })
 }
 
 interface ReplyTarget {
@@ -86,16 +122,13 @@ function useChannelMessages(slug: string, enabled: boolean) {
   const quietSinceRef = useRef(Date.now())
   const scrollToBottomRef = useRef<() => void>(() => undefined)
 
-  const updateMessages = useCallback(
-    (updater: (current: CommunityMessage[]) => CommunityMessage[]) => {
-      setMessages((current) => {
-        const next = updater(current)
-        messagesRef.current = next
-        return next
-      })
-    },
-    [],
-  )
+  const updateMessages = useCallback((updater: (current: CommunityMessage[]) => CommunityMessage[]) => {
+    setMessages((current) => {
+      const next = updater(current)
+      messagesRef.current = next
+      return next
+    })
+  }, [])
 
   const lastRealId = useCallback(() => {
     const real = [...messagesRef.current].reverse().find((message) => message.id > 0)
@@ -121,13 +154,9 @@ function useChannelMessages(slug: string, enabled: boolean) {
         updateMessages(() => page.results)
         setPinned(page.pinned)
         setHasMore(page.has_more)
-        if (page.results.length > 0) {
-          scrollToBottomRef.current()
-        }
+        if (page.results.length > 0) scrollToBottomRef.current()
         const highest = page.results[page.results.length - 1]?.id
-        if (highest) {
-          void communityApi.markRead(slug, highest).catch(() => undefined)
-        }
+        if (highest) void communityApi.markRead(slug, highest).catch(() => undefined)
       } catch (loadError) {
         if (!cancelled) {
           setError(errorText(loadError, 'The community could not be loaded. Please try again.'))
@@ -220,25 +249,23 @@ function useChannelMessages(slug: string, enabled: boolean) {
   }
 }
 
-function LockedPanel({
-  reason,
-  passExpiresAt,
-}: {
-  reason: string
-  passExpiresAt: string | null
-}) {
+function LockedPanel({ reason, passExpiresAt }: { reason: string; passExpiresAt: string | null }) {
   const title =
     reason === 'expired'
       ? 'Your pass has ended.'
       : reason === 'removed'
         ? 'Your community access is paused.'
-        : 'The community is for members.'
+        : reason === 'muted'
+          ? 'You are muted for now.'
+          : 'The community is for members.'
   const body =
     reason === 'expired'
       ? 'Renew to rejoin the community. Your history is kept and returns when you renew.'
       : reason === 'removed'
         ? 'The creator has removed this account from the community. Contact the creator if you think this is a mistake.'
-        : 'Get a membership pass to join the conversation, read announcements and message the creator.'
+        : reason === 'muted'
+          ? 'You can read the conversation. Posting returns when your mute ends.'
+          : 'Get a membership pass to join the conversation, read announcements and message the creator.'
 
   return (
     <section className="community-locked" aria-labelledby="community-locked-title">
@@ -248,14 +275,12 @@ function LockedPanel({
       <h2 id="community-locked-title">{title}</h2>
       <p>{body}</p>
       {passExpiresAt && reason === 'expired' && (
-        <p className="community-locked-note">
-          Your last pass ended on {nairobiDate(passExpiresAt)}.
-        </p>
+        <p className="community-locked-note">Your last pass ended on {nairobiDate(passExpiresAt)}.</p>
       )}
       <div className="community-locked-actions">
-        {reason !== 'removed' && (
+        {reason !== 'removed' && reason !== 'muted' && (
           <Link className="button button-primary" to="/membership">
-            {reason === 'expired' ? 'Renew your pass' : 'Get a membership pass'}
+            {reason === 'expired' ? 'Renew your pass' : 'Join with a pass'}
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
         )}
@@ -267,124 +292,159 @@ function LockedPanel({
   )
 }
 
-function GuidelinesCard({ onAccept, saving }: { onAccept: () => void; saving: boolean }) {
-  return (
-    <aside className="community-guidelines" aria-labelledby="community-guidelines-title">
-      <h2 id="community-guidelines-title">A few simple guidelines</h2>
-      <ul>
-        <li>Be respectful. Disagree with ideas, not with people.</li>
-        <li>No spam, and no repeated messages.</li>
-        <li>Do not share paid content outside the publication.</li>
-      </ul>
-      <button
-        className="button button-primary"
-        disabled={saving}
-        onClick={onAccept}
-        type="button"
-      >
-        <Check size={15} aria-hidden="true" />
-        {saving ? 'Saving…' : 'I agree. Let me in.'}
-      </button>
-    </aside>
-  )
-}
-
-function MessageRow({
+function MessageBubble({
   message,
+  grouped,
   isManager,
+  menuOpen,
+  reactionPickerOpen,
+  onToggleMenu,
+  onToggleReactionPicker,
   onReply,
   onReact,
   onDelete,
   onReport,
-  onPin,
+  onHighlight,
+  onDoubleTap,
 }: {
   message: CommunityMessage
+  grouped: boolean
   isManager: boolean
-  onReply: (message: CommunityMessage) => void
-  onReact: (message: CommunityMessage, emoji: string) => void
-  onDelete: (message: CommunityMessage) => void
-  onReport: (message: CommunityMessage) => void
-  onPin: (message: CommunityMessage, pin: boolean) => void
+  menuOpen: boolean
+  reactionPickerOpen: boolean
+  onToggleMenu: () => void
+  onToggleReactionPicker: () => void
+  onReply: () => void
+  onReact: (emoji: string) => void
+  onDelete: () => void
+  onReport: () => void
+  onHighlight: () => void
+  onDoubleTap: () => void
 }) {
   const removed = Boolean(message.deleted_at)
-  const authorName = message.author?.display_name || 'Member'
+  const authorName = message.author?.username || message.author?.display_name || 'Member'
+  const roleLabel = message.author?.is_creator
+    ? 'Creator'
+    : message.author?.is_moderator
+      ? 'Moderator'
+      : null
+  const heart = message.reactions.find((item) => item.emoji === '❤️')
+  const otherReactions = message.reactions.filter((item) => item.emoji !== '❤️')
+
   return (
     <article
-      className={`community-message${message.is_own ? ' is-own' : ''}${removed ? ' is-removed' : ''}`}
+      className={`community-message${message.is_own ? ' is-own' : ''}${removed ? ' is-removed' : ''}${grouped ? ' is-grouped' : ''}`}
       data-testid="community-message"
+      onDoubleClick={() => {
+        if (!removed && message.id > 0) onDoubleTap()
+      }}
     >
-      <span className="community-avatar" aria-hidden="true">
-        {authorName.charAt(0).toUpperCase()}
-      </span>
-      <div className="community-message-main">
-        <header className="community-message-meta">
-          <strong>{authorName}</strong>
-          {message.author?.is_creator && (
-            <span className="community-creator-badge">Creator</span>
+      {!grouped && (
+        <span className="community-avatar" aria-hidden="true">
+          {authorName.charAt(0).toUpperCase()}
+        </span>
+      )}
+      {grouped && <span className="community-avatar-spacer" aria-hidden="true" />}
+      <div className="community-bubble-wrap">
+        <div className="community-bubble">
+          {!grouped && (
+            <header className="community-message-meta">
+              <strong>@{authorName}</strong>
+              {roleLabel && <span className="community-role-label">{roleLabel}</span>}
+            </header>
           )}
-          <time dateTime={message.created_at}>{nairobiTime(message.created_at)}</time>
-          {message.pending && <span className="community-pending">Sending…</span>}
-        </header>
-        {message.reply_to_body && (
-          <p className="community-reply-quote">
-            Replying to: {message.reply_to_body}
-          </p>
-        )}
-        <p className="community-message-body">{message.body}</p>
-        {!removed && message.id > 0 && (
-          <footer className="community-message-actions">
-            <div className="community-reactions" aria-label="Reactions">
-              {REACTION_EMOJIS.map((emoji) => {
-                const reaction = message.reactions.find((item) => item.emoji === emoji)
-                return (
-                  <button
-                    aria-label={`React with ${emoji}`}
-                    aria-pressed={Boolean(reaction?.reacted)}
-                    className={`community-reaction${reaction?.reacted ? ' is-active' : ''}`}
-                    key={emoji}
-                    onClick={() => onReact(message, emoji)}
-                    type="button"
-                  >
-                    <span aria-hidden="true">{emoji}</span>
-                    {reaction && reaction.count > 0 && <span>{reaction.count}</span>}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="community-message-tools">
-              <button onClick={() => onReply(message)} type="button">
-                Reply
-              </button>
-              {message.is_own && (
-                <button onClick={() => onDelete(message)} type="button">
-                  <Trash2 size={13} aria-hidden="true" /> Delete
-                </button>
-              )}
-              {!message.is_own && (
-                <button onClick={() => onReport(message)} type="button">
-                  <Flag size={13} aria-hidden="true" /> Report
-                </button>
-              )}
-              {isManager && (
-                <>
-                  <button onClick={() => onPin(message, !message.pinned)} type="button">
-                    <Pin size={13} aria-hidden="true" />
-                    {message.pinned ? 'Unpin' : 'Pin'}
-                  </button>
-                  {!message.is_own && (
-                    <button onClick={() => onDelete(message)} type="button">
-                      <Trash2 size={13} aria-hidden="true" /> Remove
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
+          {message.reply_to_body && (
+            <p className="community-reply-quote">Replying to: {message.reply_to_body}</p>
+          )}
+          <p className="community-message-body">{removed ? 'message removed' : renderBody(message.body)}</p>
+          <footer className="community-bubble-meta">
+            {message.pending && <span className="community-pending">Sending…</span>}
+            <time dateTime={message.created_at}>{nairobiTime(message.created_at)}</time>
           </footer>
+        </div>
+
+        {!removed && message.id > 0 && (
+          <>
+            <button
+              aria-label="Message menu"
+              aria-expanded={menuOpen}
+              className="community-bubble-more"
+              onClick={onToggleMenu}
+              type="button"
+            >
+              <MoreHorizontal size={16} aria-hidden="true" />
+            </button>
+            <div className="community-reactions" aria-label="Reactions">
+              <button
+                aria-label="React with a heart"
+                aria-pressed={Boolean(heart?.reacted)}
+                className={`community-reaction${heart?.reacted ? ' is-active' : ''}`}
+                onClick={() => onReact('❤️')}
+                type="button"
+              >
+                ❤️{heart && heart.count > 0 ? ` ${heart.count}` : ''}
+              </button>
+              {otherReactions.map((reaction) => (
+                <button
+                  aria-label={`React with ${reaction.emoji}`}
+                  aria-pressed={reaction.reacted}
+                  className={`community-reaction${reaction.reacted ? ' is-active' : ''}`}
+                  key={reaction.emoji}
+                  onClick={() => onReact(reaction.emoji)}
+                  type="button"
+                >
+                  {reaction.emoji} {reaction.count}
+                </button>
+              ))}
+              <button
+                aria-label="More reactions"
+                aria-expanded={reactionPickerOpen}
+                className="community-reaction-add"
+                onClick={onToggleReactionPicker}
+                type="button"
+              >
+                <Smile size={13} aria-hidden="true" />
+              </button>
+            </div>
+            {reactionPickerOpen && (
+              <div className="community-reaction-picker" role="menu" aria-label="Choose a reaction">
+                {REACTION_EMOJIS.map((emoji) => (
+                  <button key={emoji} onClick={() => onReact(emoji)} role="menuitem" type="button">
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+            {menuOpen && (
+              <div className="community-message-menu" role="menu" aria-label="Message actions">
+                <button onClick={onReply} role="menuitem" type="button">Reply</button>
+                {message.is_own && (
+                  <button onClick={onDelete} role="menuitem" type="button">
+                    <Trash2 size={13} aria-hidden="true" /> Delete
+                  </button>
+                )}
+                {!message.is_own && (
+                  <button onClick={onReport} role="menuitem" type="button">Report</button>
+                )}
+                {isManager && (
+                  <>
+                    <button onClick={onHighlight} role="menuitem" type="button">
+                      <Pin size={13} aria-hidden="true" />
+                      {message.pinned ? 'Remove highlight' : 'Highlight'}
+                    </button>
+                    {!message.is_own && (
+                      <button onClick={onDelete} role="menuitem" type="button">
+                        <Trash2 size={13} aria-hidden="true" /> Remove message
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
         )}
         {message.failed && (
-          <p className="community-message-failed" role="alert">
-            Message not sent.
-          </p>
+          <p className="community-message-failed" role="alert">Message not sent.</p>
         )}
       </div>
     </article>
@@ -399,14 +459,22 @@ function CommunityPage() {
   const { isLoading: authLoading, user } = useAuth()
   const queryClient = useQueryClient()
   const [themeSettings, setThemeSettings] = useState<CommunityThemeSettings | null>(null)
-  const [mentionResults, setMentionResults] = useState<Array<{ id: number; display_name: string }>>([])
+  const [mentionResults, setMentionResults] = useState<Array<{ id: number; username?: string; display_name: string }>>([])
   const [mentionIds, setMentionIds] = useState<number[]>([])
   const [searchParams, setSearchParams] = useSearchParams()
   const statusQuery = useCommunityStatus(Boolean(user))
   const status = statusQuery.data
   const isMember = Boolean(status?.isMember)
+  const isOwner = Boolean(user?.isPlatformOwner || user?.isPrimaryOwner)
   const channelsQuery = useCommunityChannels(Boolean(user && isMember))
   const channels: CommunityChannel[] = channelsQuery.data ?? []
+
+  const [manageOpen, setManageOpen] = useState(false)
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null)
+  const [reactionPickerId, setReactionPickerId] = useState<number | null>(null)
+  const [keyboardOffset, setKeyboardOffset] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -418,6 +486,22 @@ function CommunityPage() {
       .catch(() => {})
     return () => {
       active = false
+    }
+  }, [])
+
+  // Keep the composer above the mobile keyboard.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    function update() {
+      const offset = Math.max(0, window.innerHeight - viewport!.height - viewport!.offsetTop)
+      setKeyboardOffset(offset > 80 ? offset : 0)
+    }
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
     }
   }, [])
 
@@ -447,11 +531,25 @@ function CommunityPage() {
   const [sending, setSending] = useState(false)
   const [composerError, setComposerError] = useState('')
   const [notice, setNotice] = useState('')
-  const [accepting, setAccepting] = useState(false)
   const [showNewButton, setShowNewButton] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const nearBottomRef = useRef(true)
   const previousCountRef = useRef(0)
+
+  const welcomeText = themeSettings?.welcome_message?.trim() ?? ''
+  const showWelcome = Boolean(welcomeText) && !welcomeDismissed
+
+  useEffect(() => {
+    if (!welcomeText) return
+    let seen = ''
+    try {
+      seen = window.localStorage.getItem(WELCOME_SEEN_KEY) ?? ''
+    } catch {
+      seen = ''
+    }
+    setWelcomeDismissed(seen === welcomeText)
+  }, [welcomeText])
 
   const scrollToBottom = useCallback(() => {
     const node = listRef.current
@@ -467,13 +565,17 @@ function CommunityPage() {
   }, [scrollToBottom, scrollToBottomRef])
 
   useEffect(() => {
+    const node = textareaRef.current
+    if (!node) return
+    node.style.height = 'auto'
+    node.style.height = `${Math.min(node.scrollHeight, 140)}px`
+  }, [draft])
+
+  useEffect(() => {
     const count = messages.filter((message) => message.id > 0).length
     if (count > previousCountRef.current && previousCountRef.current > 0) {
-      if (nearBottomRef.current) {
-        scrollToBottom()
-      } else {
-        setShowNewButton(true)
-      }
+      if (nearBottomRef.current) scrollToBottom()
+      else setShowNewButton(true)
     }
     previousCountRef.current = count
   }, [messages, scrollToBottom])
@@ -481,6 +583,9 @@ function CommunityPage() {
   useEffect(() => {
     setReplyTarget(null)
     setComposerError('')
+    setOpenMenuId(null)
+    setReactionPickerId(null)
+    setEmojiPickerOpen(false)
     previousCountRef.current = 0
   }, [activeSlug])
 
@@ -489,6 +594,8 @@ function CommunityPage() {
     const timer = setTimeout(() => setNotice(''), 3000)
     return () => clearTimeout(timer)
   }, [notice])
+
+  const orderedMessages = useMemo(() => messages, [messages])
 
   function handleScroll() {
     const node = listRef.current
@@ -502,16 +609,12 @@ function CommunityPage() {
     setSearchParams({ channel: slug }, { replace: true })
   }
 
-  async function acceptGuidelines() {
-    setAccepting(true)
+  function dismissWelcome() {
+    setWelcomeDismissed(true)
     try {
-      await communityApi.acceptGuidelines()
-      await statusQuery.refetch()
-      setNotice('Welcome to the community.')
-    } catch (acceptError) {
-      setNotice(errorText(acceptError, 'Could not save your acceptance. Please try again.'))
-    } finally {
-      setAccepting(false)
+      if (welcomeText) window.localStorage.setItem(WELCOME_SEEN_KEY, welcomeText)
+    } catch {
+      // Storage can be unavailable in private mode; dismissing still works.
     }
   }
 
@@ -528,12 +631,19 @@ function CommunityPage() {
       .catch(() => setMentionResults([]))
   }
 
-  function insertMention(member: { id: number; display_name: string }) {
+  function insertMention(member: { id: number; username?: string; display_name: string }) {
+    const handle = member.username || member.display_name
     setDraft((current) =>
-      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${member.display_name} `),
+      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${handle} `),
     )
     setMentionIds((current) => (current.includes(member.id) ? current : [...current, member.id]))
     setMentionResults([])
+  }
+
+  function insertEmoji(emoji: string) {
+    setDraft((current) => `${current}${emoji}`)
+    setEmojiPickerOpen(false)
+    textareaRef.current?.focus()
   }
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
@@ -551,8 +661,8 @@ function CommunityPage() {
       channel: activeChannel.id,
       author: {
         id: user?.id ?? 0,
-        email: user?.email ?? '',
-        display_name: user?.displayName || user?.email || 'You',
+        username: user?.username || user?.displayName || 'You',
+        display_name: user?.username || user?.displayName || 'You',
         is_creator: Boolean(user?.isPublicationManager),
       },
       body,
@@ -573,6 +683,7 @@ function CommunityPage() {
     setReplyTarget(null)
     setMentionIds([])
     setMentionResults([])
+    setEmojiPickerOpen(false)
     setSending(true)
     scrollToBottom()
     try {
@@ -582,9 +693,7 @@ function CommunityPage() {
         sentReply?.id,
         ...(sentMentions.length ? [sentMentions] : []),
       )
-      updateMessages((current) =>
-        current.map((message) => (message.id === tempId ? saved : message)),
-      )
+      updateMessages((current) => current.map((message) => (message.id === tempId ? saved : message)))
       void queryClient.invalidateQueries({ queryKey: communityQueryKeys.channels })
     } catch (sendError) {
       updateMessages((current) =>
@@ -592,9 +701,7 @@ function CommunityPage() {
           message.id === tempId ? { ...message, pending: false, failed: true } : message,
         ),
       )
-      setComposerError(
-        errorText(sendError, 'Your message could not be sent. Please try again.'),
-      )
+      setComposerError(errorText(sendError, 'Your message could not be sent. Please try again.'))
     } finally {
       setSending(false)
     }
@@ -602,6 +709,7 @@ function CommunityPage() {
 
   async function handleReact(message: CommunityMessage, emoji: string) {
     if (message.id <= 0) return
+    setReactionPickerId(null)
     const existing = message.reactions.find((item) => item.emoji === emoji)
     const reacted = Boolean(existing?.reacted)
     updateMessages((current) =>
@@ -618,9 +726,7 @@ function CommunityPage() {
               : reaction,
           )
           .filter((reaction) => reaction.count > 0)
-        if (!existing && !reacted) {
-          reactions.push({ emoji, count: 1, reacted: true })
-        }
+        if (!existing && !reacted) reactions.push({ emoji, count: 1, reacted: true })
         return { ...item, reactions }
       }),
     )
@@ -633,15 +739,11 @@ function CommunityPage() {
 
   async function handleDelete(message: CommunityMessage) {
     if (message.id <= 0) return
+    setOpenMenuId(null)
     if (!window.confirm('Remove this message? It will show as “message removed”.')) return
     try {
-      if (message.is_own && !status?.isManager) {
-        await communityApi.deleteMessage(message.id)
-      } else if (status?.isManager && !message.is_own) {
-        await communityApi.moderate('delete', message.id)
-      } else {
-        await communityApi.deleteMessage(message.id)
-      }
+      if (status?.isManager && !message.is_own) await communityApi.moderate('delete', message.id)
+      else await communityApi.deleteMessage(message.id)
       updateMessages((current) =>
         current.map((item) =>
           item.id === message.id
@@ -656,6 +758,7 @@ function CommunityPage() {
 
   async function handleReport(message: CommunityMessage) {
     if (message.id <= 0) return
+    setOpenMenuId(null)
     try {
       await communityApi.reportMessage(message.id, 'Reported from the community')
       setNotice('Thank you. The creator will review this message.')
@@ -664,20 +767,30 @@ function CommunityPage() {
     }
   }
 
-  async function handlePin(message: CommunityMessage, pin: boolean) {
+  async function handleHighlight(message: CommunityMessage) {
     if (message.id <= 0) return
+    setOpenMenuId(null)
+    const nextPinned = !message.pinned
     try {
-      await communityApi.moderate(pin ? 'pin' : 'unpin', message.id)
+      await communityApi.moderate(nextPinned ? 'pin' : 'unpin', message.id)
       updateMessages((current) =>
-        current.map((item) =>
-          item.id === message.id ? { ...item, pinned: pin, is_pinned: pin } : item,
-        ),
+        current.map((item) => (item.id === message.id ? { ...item, pinned: nextPinned, is_pinned: nextPinned } : item)),
       )
-      // Refresh pinned strip from server on next channel load.
+      setNotice(nextPinned ? 'Message highlighted at the top of this channel.' : 'Highlight removed.')
     } catch (pinError) {
       setNotice(errorText(pinError, 'The message could not be updated.'))
     }
   }
+
+  const pageStyle = themeSettings
+    ? ({
+        '--community-accent': themeSettings.theme.accent,
+        '--community-bg': themeSettings.theme.background,
+        '--community-surface': themeSettings.theme.surface,
+        '--community-text': themeSettings.theme.text,
+        '--community-keyboard-offset': `${keyboardOffset}px`,
+      } as CSSProperties)
+    : ({ '--community-keyboard-offset': `${keyboardOffset}px` } as CSSProperties)
 
   if (authLoading) {
     return (
@@ -694,14 +807,11 @@ function CommunityPage() {
 
   if (!user) {
     return (
-      <section className="community-page section-wrap" style={themeSettings ? ({ '--community-accent': themeSettings.theme.accent, '--community-bg': themeSettings.theme.background, '--community-surface': themeSettings.theme.surface, '--community-text': themeSettings.theme.text } as CSSProperties) : undefined}>
+      <section className="community-page section-wrap" style={pageStyle}>
         <header className="community-hero">
           <span className="eyebrow">Members’ community</span>
           <h1>A quiet room for members.</h1>
-          <p>
-            Announcements, conversation and a direct line to the creator. Open
-            to readers with an active membership pass.
-          </p>
+          <p>Announcements, conversation and a direct line to the creator. Open to readers with an active membership pass.</p>
         </header>
         <section className="community-locked" aria-labelledby="community-locked-title">
           <span className="community-locked-icon" aria-hidden="true">
@@ -713,9 +823,7 @@ function CommunityPage() {
             <Link className="button button-primary" to="/login?next=%2Fcommunity">
               Log in <ArrowRight size={15} aria-hidden="true" />
             </Link>
-            <Link className="button button-outline" to="/membership">
-              See membership
-            </Link>
+            <Link className="button button-outline" to="/membership">See membership</Link>
           </div>
         </section>
       </section>
@@ -723,15 +831,7 @@ function CommunityPage() {
   }
 
   return (
-    <section className="community-page section-wrap" style={themeSettings ? ({ '--community-accent': themeSettings.theme.accent, '--community-bg': themeSettings.theme.background, '--community-surface': themeSettings.theme.surface, '--community-text': themeSettings.theme.text } as CSSProperties) : undefined}>
-      <header className="community-hero">
-        <span className="eyebrow">Members’ community</span>
-        <h1>Welcome to the room.</h1>
-        <p>
-          Be respectful, keep it useful, and enjoy the conversation.
-        </p>
-      </header>
-
+    <section className="community-page section-wrap" style={pageStyle}>
       {statusQuery.isPending && (
         <div className="community-skeleton" role="status">
           <span />
@@ -744,11 +844,7 @@ function CommunityPage() {
       {statusQuery.isError && (
         <div className="community-error" role="alert">
           <p>{errorText(statusQuery.error, 'The community is temporarily unavailable.')}</p>
-          <button
-            className="button button-outline"
-            onClick={() => void statusQuery.refetch()}
-            type="button"
-          >
+          <button className="button button-outline" onClick={() => void statusQuery.refetch()} type="button">
             <RefreshCw size={15} aria-hidden="true" /> Try again
           </button>
         </div>
@@ -759,33 +855,56 @@ function CommunityPage() {
       )}
 
       {status && isMember && (
-        <>
-          {!status.guidelinesAccepted && (
-            <GuidelinesCard onAccept={() => void acceptGuidelines()} saving={accepting} />
-          )}
-          {status.muted && !status.isManager && (
-            <p className="community-notice" role="status">
-              You are muted{status.mutedUntil ? ` until ${nairobiDate(status.mutedUntil)}` : ''}.
-              You can read messages, but posting is paused.
-            </p>
-          )}
-          {notice && (
-            <p className="community-notice" role="status">
-              {notice}
-            </p>
-          )}
+        <div className="community-chat">
+          <header className="community-chat-header">
+            <div className="community-chat-title">
+              <span className="community-chat-emoji" aria-hidden="true">{themeSettings?.emoji || '💬'}</span>
+              <div>
+                <h1>{themeSettings?.name || 'Community'}</h1>
+                {themeSettings?.tagline && <p>{themeSettings.tagline}</p>}
+              </div>
+            </div>
+            <div className="community-header-actions">
+              <label className="community-channel-switcher">
+                <span className="sr-only">Channel</span>
+                <select
+                  aria-label="Channel"
+                  onChange={(event) => chooseChannel(event.target.value)}
+                  value={activeSlug}
+                >
+                  {channels.map((channel) => (
+                    <option key={channel.id} value={channel.slug}>
+                      {channel.kind === 'direct' ? 'Message the creator' : channel.name}
+                      {channel.unreadCount > 0 ? ` (${channel.unreadCount})` : ''}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} aria-hidden="true" />
+              </label>
+              {status.isManager && (
+                <button
+                  aria-label="Community menu"
+                  className="community-icon-button"
+                  onClick={() => setManageOpen(true)}
+                  type="button"
+                >
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </header>
 
-          <div className="community-layout">
-            <nav aria-label="Community channels" className="community-tabs">
+          <div className="community-chat-body">
+            <nav aria-label="Community channels" className="community-channel-list">
               {channels.map((channel) => (
                 <button
                   aria-current={channel.slug === activeSlug ? 'page' : undefined}
-                  className={`community-tab${channel.slug === activeSlug ? ' is-active' : ''}`}
+                  className={`community-channel-item${channel.slug === activeSlug ? ' is-active' : ''}`}
                   key={channel.id}
                   onClick={() => chooseChannel(channel.slug)}
                   type="button"
                 >
-                  <span>{channel.name}</span>
+                  <span>{channel.kind === 'direct' ? '✉️' : channel.emoji || '#'} {channel.kind === 'direct' ? 'Message the creator' : channel.name}</span>
                   {channel.unreadCount > 0 && (
                     <span className="community-unread">
                       {channel.unreadCount}
@@ -799,25 +918,31 @@ function CommunityPage() {
             <div className="community-panel" aria-live="polite">
               {pinned.length > 0 && (
                 <div className="community-pinned">
-                  <h2>
-                    <Pin size={14} aria-hidden="true" /> Pinned
-                  </h2>
+                  <h2><Pin size={14} aria-hidden="true" /> Highlighted</h2>
                   {pinned.map((message) => (
                     <p key={message.id}>
-                      <strong>{message.author?.display_name || 'Creator'}:</strong>{' '}
+                      <strong>{message.author?.username || message.author?.display_name || 'Creator'}:</strong>{' '}
                       {message.body}
                     </p>
                   ))}
                 </div>
               )}
+              {status.muted && !status.isManager && (
+                <p className="community-notice" role="status">
+                  You are muted{status.mutedUntil ? ` until ${nairobiDate(status.mutedUntil)}` : ''}. You can read messages, but posting is paused.
+                </p>
+              )}
+              {notice && <p className="community-notice" role="status">{notice}</p>}
+              {showWelcome && (
+                <aside className="community-welcome" aria-label="Welcome message">
+                  <p>{welcomeText}</p>
+                  <button aria-label="Dismiss welcome message" onClick={dismissWelcome} type="button">
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </aside>
+              )}
 
-              <div
-                aria-label="Messages"
-                className="community-messages"
-                onScroll={handleScroll}
-                ref={listRef}
-                role="log"
-              >
+              <div aria-label="Messages" className="community-messages" onScroll={handleScroll} ref={listRef} role="log">
                 {loading && (
                   <div className="community-skeleton" role="status">
                     <span />
@@ -829,21 +954,13 @@ function CommunityPage() {
                 {error && (
                   <div className="community-error" role="alert">
                     <p>{error}</p>
-                    <button
-                      className="button button-outline"
-                      onClick={() => chooseChannel(activeSlug)}
-                      type="button"
-                    >
+                    <button className="button button-outline" onClick={() => chooseChannel(activeSlug)} type="button">
                       Try again
                     </button>
                   </div>
                 )}
                 {!loading && !error && hasMore && (
-                  <button
-                    className="community-load-earlier"
-                    onClick={() => void loadEarlier()}
-                    type="button"
-                  >
+                  <button className="community-load-earlier" onClick={() => void loadEarlier()} type="button">
                     Load earlier messages
                   </button>
                 )}
@@ -858,114 +975,134 @@ function CommunityPage() {
                     </p>
                   </div>
                 )}
-                {messages.map((message) => (
-                  <MessageRow
-                    isManager={status.isManager}
-                    key={message.id}
-                    message={message}
-                    onDelete={(item) => void handleDelete(item)}
-                    onPin={(item, pin) => void handlePin(item, pin)}
-                    onReact={(item, emoji) => void handleReact(item, emoji)}
-                    onReply={(item) =>
-                      setReplyTarget({
-                        id: item.id,
-                        body: item.body.slice(0, 120),
-                        author: item.author?.display_name || 'Member',
-                      })
-                    }
-                    onReport={(item) => void handleReport(item)}
-                  />
-                ))}
+                {orderedMessages.map((message, index) => {
+                  const previous = orderedMessages[index - 1]
+                  const separator = !previous || nairobiDayKey(previous.created_at) !== nairobiDayKey(message.created_at)
+                  const grouped =
+                    Boolean(previous) &&
+                    !separator &&
+                    previous?.author?.id === message.author?.id &&
+                    previous?.reply_to_body === message.reply_to_body &&
+                    Math.abs(new Date(message.created_at).getTime() - new Date(previous.created_at).getTime()) < 5 * 60 * 1000
+                  return (
+                    <div key={message.id}>
+                      {separator && <div className="community-day-separator"><span>{dayLabel(message.created_at)}</span></div>}
+                      <MessageBubble
+                        grouped={grouped}
+                        isManager={Boolean(status.isManager)}
+                        menuOpen={openMenuId === message.id}
+                        message={message}
+                        onDelete={() => void handleDelete(message)}
+                        onDoubleTap={() => void handleReact(message, '❤️')}
+                        onHighlight={() => void handleHighlight(message)}
+                        onReact={(emoji) => void handleReact(message, emoji)}
+                        onReply={() => {
+                          setOpenMenuId(null)
+                          setReplyTarget({
+                            id: message.id,
+                            body: message.body.slice(0, 120),
+                            author: message.author?.username || message.author?.display_name || 'Member',
+                          })
+                          textareaRef.current?.focus()
+                        }}
+                        onReport={() => void handleReport(message)}
+                        onToggleMenu={() => {
+                          setReactionPickerId(null)
+                          setOpenMenuId(openMenuId === message.id ? null : message.id)
+                        }}
+                        onToggleReactionPicker={() => {
+                          setOpenMenuId(null)
+                          setReactionPickerId(reactionPickerId === message.id ? null : message.id)
+                        }}
+                        reactionPickerOpen={reactionPickerId === message.id}
+                      />
+                    </div>
+                  )
+                })}
               </div>
 
               {showNewButton && unseenCount > 0 && (
-                <button
-                  className="community-new-button"
-                  onClick={scrollToBottom}
-                  type="button"
-                >
-                  <ArrowDown size={14} aria-hidden="true" /> {unseenCount} new message
-                  {unseenCount === 1 ? '' : 's'}
+                <button className="community-new-button" onClick={scrollToBottom} type="button">
+                  <ArrowDown size={14} aria-hidden="true" /> {unseenCount} new message{unseenCount === 1 ? '' : 's'}
                 </button>
               )}
 
-              <CommunityPolls canCreate={Boolean(status.isManager)} slug={activeSlug} />
               <form className="community-composer" onSubmit={(event) => void handleSend(event)}>
                 {replyTarget && (
                   <div className="community-reply-preview">
-                    <span>
-                      Replying to {replyTarget.author}: {replyTarget.body}
-                    </span>
-                    <button
-                      aria-label="Cancel reply"
-                      onClick={() => setReplyTarget(null)}
-                      type="button"
-                    >
+                    <span>Replying to {replyTarget.author}: {replyTarget.body}</span>
+                    <button aria-label="Cancel reply" onClick={() => setReplyTarget(null)} type="button">
                       <X size={14} aria-hidden="true" />
                     </button>
                   </div>
                 )}
-                {composerError && (
-                  <p className="community-composer-error" role="alert">
-                    {composerError}
-                  </p>
-                )}
+                {composerError && <p className="community-composer-error" role="alert">{composerError}</p>}
                 {status.muted && !status.isManager ? (
-                  <p className="community-composer-locked">
-                    You are muted. You can read the conversation but cannot post right now.
-                  </p>
+                  <p className="community-composer-locked">You are muted. You can read the conversation but cannot post right now.</p>
                 ) : activeChannel?.ownerOnlyPost && !status.isManager ? (
-                  <p className="community-composer-locked">
-                    Only the creator can post in this channel.
-                  </p>
+                  <p className="community-composer-locked">Only the creator and moderators can post in this channel.</p>
                 ) : (
                   <>
-                  {mentionResults.length > 0 && (
-                    <div aria-label="Mention suggestions" className="community-mentions" role="listbox">
-                      {mentionResults.map((member) => (
-                        <button
-                          key={member.id}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => insertMention(member)}
-                          role="option"
-                          type="button"
-                        >
-                          @{member.display_name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="community-composer-row">
-                    <label className="sr-only" htmlFor="community-composer-input">
-                      Write a message
-                    </label>
-                    <textarea
-                      id="community-composer-input"
-                      maxLength={1000}
-                      onChange={(event) => handleDraftChange(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.shiftKey) {
-                          event.preventDefault()
-                          const form = event.currentTarget.form
-                          if (form && !sending && draft.trim()) {
-                            form.requestSubmit()
+                    {mentionResults.length > 0 && (
+                      <div aria-label="Mention suggestions" className="community-mentions" role="listbox">
+                        {mentionResults.map((member) => (
+                          <button
+                            key={member.id}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => insertMention(member)}
+                            role="option"
+                            type="button"
+                          >
+                            @{member.username || member.display_name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {emojiPickerOpen && (
+                      <div aria-label="Emoji" className="community-emoji-picker" role="menu">
+                        {QUICK_EMOJIS.map((emoji) => (
+                          <button key={emoji} onClick={() => insertEmoji(emoji)} role="menuitem" type="button">
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="community-composer-row">
+                      <button
+                        aria-label="Add emoji"
+                        aria-expanded={emojiPickerOpen}
+                        className="community-emoji-button"
+                        onClick={() => setEmojiPickerOpen((open) => !open)}
+                        type="button"
+                      >
+                        <Smile size={19} aria-hidden="true" />
+                      </button>
+                      <label className="sr-only" htmlFor="community-composer-input">Write a message</label>
+                      <textarea
+                        id="community-composer-input"
+                        maxLength={1000}
+                        onChange={(event) => handleDraftChange(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault()
+                            const form = event.currentTarget.form
+                            if (form && !sending && draft.trim()) form.requestSubmit()
                           }
-                        }
-                      }}
-                      placeholder="Write a message…"
-                      rows={1}
-                      value={draft}
-                    />
-                    <button
-                      aria-label="Send message"
-                      className="button button-primary community-send"
-                      disabled={sending || !draft.trim()}
-                      type="submit"
-                    >
-                      <Send size={16} aria-hidden="true" />
-                      <span>Send</span>
-                    </button>
-                  </div>
+                        }}
+                        placeholder="Write a message…"
+                        ref={textareaRef}
+                        rows={1}
+                        value={draft}
+                      />
+                      <button
+                        aria-label="Send message"
+                        className="button button-primary community-send"
+                        disabled={sending || !draft.trim()}
+                        type="submit"
+                      >
+                        <Send size={17} aria-hidden="true" />
+                      </button>
+                    </div>
                   </>
                 )}
                 <p className="community-composer-hint">
@@ -974,7 +1111,11 @@ function CommunityPage() {
               </form>
             </div>
           </div>
-        </>
+        </div>
+      )}
+
+      {status?.isManager && (
+        <CommunityManageSheet isOwner={isOwner} onClose={() => setManageOpen(false)} open={manageOpen} />
       )}
     </section>
   )

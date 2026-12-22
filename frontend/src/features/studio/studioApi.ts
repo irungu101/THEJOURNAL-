@@ -17,6 +17,7 @@ import type {
 interface ReaderResponse {
   id: number
   email: string
+  username?: string
   display_name: string
   created_at: string
   is_active: boolean
@@ -129,6 +130,9 @@ interface DashboardResponse {
     new_readers_this_month: number
     revenue_today?: string
     orders_to_prepare?: number
+    has_membership_plans?: boolean
+    has_products?: boolean
+    has_events?: boolean
   }
   needs_attention?: Array<{
     kind: string
@@ -180,6 +184,7 @@ function mapReader(reader: ReaderResponse): StudioReader {
   return {
     id: reader.id,
     email: reader.email,
+    username: reader.username ?? '',
     displayName: reader.display_name,
     createdAt: reader.created_at,
     isActive: reader.is_active,
@@ -282,6 +287,9 @@ export const studioApi = {
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
           revenueToday: response.summary_extra.revenue_today,
           ordersToPrepare: response.summary_extra.orders_to_prepare,
+          hasMembershipPlans: response.summary_extra.has_membership_plans,
+          hasProducts: response.summary_extra.has_products,
+          hasEvents: response.summary_extra.has_events,
           needsAttention: response.needs_attention?.map((row) => ({
             kind: row.kind,
             label: row.label,

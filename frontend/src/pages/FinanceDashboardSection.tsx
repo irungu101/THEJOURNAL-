@@ -160,8 +160,24 @@ export default function FinanceDashboardSection() {
   if (search) csvQuery.set('search', search)
   const csvHref = `/api/v1/studio/finance/transactions/?${csvQuery.toString()}`
 
-  const chart = dashboard?.chart ?? []
-  const chartMax = Math.max(1, ...chart.map((point) => Number(point.amount) || 0))
+  const chart = Array.isArray(dashboard?.chart) ? dashboard.chart : []
+  const chartMax = Math.max(1, ...chart.map((point) => Number(point?.amount) || 0))
+  const sources = Array.isArray(dashboard?.sources) ? dashboard.sources : []
+  const topArticles = Array.isArray(dashboard?.top_articles) ? dashboard.top_articles : []
+  const topProducts = Array.isArray(dashboard?.top_products) ? dashboard.top_products : []
+  const topEvents = Array.isArray(dashboard?.top_events) ? dashboard.top_events : []
+  const topReaders = Array.isArray(dashboard?.top_readers) ? dashboard.top_readers : []
+  const operational = dashboard?.operational ?? {
+    orders_awaiting_collection: 0,
+    payments_needing_attention: 0,
+    low_stock_products: 0,
+    upcoming_events: [],
+    value_given_away: '0.00',
+    has_data: false,
+  }
+  const upcomingEvents = Array.isArray(operational.upcoming_events)
+    ? operational.upcoming_events
+    : []
 
   return (
     <section aria-labelledby="finance-dashboard-title" className="finance-dashboard">
@@ -199,11 +215,11 @@ export default function FinanceDashboardSection() {
           <FinanceCards cards={dashboard.cards} />
 
           <p className="finance-note">
-            All sales are final, so net equals revenue. Complimentary access, failed, and pending payments are
+            Net equals revenue. Complimentary access, failed, and pending payments are
             excluded from revenue totals. Days follow Africa/Nairobi time.
           </p>
 
-          {!dashboard.operational.has_data && (
+          {!operational.has_data && (
             <div className="finance-zero">
               <strong>No revenue yet.</strong>
               <p>When a reader buys an article, pass, shop item, or event ticket, the numbers will appear here.</p>
@@ -227,7 +243,7 @@ export default function FinanceDashboardSection() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dashboard.sources.map((source) => (
+                    {sources.map((source) => (
                       <tr key={source.source}>
                         <td>{source.label}</td>
                         <td>{source.count}</td>
@@ -262,11 +278,11 @@ export default function FinanceDashboardSection() {
           <div className="finance-grid">
             <article className="finance-panel">
               <h3>Top articles</h3>
-              {dashboard.top_articles.length === 0 ? (
+              {topArticles.length === 0 ? (
                 <p className="finance-note">No article sales in this range.</p>
               ) : (
                 <ul className="finance-rank">
-                  {dashboard.top_articles.map((row) => (
+                  {topArticles.map((row) => (
                     <li key={row.slug}>
                       <span>{row.title} <small>{row.count} sold</small></span>
                       <strong>{formatWholeKes(row.amount)}</strong>
@@ -277,11 +293,11 @@ export default function FinanceDashboardSection() {
             </article>
             <article className="finance-panel">
               <h3>Top products</h3>
-              {dashboard.top_products.length === 0 ? (
+              {topProducts.length === 0 ? (
                 <p className="finance-note">No shop sales in this range.</p>
               ) : (
                 <ul className="finance-rank">
-                  {dashboard.top_products.map((row) => (
+                  {topProducts.map((row) => (
                     <li key={row.name}>
                       <span>{row.name} <small>{row.quantity} sold</small></span>
                       <strong>{formatWholeKes(row.amount)}</strong>
@@ -292,11 +308,11 @@ export default function FinanceDashboardSection() {
             </article>
             <article className="finance-panel">
               <h3>Top events</h3>
-              {dashboard.top_events.length === 0 ? (
+              {topEvents.length === 0 ? (
                 <p className="finance-note">No ticket sales in this range.</p>
               ) : (
                 <ul className="finance-rank">
-                  {dashboard.top_events.map((row) => (
+                  {topEvents.map((row) => (
                     <li key={row.title}>
                       <span>{row.title} <small>{row.orders} orders · {row.tickets} tickets</small></span>
                       <strong>{formatWholeKes(row.amount)}</strong>
@@ -307,11 +323,11 @@ export default function FinanceDashboardSection() {
             </article>
             <article className="finance-panel">
               <h3>Top paying readers</h3>
-              {dashboard.top_readers.length === 0 ? (
+              {topReaders.length === 0 ? (
                 <p className="finance-note">No paying readers in this range yet.</p>
               ) : (
                 <ul className="finance-rank">
-                  {dashboard.top_readers.map((row) => (
+                  {topReaders.map((row) => (
                     <li key={row.reader_id}>
                       <span>{row.name || row.email} <small>{row.count} payments</small></span>
                       <strong>{formatWholeKes(row.amount)}</strong>
@@ -325,16 +341,16 @@ export default function FinanceDashboardSection() {
           <article className="finance-panel">
             <h3>Operational numbers</h3>
             <div className="finance-ops">
-              <div><span>Orders awaiting collection</span><strong>{dashboard.operational.orders_awaiting_collection}</strong></div>
-              <div><span>Payments needing attention</span><strong>{dashboard.operational.payments_needing_attention}</strong></div>
-              <div><span>Low-stock products</span><strong>{dashboard.operational.low_stock_products}</strong></div>
-              <div><span>Value given away (estimate, list prices)</span><strong>{formatWholeKes(dashboard.operational.value_given_away)}</strong></div>
+              <div><span>Orders awaiting collection</span><strong>{operational.orders_awaiting_collection ?? 0}</strong></div>
+              <div><span>Payments needing attention</span><strong>{operational.payments_needing_attention ?? 0}</strong></div>
+              <div><span>Low-stock products</span><strong>{operational.low_stock_products ?? 0}</strong></div>
+              <div><span>Value given away (estimate)</span><strong>{formatWholeKes(operational.value_given_away)}</strong></div>
             </div>
-            {dashboard.operational.upcoming_events.length > 0 && (
+            {upcomingEvents.length > 0 && (
               <>
                 <h4>Upcoming events with tickets sold</h4>
                 <ul className="finance-rank">
-                  {dashboard.operational.upcoming_events.map((event) => (
+                  {upcomingEvents.map((event) => (
                     <li key={event.id}>
                       <span>{event.title}</span>
                       <strong>{event.tickets_sold} ticket{event.tickets_sold === 1 ? '' : 's'} sold</strong>
@@ -375,10 +391,10 @@ export default function FinanceDashboardSection() {
         </form>
         {txLoading && <p role="status">Loading transactions…</p>}
         {txError && <p role="alert" className="finance-error">{txError}</p>}
-        {transactions && transactions.results.length === 0 && !txLoading && (
+        {transactions && (transactions.results ?? []).length === 0 && !txLoading && (
           <p className="finance-note">No transactions match these filters.</p>
         )}
-        {transactions && transactions.results.length > 0 && (
+        {transactions && (transactions.results ?? []).length > 0 && (
           <>
             <div className="studio-data-table-wrap">
               <table className="studio-data-table">
@@ -393,7 +409,7 @@ export default function FinanceDashboardSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.results.map((row) => (
+                  {(transactions.results ?? []).map((row) => (
                     <tr key={row.reference}>
                       <td>{new Date(row.created_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</td>
                       <td><code>{row.reference}</code></td>

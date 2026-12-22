@@ -1,11 +1,12 @@
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
 import { useVerifyArticlePurchase } from '../features/articles/articleQueries'
 import { getPaymentReference } from '../features/memberships/paymentReturn'
+import { PaymentHoldingPanel } from '../features/memberships/PaymentHoldingPanel'
+import { usePaymentAutoRetry } from '../features/memberships/usePaymentAutoRetry'
 import './MembershipExperience.css'
 
 function ArticlePaymentReturnPage() {
@@ -14,16 +15,13 @@ function ArticlePaymentReturnPage() {
   const reference = getPaymentReference(location.search)
   const readerId = user?.role === 'READER' ? user.id : undefined
   const verification = useVerifyArticlePurchase(readerId)
-  const { mutate: verifyPayment } = verification
-  const startedVerification = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (readerId === undefined || !reference) return
-    const requestKey = `${readerId}:${reference}`
-    if (startedVerification.current === requestKey) return
-    startedVerification.current = requestKey
-    verifyPayment(reference)
-  }, [readerId, reference, verifyPayment])
+  const { mutateAsync: verifyPayment } = verification
+  const { exhausted, checking, checkAgain } = usePaymentAutoRetry({
+    reference: reference || '',
+    readerId,
+    verify: verifyPayment,
+    terminalStatuses: [400, 402, 404, 409],
+  })
 
   let returnPath = `${location.pathname}${location.search}${location.hash}`
   if (!returnPath.startsWith('/')) returnPath = '/article-payment/return'
@@ -88,13 +86,20 @@ function ArticlePaymentReturnPage() {
       <main className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
-          <h1>Checking your payment</h1>
-          <p>
-            The publication is verifying the transaction securely. This page
-            does not rely on a browser success message.
-          </p>
+          <h1>Confirming your payment…</h1>
+          <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
       </main>
+    )
+  }
+
+  if (exhausted && verification.data?.status !== 'successful') {
+    return (
+      <PaymentHoldingPanel
+        checking={checking}
+        onCheckAgain={() => void checkAgain()}
+        reference={reference}
+      />
     )
   }
 
@@ -104,40 +109,27 @@ function ArticlePaymentReturnPage() {
         ? verification.error.status
         : undefined
     const terminalPayment = [400, 402, 404, 409].includes(errorStatus ?? -1)
-    const paymentUncertain = errorStatus === 503 || errorStatus === undefined
 
+    if (!terminalPayment) {
+      return (
+        <main className="membership-return-page">
+          <section className="membership-return-panel" role="status">
+            <Clock3 size={25} aria-hidden="true" />
+            <h1>Confirming your payment…</h1>
+            <p>We are checking your payment with Paystack. This can take a few seconds.</p>
+          </section>
+        </main>
+      )
+    }
     return (
       <main className="membership-return-page">
         <section className="membership-return-panel" role="alert">
-          {terminalPayment ? (
-            <XCircle size={25} aria-hidden="true" />
-          ) : (
-            <Clock3 size={25} aria-hidden="true" />
-          )}
-          <h1>
-            {terminalPayment
-              ? 'Payment was not confirmed'
-              : paymentUncertain
-                ? 'We could not verify the payment yet'
-                : 'Payment verification needs attention'}
-          </h1>
+          <XCircle size={25} aria-hidden="true" />
+          <h1>Payment was not completed</h1>
           <p>
-            {terminalPayment
-              ? 'The server did not confirm a successful payment. Article access has not been activated.'
-              : paymentUncertain
-                ? 'The verification service may be temporarily unavailable. Your payment has not been marked successful here; you can safely retry verification.'
-                : 'The payment details could not be verified against the transaction. Article access has not been activated.'}
+            This payment was not confirmed, so article access has not been activated.
+            No money was kept for an unconfirmed payment. You can try again from the article.
           </p>
-          {!terminalPayment && (
-            <button
-              className="button button-primary"
-              disabled={verification.isPending}
-              onClick={() => verifyPayment(reference)}
-              type="button"
-            >
-              {verification.isPending ? 'Checking…' : 'Retry verification'}
-            </button>
-          )}
           <Link className="text-link" to="/account#purchases">
             View your account
           </Link>
@@ -151,19 +143,8 @@ function ArticlePaymentReturnPage() {
       <main className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
-          <h1>Payment is still processing</h1>
-          <p>
-            Article access has not been activated yet. You can check again in
-            a moment; repeating verification will not create another payment.
-          </p>
-          <button
-            className="button button-primary"
-            disabled={verification.isPending}
-            onClick={() => verifyPayment(reference)}
-            type="button"
-          >
-            {verification.isPending ? 'Checking…' : 'Check again'}
-          </button>
+          <h1>Confirming your payment…</h1>
+          <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
       </main>
     )

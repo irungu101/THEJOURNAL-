@@ -1,11 +1,12 @@
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
 import { useVerifyEventTicket } from '../features/events/eventQueries'
 import { getPaymentReference } from '../features/memberships/paymentReturn'
+import { PaymentHoldingPanel } from '../features/memberships/PaymentHoldingPanel'
+import { usePaymentAutoRetry } from '../features/memberships/usePaymentAutoRetry'
 import { useVerifyProductOrder } from '../features/products/productQueries'
 import type { ProductOrderVerification } from '../features/products/productTypes'
 import type { EventTicketVerification } from '../features/events/eventTypes'
@@ -33,16 +34,6 @@ function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {
         {order.productName} · Quantity {order.quantity} · Total{' '}
         {formatAmount(order.amount, order.currency)}
       </p>
-      {order.productType === 'DIGITAL' && order.digitalDeliveryUrl && (
-        <a
-          className="button button-primary"
-          href={order.digitalDeliveryUrl}
-          rel="noreferrer"
-          target="_blank"
-        >
-          Open your digital product <ArrowRight size={15} aria-hidden="true" />
-        </a>
-      )}
       {order.productType === 'PHYSICAL' && (
         <p>
           The publication will arrange delivery using the address in your order.
@@ -90,16 +81,13 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
   const productVerification = useVerifyProductOrder(readerId)
   const eventVerification = useVerifyEventTicket(readerId)
   const active = kind === 'product' ? productVerification : eventVerification
-  const { mutate: verify } = active
-  const startedVerification = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (readerId === undefined || !reference) return
-    const requestKey = `${kind}:${readerId}:${reference}`
-    if (startedVerification.current === requestKey) return
-    startedVerification.current = requestKey
-    verify(reference)
-  }, [kind, readerId, reference, verify])
+  const { mutateAsync: verify } = active
+  const { exhausted, checking, checkAgain } = usePaymentAutoRetry({
+    reference: reference || '',
+    readerId,
+    verify: verify as (reference: string) => Promise<{ status?: string } | undefined>,
+    terminalStatuses: [400, 402, 404, 409],
+  })
 
   let returnPath = `${location.pathname}${location.search}${location.hash}`
   if (!returnPath.startsWith('/')) {
@@ -161,43 +149,46 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
       <main className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
-          <h1>Checking your payment</h1>
-          <p>
-            The publication is verifying the transaction directly with Paystack.
-            This page does not rely on a browser success message.
-          </p>
+          <h1>Confirming your payment…</h1>
+          <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
       </main>
+    )
+  }
+
+  if (exhausted && active.data?.status !== 'successful') {
+    return (
+      <PaymentHoldingPanel
+        checking={checking}
+        onCheckAgain={() => void checkAgain()}
+        reference={reference}
+      />
     )
   }
 
   if (active.isError) {
     const status = active.error instanceof ApiError ? active.error.status : undefined
     const terminal = [400, 402, 404, 409].includes(status ?? -1)
+    if (!terminal) {
+      return (
+        <main className="membership-return-page">
+          <section className="membership-return-panel" role="status">
+            <Clock3 size={25} aria-hidden="true" />
+            <h1>Confirming your payment…</h1>
+            <p>We are checking your payment with Paystack. This can take a few seconds.</p>
+          </section>
+        </main>
+      )
+    }
     return (
       <main className="membership-return-page">
         <section className="membership-return-panel" role="alert">
-          {terminal ? <XCircle size={25} aria-hidden="true" /> : <Clock3 size={25} aria-hidden="true" />}
-          <h1>
-            {terminal
-              ? 'Payment was not confirmed'
-              : 'We could not verify the payment yet'}
-          </h1>
+          <XCircle size={25} aria-hidden="true" />
+          <h1>Payment was not completed</h1>
           <p>
-            {terminal
-              ? 'The server did not confirm a successful payment. Your order or tickets have not been activated.'
-              : 'The verification service may be temporarily unavailable. You can safely retry verification; duplicate fulfilment is prevented.'}
+            This payment was not confirmed, so your order or tickets have not been activated.
+            No money was kept for an unconfirmed payment. You can try again from the shop or events page.
           </p>
-          {!terminal && (
-            <button
-              className="button button-primary"
-              disabled={active.isPending}
-              onClick={() => verify(reference)}
-              type="button"
-            >
-              Retry verification
-            </button>
-          )}
           <Link className="text-link" to={`/account${accountHash}`}>
             View your account
           </Link>
@@ -211,19 +202,8 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
       <main className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
-          <h1>Payment is still processing</h1>
-          <p>
-            Your order has not been activated yet. Repeating verification will not
-            create another payment or duplicate order.
-          </p>
-          <button
-            className="button button-primary"
-            disabled={active.isPending}
-            onClick={() => verify(reference)}
-            type="button"
-          >
-            Check again
-          </button>
+          <h1>Confirming your payment…</h1>
+          <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
       </main>
     )

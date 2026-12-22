@@ -92,12 +92,15 @@ describe('HomePage', () => {
     )
   })
 
-  it('renders the featured article and remaining articles from the API', () => {
+  it('renders the lead story and up to three latest articles from the API', () => {
     mocks.useArticles.mockReturnValue({
       data: {
         results: [
           apiArticle(1, 'lead-story', 'Lead Story', true),
           apiArticle(2, 'second-story', 'Second Story'),
+          apiArticle(3, 'third-story', 'Third Story'),
+          apiArticle(4, 'fourth-story', 'Fourth Story'),
+          apiArticle(5, 'fifth-story', 'Fifth Story'),
         ],
       },
       isPending: false,
@@ -112,8 +115,14 @@ describe('HomePage', () => {
     expect(screen.getByTestId('featured-article')).toHaveTextContent(
       'Lead Story',
     )
-    expect(screen.getAllByTestId('article-card')).toHaveLength(1)
-    expect(screen.getByTestId('article-card')).toHaveTextContent('Second Story')
+    expect(screen.getAllByTestId('article-card')).toHaveLength(3)
+    expect(screen.getAllByTestId('article-card')[0]).toHaveTextContent('Second Story')
+    expect(screen.getByText('Latest writing')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /view membership options/i })).toHaveAttribute(
+      'href',
+      '/membership',
+    )
+    expect(screen.queryByText(/shop/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/fictional sample story/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/sample selection/i)).not.toBeInTheDocument()
   })

@@ -8,7 +8,7 @@ import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -26,7 +26,7 @@ function formatPrice(price: string, currency: string) {
 }
 
 function ProductsPage() {
-  usePageMeta('Shop — The Journal', 'Books, editions, digital downloads and services from The Journal.')
+  usePageMeta('Shop — The Journal', 'Books, editions and merchandise from The Journal.')
   const { shopEnabled } = useSiteSettings()
   const productsQuery = usePublicProducts(1)
   const products = productsQuery.data?.results ?? []
@@ -52,7 +52,7 @@ function ProductsPage() {
         <span className="eyebrow">From the publication</span>
         <h1>Shop</h1>
         <p>
-          Books, editions, digital downloads and services from the publication.
+          Books, editions and merchandise from the publication.
         </p>
       </header>
 

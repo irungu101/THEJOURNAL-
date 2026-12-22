@@ -269,6 +269,7 @@ class PaymentTransaction(models.Model):
     internal_reference = models.CharField(max_length=255, unique=True)
     external_reference = models.CharField(max_length=255, blank=True, null=True, unique=True)
     metadata = models.JSONField(default=dict, blank=True)
+    mismatch_reason = models.JSONField(default=dict, blank=True)
     related_membership = models.ForeignKey(
         Membership,
         on_delete=models.SET_NULL,
@@ -473,3 +474,31 @@ class PaymentRefund(models.Model):
             raise ValidationError({"amount": "Refund amount must be more than zero."})
         if self.payment_id and self.amount > self.payment.amount:
             raise ValidationError({"amount": "Refund amount cannot exceed the payment amount."})
+
+
+class PaymentAuditLog(models.Model):
+    class Action(models.TextChoices):
+        MANUAL_RESOLVE = "MANUAL_RESOLVE", "Manual resolve"
+
+    payment = models.ForeignKey(
+        PaymentTransaction,
+        on_delete=models.CASCADE,
+        related_name="audit_logs",
+    )
+    action = models.CharField(max_length=32, choices=Action.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payment_audit_logs",
+    )
+    reason = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def __str__(self):
+        return f"{self.action} for {self.payment_id}"

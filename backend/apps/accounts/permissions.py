@@ -77,3 +77,15 @@ class IsDjangoSuperuser(IsPlatformOwner):
 class IsAuthenticatedReader(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.is_active)
+
+
+class HasConfirmedUsername(permissions.BasePermission):
+    message = "Choose your username to continue."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return not (
+            user
+            and user.is_authenticated
+            and getattr(user, "needs_username_confirmation", False)
+        )

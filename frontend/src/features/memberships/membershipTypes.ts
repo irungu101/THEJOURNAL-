@@ -33,6 +33,7 @@ export interface StudioReader {
   id: number
   email: string
   displayName: string
+  username?: string | null
 }
 
 export interface MembershipPlan {
@@ -94,6 +95,14 @@ export interface CreatorArticlePurchase {
   updatedAt: string
 }
 
+export interface PaymentMismatchReason {
+  reason?: string
+  expectedAmount?: string
+  receivedAmount?: string | null
+  expectedCurrency?: string
+  receivedCurrency?: string | null
+}
+
 export interface CreatorPaymentTransaction {
   id: number
   reader: StudioReader
@@ -103,6 +112,7 @@ export interface CreatorPaymentTransaction {
   status: PaymentTransactionStatus
   internalReference: string
   externalReference: string | null
+  mismatchReason: PaymentMismatchReason | null
   confirmedAt: string | null
   refundedAt: string | null
   createdAt: string
@@ -214,6 +224,9 @@ export interface PurchaseFilters {
 export interface TransactionFilters {
   status?: PaymentTransactionStatus
   transactionType?: PaymentTransactionType
+  search?: string
+  dateFrom?: string
+  dateTo?: string
   page?: number
   pageSize?: number
 }

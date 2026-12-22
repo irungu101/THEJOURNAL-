@@ -107,6 +107,8 @@ class StudioDashboardView(APIView):
 
         from apps.community.models import MessageReport
         from apps.events.models import Event
+        from apps.memberships.models import MembershipPlan
+        from apps.products.models import Product
 
         summary = {
             "scheduled_articles": Article.objects.filter(
@@ -134,6 +136,13 @@ class StudioDashboardView(APIView):
             "orders_to_prepare": ShopOrder.objects.filter(
                 status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
             ).count(),
+            "has_membership_plans": MembershipPlan.objects.filter(
+                is_active=True, price__gt=0
+            ).exists(),
+            "has_products": Product.objects.exclude(
+                status=Product.Status.ARCHIVED
+            ).exists(),
+            "has_events": Event.objects.exists(),
         }
 
         needs_attention = []
@@ -252,9 +261,11 @@ class StudioReaderListView(ListAPIView):
         queryset = User.objects.filter(role=User.Role.READER)
         search = self.request.query_params.get("search", "").strip()
         if search:
+            search_term = search.lstrip("@")
             queryset = queryset.filter(
-                Q(email__icontains=search)
-                | Q(display_name__icontains=search)
+                Q(email__icontains=search_term)
+                | Q(display_name__icontains=search_term)
+                | Q(username__icontains=search_term)
             )
 
         status_filter = self.request.query_params.get("status", "").strip().lower()
@@ -294,10 +305,54 @@ class StudioReaderDetailView(APIView):
         return Response(StudioReaderSerializer(reader).data)
 
     def patch(self, request, pk):
+        from apps.accounts.models import UsernameAuditLog
+        from apps.accounts.permissions import is_primary_publication_owner
+        from apps.accounts.usernames import (
+            TAKEN_MESSAGE,
+            normalize_username,
+            username_taken,
+            validate_username,
+        )
+
         reader = get_object_or_404(
             User.objects.filter(role=User.Role.READER),
             pk=pk,
         )
+        if "username" in request.data:
+            if not (
+                request.user.is_superuser
+                or is_primary_publication_owner(request.user)
+            ):
+                return Response(
+                    {"detail": "Only the owner can change a username."}, status=403
+                )
+            new_username = str(request.data.get("username") or "").strip()
+            error = validate_username(new_username)
+            if error:
+                return Response({"username": error}, status=400)
+            if username_taken(new_username, exclude_user_id=reader.pk):
+                return Response({"username": TAKEN_MESSAGE}, status=400)
+            old_username = reader.username
+            reader.username = new_username
+            reader.username_normalized = normalize_username(new_username)
+            reader.needs_username_confirmation = False
+            reader.save(
+                update_fields=(
+                    "username",
+                    "username_normalized",
+                    "needs_username_confirmation",
+                    "updated_at",
+                )
+            )
+            UsernameAuditLog.objects.create(
+                user=reader,
+                actor=request.user,
+                old_username=old_username,
+                new_username=new_username,
+                reason=str(request.data.get("reason") or "Updated by owner")[:255],
+            )
+            if "owner_note" not in request.data:
+                return Response(StudioReaderSerializer(reader).data)
         if "owner_note" not in request.data:
             return Response({"owner_note": "Send an owner_note value."}, status=400)
         note = str(request.data.get("owner_note") or "").strip()

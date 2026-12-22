@@ -39,7 +39,7 @@ export function TermsOfServicePage() {
       <ul>
         <li>Single-article access for a fixed period or for lifetime, shown at checkout.</li>
         <li>Membership passes that unlock all paid articles and the community for the stated number of days.</li>
-        <li>Physical or digital products and event tickets where offered.</li>
+        <li>Physical products and event tickets where offered.</li>
       </ul>
       <p>
         All payments are one-time payments processed by Paystack. There is no
@@ -66,7 +66,7 @@ export function TermsOfServicePage() {
         event tickets. See our <Link to="/refund-policy">No Refunds policy</Link>.
         Where the platform failed to deliver what was paid for, or where an
         event is cancelled, the owner will handle the matter directly with the
-        buyer. Every checkout asks you to agree to this policy.
+        buyer. By paying, you agree to these terms.
       </p>
       <h2>Collection</h2>
       <p>
@@ -140,13 +140,13 @@ export function RefundPolicyPage() {
       <p>
         <strong>All sales are final.</strong> We do not give refunds for
         articles, membership passes, shop items or event tickets. Please read
-        this policy before you pay. Every checkout asks you to agree to it.
+        this policy before you pay. By paying, you agree to our Terms of Service.
       </p>
       <h2>All sales are final</h2>
       <ul>
         <li>Article purchases, including time-limited and lifetime access, are final.</li>
         <li>Membership passes are final once paid, and start when your payment is confirmed.</li>
-        <li>Shop items, including physical and digital goods, are final once paid.</li>
+        <li>Shop items, including physical goods, are final once paid.</li>
         <li>Event tickets, including free reservations, are final once issued.</li>
       </ul>
       <h2>The one exception</h2>

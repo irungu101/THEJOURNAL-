@@ -6,7 +6,6 @@ export interface CommunityStatus {
   lockReason: '' | 'no_pass' | 'expired' | 'removed' | 'muted'
   passExpiresAt: string | null
   passIsComplimentary: boolean
-  guidelinesAccepted: boolean
   muted: boolean
   mutedUntil: string | null
   removed: boolean
@@ -17,15 +16,21 @@ export interface CommunityChannel {
   slug: string
   name: string
   kind: 'announcements' | 'general' | 'direct'
+  emoji?: string
+  description?: string
   ownerOnlyPost: boolean
+  displayOrder?: number
+  isArchived?: boolean
   unreadCount: number
 }
 
 export interface CommunityAuthor {
   id: number
-  email: string
+  username?: string
+  email?: string
   display_name: string
   is_creator: boolean
+  is_moderator?: boolean
 }
 
 export interface CommunityReaction {
@@ -79,17 +84,11 @@ export interface CommunityInboxItem {
 export interface CommunityOwnerMember {
   userId: number
   email: string
+  username: string | null
   displayName: string
   passExpiresAt: string | null
   muted: boolean
   removed: boolean
-}
-
-export interface CommunityOwnerStats {
-  activeMembers: number
-  messagesThisWeek: number
-  reportsOpen: number
-  newMembersThisWeek: number
 }
 
 interface StatusResponse {
@@ -98,7 +97,6 @@ interface StatusResponse {
   lock_reason: CommunityStatus['lockReason']
   pass_expires_at: string | null
   pass_is_complimentary: boolean
-  guidelines_accepted: boolean
   muted: boolean
   muted_until: string | null
   removed: boolean
@@ -109,11 +107,15 @@ interface ChannelResponse {
   slug: string
   name: string
   kind: CommunityChannel['kind']
+  emoji?: string
+  description?: string
   owner_only_post: boolean
+  display_order?: number
+  is_archived?: boolean
   unread_count: number
 }
 
-export const REACTION_EMOJIS = ['👍', '❤️', '👏', '😂'] as const
+export const REACTION_EMOJIS = ['❤️', '👍', '👏', '😂'] as const
 
 function mapMessage(raw: Omit<CommunityMessage, 'is_pinned'> & { is_pinned?: boolean }): CommunityMessage {
   return {
@@ -133,7 +135,6 @@ export const communityApi = {
       lockReason: raw.lock_reason || '',
       passExpiresAt: raw.pass_expires_at,
       passIsComplimentary: raw.pass_is_complimentary,
-      guidelinesAccepted: raw.guidelines_accepted,
       muted: raw.muted,
       mutedUntil: raw.muted_until,
       removed: raw.removed,
@@ -147,7 +148,11 @@ export const communityApi = {
       slug: channel.slug,
       name: channel.name,
       kind: channel.kind,
+      emoji: channel.emoji ?? '',
+      description: channel.description ?? '',
       ownerOnlyPost: channel.owner_only_post,
+      displayOrder: channel.display_order ?? 0,
+      isArchived: Boolean(channel.is_archived),
       unreadCount: channel.unread_count,
     }))
   },
@@ -196,10 +201,6 @@ export const communityApi = {
       `/community/channels/${encodeURIComponent(slug)}/read/`,
       lastMessageId ? { last_message_id: lastMessageId } : {},
     )
-  },
-
-  async acceptGuidelines(): Promise<void> {
-    await postJson('/community/guidelines/accept/', {})
   },
 
   async toggleReaction(messageId: number, emoji: string): Promise<void> {
@@ -279,6 +280,7 @@ export const communityApi = {
       results: Array<{
         user_id: number
         email: string
+        username?: string | null
         display_name: string
         pass_expires_at: string | null
         muted: boolean
@@ -288,25 +290,11 @@ export const communityApi = {
     return raw.results.map((item) => ({
       userId: item.user_id,
       email: item.email,
+      username: item.username ?? null,
       displayName: item.display_name || item.email,
       passExpiresAt: item.pass_expires_at,
       muted: item.muted,
       removed: item.removed,
     }))
-  },
-
-  async getOwnerStats(): Promise<CommunityOwnerStats> {
-    const raw = await getJson<{
-      active_members: number
-      messages_this_week: number
-      reports_open: number
-      new_members_this_week: number
-    }>('/community/owner/stats/')
-    return {
-      activeMembers: raw.active_members,
-      messagesThisWeek: raw.messages_this_week,
-      reportsOpen: raw.reports_open,
-      newMembersThisWeek: raw.new_members_this_week,
-    }
   },
 }

@@ -30,7 +30,7 @@ export function RedeemCodeBox({ onRedeemed }: { onRedeemed?: () => void }) {
     setBusy(true)
     try {
       const result = await rewardsApi.redeemGiftCode(code.trim())
-      setMessage(result.detail || 'Gift code redeemed. Your reward is ready.')
+      setMessage(result.detail || 'Code applied. Your reward is ready.')
       setCode('')
       onRedeemed?.()
     } catch (caught) {
@@ -43,7 +43,7 @@ export function RedeemCodeBox({ onRedeemed }: { onRedeemed?: () => void }) {
   return (
     <form className="redeem-code-box" onSubmit={(event) => void submit(event)}>
       <label htmlFor="redeem-code-input">
-        <Gift aria-hidden="true" size={15} /> Redeem a gift code
+        <Gift aria-hidden="true" size={15} /> Have a code?
       </label>
       <div className="redeem-code-row">
         <input
@@ -98,6 +98,9 @@ export function RewardsPanel() {
 
   return (
     <div className="rewards-panel">
+      <p className="rewards-note">
+        Rewards are complimentary gifts and are never counted as revenue.
+      </p>
       <div className="rewards-cards">
         <div className="rewards-card">
           <span className="eyebrow">Pass days granted</span>

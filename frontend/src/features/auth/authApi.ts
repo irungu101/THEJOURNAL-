@@ -43,6 +43,8 @@ interface UserResponse {
     id: number
     email: string
     display_name: string
+    username?: string
+    needs_username_confirmation?: boolean
     role: ReaderProfile['role']
     created_at: string
     is_platform_owner?: unknown
@@ -56,6 +58,8 @@ function toReaderProfile(user: UserResponse['user']): ReaderProfile {
     id: user.id,
     email: user.email,
     displayName: user.display_name,
+    username: user.username,
+    needsUsernameConfirmation: user.needs_username_confirmation === true,
     role: user.role,
     createdAt: user.created_at,
     isPlatformOwner: user.is_platform_owner === true,
@@ -108,6 +112,7 @@ export const authApi: AuthApi = {
   async register(details: RegistrationDetails) {
     const response = await postJson<UserResponse>('/auth/register/', {
       display_name: details.displayName,
+      username: details.username,
       email: details.email,
       password: details.password,
       password_confirmation: details.passwordConfirmation,
@@ -125,4 +130,16 @@ export const authApi: AuthApi = {
     }
     return pendingSessionCheck
   },
+  async chooseUsername(username: string) {
+    const response = await postJson<UserResponse>('/auth/username/', { username })
+    return toReaderProfile(response.user)
+  },
+}
+
+export async function checkUsernameAvailability(
+  username: string,
+): Promise<{ available: boolean; detail: string }> {
+  return getJson<{ available: boolean; detail: string }>(
+    `/auth/username-available/?username=${encodeURIComponent(username)}`,
+  )
 }

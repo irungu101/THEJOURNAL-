@@ -116,8 +116,7 @@ describe('ArticleAccessPanel', () => {
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    expect(screen.getByRole('button', { name: /Buy this article/i })).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
     await waitFor(() => {
@@ -136,8 +135,7 @@ describe('ArticleAccessPanel', () => {
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    expect(screen.getByRole('button', { name: /Buy this article/i })).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
     await waitFor(() => {
@@ -164,7 +162,7 @@ describe('ArticleAccessPanel', () => {
     })
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    const creditButton = await screen.findByRole('button', { name: /Use a credit \(2 available\)/i })
+    const creditButton = await screen.findByRole('button', { name: /Use a free article \(2 left\)/i })
     fireEvent.click(creditButton)
     await waitFor(() => expect(useCredit).toHaveBeenCalledWith(21))
     expect(useCredit).toHaveBeenCalledTimes(1)
@@ -182,8 +180,7 @@ describe('ArticleAccessPanel', () => {
       .mockImplementation(() => undefined)
     renderAccessPanel('ONE_TIME_PURCHASE', reader)
 
-    expect(screen.getByRole('button', { name: /Buy this article/i })).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Buy this article/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not be opened safely/i)

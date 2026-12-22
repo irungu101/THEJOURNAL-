@@ -79,7 +79,7 @@ describe('StudioEventFormPage', () => {
     expect(
       screen.getByText('Choose a start date and time.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Choose an end date and time.')).toBeInTheDocument()
+    expect(screen.getByText('Check these fields before saving:')).toBeInTheDocument()
     expect(createEvent).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(/^Title/), {

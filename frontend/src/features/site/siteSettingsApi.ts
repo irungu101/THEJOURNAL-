@@ -1,10 +1,11 @@
-import { getJson, patchJson } from '../auth/apiClient'
+import { getJson, patchJson, postForm } from '../auth/apiClient'
 
 export interface PublicSiteSettings {
   siteName: string
   tagline: string
   eventsEnabled: boolean
   shopEnabled: boolean
+  googleEnabled: boolean
   announcement: {
     active: boolean
     text: string
@@ -21,6 +22,7 @@ export interface StudioSiteSettings {
   announcement_link: string
   announcement_enabled: boolean
   announcement_end_at: string | null
+  studio_banner_url: string
   updated_at: string
 }
 
@@ -29,6 +31,7 @@ export const defaultSiteSettings: PublicSiteSettings = {
   tagline: 'A space for the in-between',
   eventsEnabled: true,
   shopEnabled: true,
+  googleEnabled: false,
   announcement: { active: false, text: '', link: '' },
 }
 
@@ -41,5 +44,11 @@ export const siteSettingsApi = {
   },
   updateStudio(data: Partial<StudioSiteSettings>): Promise<StudioSiteSettings> {
     return patchJson<StudioSiteSettings>('/studio/settings/', data)
+  },
+  uploadStudioBanner(file: File): Promise<{ url: string }> {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('kind', 'studio-banner')
+    return postForm<{ url: string }>('/studio/uploads/image/', formData)
   },
 }

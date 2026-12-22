@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -14,6 +15,11 @@ def public_settings_payload(settings_obj):
         "tagline": settings_obj.tagline,
         "eventsEnabled": settings_obj.events_enabled,
         "shopEnabled": settings_obj.shop_enabled,
+        "googleEnabled": bool(
+            settings.GOOGLE_OAUTH_CLIENT_ID
+            and settings.GOOGLE_OAUTH_CLIENT_SECRET
+            and settings.GOOGLE_OAUTH_REDIRECT_URI
+        ),
         "announcement": {
             "active": settings_obj.announcement_is_active(),
             "text": settings_obj.announcement_text if settings_obj.announcement_is_active() else "",
@@ -42,6 +48,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "announcement_link",
             "announcement_enabled",
             "announcement_end_at",
+            "studio_banner_url",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
@@ -60,6 +67,16 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             or value.startswith("http://")
         ):
             raise serializers.ValidationError("Use a site link or a full https:// link.")
+        return value
+
+    def validate_studio_banner_url(self, value):
+        value = (value or "").strip()
+        if value and not (
+            value.startswith("/")
+            or value.startswith("https://")
+            or value.startswith("http://")
+        ):
+            raise serializers.ValidationError("Use a full https:// image link or upload a photo.")
         return value
 
     def validate_site_name(self, value):

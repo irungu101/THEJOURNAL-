@@ -83,11 +83,11 @@ describe('StudioProductFormPage', () => {
   it('creates a draft product with the entered details and cover image', async () => {
     const createProduct = vi
       .spyOn(productApi, 'createProduct')
-      .mockResolvedValue({ ...draftProduct, id: 14, name: 'A digital workbook' })
+      .mockResolvedValue({ ...draftProduct, id: 14, name: 'A printed workbook' })
     renderForm('/studio/products/new')
 
     fireEvent.change(screen.getByLabelText(/^Name/), {
-      target: { value: 'A digital workbook' },
+      target: { value: 'A printed workbook' },
     })
     fireEvent.change(screen.getByLabelText(/^Short description/), {
       target: { value: 'Practical exercises for writers.' },
@@ -96,7 +96,7 @@ describe('StudioProductFormPage', () => {
       target: { value: 'A downloadable workbook with twelve guided exercises.' },
     })
     fireEvent.change(screen.getByLabelText(/^Product type/), {
-      target: { value: 'DIGITAL' },
+      target: { value: 'PHYSICAL' },
     })
     fireEvent.change(screen.getByLabelText(/^Price/), {
       target: { value: '25' },
@@ -119,18 +119,18 @@ describe('StudioProductFormPage', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'A digital workbook' }),
+      screen.getByRole('heading', { name: 'A printed workbook' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
 
     await waitFor(() => expect(createProduct).toHaveBeenCalledOnce())
     expect(createProduct).toHaveBeenCalledWith({
-      name: 'A digital workbook',
+      name: 'A printed workbook',
       slug: '',
       shortDescription: 'Practical exercises for writers.',
       fullDescription:
         'A downloadable workbook with twelve guided exercises.',
-      productType: 'DIGITAL',
+      productType: 'PHYSICAL',
       coverImageUrl: '/images/editorial/photos/hero-640.jpg',
       price: '25.00',
       currency: 'NGN',

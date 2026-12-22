@@ -273,6 +273,82 @@
   gap: 0.5rem;
 }
 
+.studio-form-validation-summary {
+  margin: 0.8rem 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid #a33a3a;
+  border-radius: 0.35rem;
+  background: #fbefef;
+  color: #7a2626;
+  font-size: 0.78rem;
+}
+
+.studio-form-validation-summary p {
+  margin: 0 0 0.3rem;
+  font-weight: 600;
+}
+
+.studio-form-validation-summary ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.studio-form-actionbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #ece5ee;
+}
+
+@media (max-width: 760px) {
+  .studio-form-actionbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 1.1rem -1.1rem -1.1rem;
+    padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #e8e1e9;
+    background: var(--color-white);
+    box-shadow: 0 -6px 16px rgba(44, 26, 51, 0.08);
+  }
+
+  .studio-form-actionbar > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+.public-event-sales-state {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 99px;
+  background: #e6f0e8;
+  color: #295e39;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.public-event-sales-state.is-closed,
+.public-event-sales-state.is-ended,
+.public-event-sales-state.is-cancelled,
+.public-event-sales-state.is-sold-out {
+  background: #efedef;
+  color: #625e63;
+}
+
+.public-event-sales-state.is-not-started {
+  background: #f6f0e3;
+  color: #7a5b1e;
+}
+
 .studio-event-success {
   margin: 0.8rem 0;
   padding: 0.75rem 0.9rem;
@@ -364,6 +440,10 @@
   height: 1rem;
 }
 
+.studio-ticket-checkbox.is-wide {
+  grid-column: 1 / -1;
+}
+
 .studio-event-preview-card {
   display: grid;
   grid-template-columns: 12rem minmax(0, 1fr);
@@ -434,6 +514,10 @@
   .studio-event-cover {
     width: 100%;
     height: 9rem;
+  }
+
+  .studio-ticket-checkbox.is-wide {
+    grid-column: 1 / -1;
   }
 }
 

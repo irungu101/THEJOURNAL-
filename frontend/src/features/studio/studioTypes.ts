@@ -3,6 +3,7 @@ export type StudioReaderStatus = 'active' | 'inactive' | ''
 export interface StudioReader {
   id: number
   email: string
+  username?: string
   displayName: string
   createdAt: string
   isActive: boolean
@@ -121,6 +122,9 @@ export interface StudioDashboard {
     newReadersThisMonth: number
     revenueToday?: string
     ordersToPrepare?: number
+    hasMembershipPlans?: boolean
+    hasProducts?: boolean
+    hasEvents?: boolean
     needsAttention?: Array<{ kind: string; label: string; amount: string; createdAt: string }>
   }
   recentReaders: StudioReader[]

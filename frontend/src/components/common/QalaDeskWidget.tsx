@@ -143,6 +143,7 @@ function QalaDeskWidget() {
   const isPrivateWorkflow = [
     '/account',
     '/article-payment/return',
+    '/community',
     '/event-payment/return',
     '/forgot-password',
     '/login',

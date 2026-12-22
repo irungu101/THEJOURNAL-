@@ -13,7 +13,7 @@ import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioEvents.css'
 
-function formatEventDate(value: string | null, timezone: string) {
+function formatEventDate(value: string | null) {
   if (!value) return 'Not set'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Not set'
@@ -21,7 +21,7 @@ function formatEventDate(value: string | null, timezone: string) {
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: timezone || 'UTC',
+      timeZone: 'Africa/Nairobi',
     }).format(date)
   } catch {
     return date.toLocaleString(undefined, {
@@ -56,7 +56,6 @@ function EventDetailPage() {
   const [holderNameDraft, setHolderNameDraft] = useState<string | null>(null)
   const [holderEmailDraft, setHolderEmailDraft] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrderId, setFreeOrderId] = useState<number | null>(null)
   const readerDefaults = user?.role === 'READER' ? user : null
   const holderName = holderNameDraft ?? readerDefaults?.displayName ?? ''
@@ -102,15 +101,42 @@ function EventDetailPage() {
   )
   const remaining = (ticket: { remainingQuantity?: number; quantityAvailable: number }) =>
     ticket.remainingQuantity ?? ticket.quantityAvailable
+  const endValue = event.effectiveEndAt ?? event.endAt
+  const eventEnded =
+    event.salesStatus === 'EVENT_ENDED' ||
+    (endValue ? new Date(endValue).getTime() <= Date.now() : false)
+  const ticketSalesStatus =
+    selectedTicket?.salesStatus ??
+    (event.stopSalesAtStart && new Date(event.startAt).getTime() <= Date.now()
+      ? 'SALES_CLOSED'
+      : event.salesStatus)
+  let salesState = 'ON_SALE'
+  if (event.salesStatus === 'CANCELLED') salesState = 'CANCELLED'
+  else if (eventEnded) salesState = 'EVENT_ENDED'
+  else if (ticketSalesStatus === 'NOT_STARTED') salesState = 'NOT_STARTED'
+  else if (ticketSalesStatus === 'SALES_CLOSED' || ticketSalesStatus === 'CANCELLED') {
+    salesState = 'SALES_CLOSED'
+  } else if (
+    ticketSalesStatus === 'SOLD_OUT' ||
+    (selectedTicket && remaining(selectedTicket) <= 0)
+  ) {
+    salesState = 'SOLD_OUT'
+  }
+  const salesLabel: Record<string, string> = {
+    ON_SALE: 'Tickets on sale',
+    NOT_STARTED: 'Sales have not started',
+    SALES_CLOSED: 'Sales closed',
+    EVENT_ENDED: 'This event has ended',
+    SOLD_OUT: 'Sold out',
+    CANCELLED: 'Cancelled',
+  }
+  const salesStateLabel = salesLabel[salesState] ?? 'Tickets on sale'
+  const salesStateClass = salesState.toLowerCase().replace(/_/g, '-')
 
   async function handleCheckout(submitEvent: FormEvent<HTMLFormElement>) {
     submitEvent.preventDefault()
     setCheckoutError('')
     if (!selectedTicket) return
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
     const parsedQuantity = Number(quantity)
     if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       setCheckoutError('Choose a valid ticket quantity.')
@@ -171,8 +197,11 @@ function EventDetailPage() {
       <h1>{event.title}</h1>
       <div className="public-event-meta">
         <CalendarDays aria-hidden="true" size={14} />{' '}
-        {formatEventDate(event.startAt, event.timezone)} –{' '}
-        {formatEventDate(event.endAt, event.timezone)} ({event.timezone})
+        {formatEventDate(event.startAt)} –{' '}
+        {event.effectiveEndAt || event.endAt
+          ? formatEventDate(event.effectiveEndAt ?? event.endAt)
+          : '11:59 PM on the start day'}{' '}
+        (Nairobi time)
       </div>
       <div className="public-event-meta">
         <MapPin aria-hidden="true" size={14} />{' '}
@@ -200,6 +229,14 @@ function EventDetailPage() {
       <section aria-labelledby="public-event-tickets-title">
         <h2 id="public-event-tickets-title" className="eyebrow">
           Tickets
+          {event.ticketTypes.length > 0 && (
+            <span
+              className={`public-event-sales-state is-${salesStateClass}`}
+              role="status"
+            >
+              {salesStateLabel}
+            </span>
+          )}
         </h2>
         {event.ticketTypes.length === 0 ? (
           <p className="public-events-state">
@@ -316,17 +353,9 @@ function EventDetailPage() {
                 </strong>
               </p>
             )}
-            <label className="checkout-terms-check">
-              <input
-                checked={termsAccepted}
-                onChange={(event) => setTermsAccepted(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                All sales are final. See our{' '}
-                <Link to="/refund-policy">No Refunds policy</Link>.
-              </span>
-            </label>
+            <p className="checkout-terms-note">
+              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+            </p>
             {checkoutError && (
               <p className="public-events-state" role="alert">
                 {checkoutError}
@@ -336,17 +365,16 @@ function EventDetailPage() {
               className="button button-primary"
               disabled={
                 checkout.isPending ||
-                !termsAccepted ||
                 !selectedTicket ||
-                remaining(selectedTicket) <= 0
+                salesState !== 'ON_SALE'
               }
               type="submit"
             >
               {checkout.isPending && (
                 <LoaderCircle aria-hidden="true" size={15} />
               )}
-              {selectedTicket && remaining(selectedTicket) <= 0
-                ? 'Sold out'
+              {salesState !== 'ON_SALE'
+                ? salesStateLabel
                 : selectedTicket && Number(selectedTicket.price) === 0
                   ? 'Get free ticket'
                   : 'Pay for tickets'}

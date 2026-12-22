@@ -398,12 +398,13 @@ class CommunityTests(TestCase):
         general = next(c for c in channels if c["slug"] == "general")
         self.assertEqual(general["unread_count"], 0)
 
-    def test_guidelines_acceptance_is_stored(self):
+    def test_guidelines_endpoint_removed_and_status_has_no_guidelines(self):
         self.client.force_login(self.member)
-        self.assertFalse(self.client.get("/api/v1/community/status/").json()["guidelines_accepted"])
         response = self.client.post("/api/v1/community/guidelines/accept/", data={}, content_type="application/json")
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(self.client.get("/api/v1/community/status/").json()["guidelines_accepted"])
+        self.assertEqual(response.status_code, 404)
+        status = self.client.get("/api/v1/community/status/").json()
+        self.assertNotIn("guidelines_accepted", status)
+        self.assertNotIn("warnings", status)
 
     def test_owner_inbox_members_and_stats(self):
         self.client.force_login(self.member)
@@ -416,9 +417,9 @@ class CommunityTests(TestCase):
         self.assertEqual(inbox[0]["last_message"], "Question two")
         members = self.client.get("/api/v1/community/owner/members/?search=member-two").json()["results"]
         self.assertEqual(len(members), 1)
-        stats = self.client.get("/api/v1/community/owner/stats/").json()
-        self.assertEqual(stats["active_members"], 2)
-        self.assertGreaterEqual(stats["messages_this_week"], 2)
+        self.assertNotIn("badges", members[0])
+        self.assertNotIn("recently_active", members[0])
+        self.assertEqual(self.client.get("/api/v1/community/owner/stats/").status_code, 404)
 
     def test_owner_tools_reject_normal_members(self):
         self.client.force_login(self.member)
@@ -426,6 +427,6 @@ class CommunityTests(TestCase):
             "/api/v1/community/owner/inbox/",
             "/api/v1/community/owner/reports/",
             "/api/v1/community/owner/members/",
-            "/api/v1/community/owner/stats/",
+            "/api/v1/community/owner/audit/",
         ):
             self.assertEqual(self.client.get(path).status_code, 403)

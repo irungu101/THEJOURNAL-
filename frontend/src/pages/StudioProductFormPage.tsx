@@ -42,7 +42,6 @@ interface ProductFormValues {
   price: string
   currency: string
   stockQuantity: string
-  digitalDeliveryUrl: string
   sku: string
   availability: ProductAvailability
   isFeatured: boolean
@@ -50,7 +49,7 @@ interface ProductFormValues {
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -99,7 +98,6 @@ function initialValues(product?: CreatorProduct): ProductFormValues {
       product?.stockQuantity !== null && product?.stockQuantity !== undefined
         ? String(product.stockQuantity)
         : '',
-    digitalDeliveryUrl: product?.digitalDeliveryUrl ?? '',
     sku: product?.sku ?? '',
     availability: product?.availability ?? 'AVAILABLE',
     isFeatured: product?.isFeatured ?? false,
@@ -237,9 +235,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       price: numericPrice.toFixed(2),
       currency: normalizedCurrency,
       ...(stockQuantity !== null ? { stockQuantity } : {}),
-      ...(values.digitalDeliveryUrl.trim()
-        ? { digitalDeliveryUrl: values.digitalDeliveryUrl.trim() }
-        : {}),
       sku: values.sku.trim(),
       availability: values.availability,
       status: product?.status ?? 'DRAFT',
@@ -384,16 +379,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               <Star aria-hidden="true" size={12} /> Featured
             </span>
           )}
-          {status === 'DRAFT' && (
-            <button
-              className="studio-primary-action"
-              disabled={isUpdating}
-              onClick={() => void changeStatus('PUBLISHED')}
-              type="button"
-            >
-              <Send aria-hidden="true" size={15} /> Publish product
-            </button>
-          )}
           {status === 'PUBLISHED' && (
             <>
               <a
@@ -481,6 +466,20 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
           {submitError}
         </p>
       )}
+      {Object.keys(errors).length > 0 && (
+        <div className="studio-form-validation-summary" role="alert">
+          <p>Check these fields before saving:</p>
+          <ul>
+            {Object.keys(errors).map((field) => (
+              <li key={field}>
+                {field
+                  .replace(/([A-Z])/g, ' $1')
+                  .replace(/^./, (letter) => letter.toUpperCase())}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {successMessage && (
         <p className="studio-product-success" role="status">
           {successMessage}
@@ -521,11 +520,13 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                 }
                 value={values.productType}
               >
-                {Object.entries(typeLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(typeLabels)
+                  .filter(([value]) => value !== 'DIGITAL')
+                  .map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="studio-product-field is-wide">
@@ -635,20 +636,6 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               )}
             </label>
             <label className="studio-product-field">
-              <span>Digital delivery URL (digital products)</span>
-              <input
-                onChange={(event) =>
-                  setValue('digitalDeliveryUrl', event.target.value)
-                }
-                placeholder="https://…"
-                type="url"
-                value={values.digitalDeliveryUrl}
-              />
-              <span className="studio-product-field-error">
-                Shown to readers only after verified purchase or free fulfilment.
-              </span>
-            </label>
-            <label className="studio-product-field">
               <span>Reference or SKU</span>
               <input
                 onChange={(event) => setValue('sku', event.target.value)}
@@ -686,10 +673,17 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               Feature this product on the public products page
             </label>
           </div>
-          <div
-            className="studio-product-form-actions"
-            style={{ marginTop: '1rem' }}
-          >
+          <div className="studio-form-actionbar studio-product-form-actionbar">
+            {product && status === 'DRAFT' && (
+              <button
+                className="studio-primary-action"
+                disabled={isUpdating}
+                onClick={() => void changeStatus('PUBLISHED')}
+                type="button"
+              >
+                <Send aria-hidden="true" size={15} /> Publish product
+              </button>
+            )}
             <button
               className="studio-primary-action"
               disabled={isSaving}

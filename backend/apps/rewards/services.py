@@ -254,8 +254,18 @@ def generate_gift_code():
 
 
 @transaction.atomic
-def create_gift_code(actor, kind, *, plan=None, days=None, credits=0, max_uses=1, expires_at=None, label=""):
+def create_gift_code(actor, kind, *, plan=None, days=None, credits=0, max_uses=1, expires_at=None, label="", custom_code=""):
     kind = str(kind or "").upper()
+    custom_code = str(custom_code or "").strip().upper()
+    if custom_code:
+        import re
+
+        if not re.match(r"^[A-Z0-9][A-Z0-9-]{2,23}$", custom_code):
+            raise RewardError(
+                "Use 3 to 24 letters, numbers or hyphens for a custom code."
+            )
+        if GiftCode.objects.filter(code__iexact=custom_code).exists():
+            raise RewardError("That gift code is already in use. Choose another.")
     if kind not in (GiftCode.Kind.PASS, GiftCode.Kind.CREDITS):
         raise RewardError("Choose a gift code type.")
     if kind == GiftCode.Kind.PASS and days is None and plan is not None:
@@ -273,7 +283,7 @@ def create_gift_code(actor, kind, *, plan=None, days=None, credits=0, max_uses=1
     if expires_at is not None and expires_at <= timezone.now():
         raise RewardError("The expiry date must be in the future.")
     return GiftCode.objects.create(
-        code=generate_gift_code(),
+        code=custom_code or generate_gift_code(),
         kind=kind,
         plan=plan,
         pass_days=int(days) if kind == GiftCode.Kind.PASS and days else None,
@@ -306,6 +316,8 @@ def redeem_gift_code(user, raw_code):
             raise GiftCodeError("This gift code is no longer active.")
         if code.expires_at is not None and code.expires_at <= now:
             raise GiftCodeError("This gift code has expired.")
+        if GiftCodeRedemption.objects.filter(code=code, user=user).exists():
+            raise GiftCodeError("You have already used this gift code.")
         if code.used_count >= code.max_uses:
             raise GiftCodeError("This gift code has reached its usage limit.")
         code.used_count += 1
@@ -438,7 +450,8 @@ def top_members(period="month"):
         rows.append(
             {
                 "user_id": user_id,
-                "display_name": user.display_name or user.email,
+                "username": user.username or user.display_name,
+                "display_name": user.username or user.display_name or user.email,
                 "email": user.email,
                 "messages": message_counts.get(user_id, 0),
                 "reactions_received": reaction_counts.get(user_id, 0),

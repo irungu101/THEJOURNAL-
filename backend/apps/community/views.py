@@ -93,7 +93,7 @@ class CommunityChannelListView(APIView):
             read_state = CommunityChannelReadState.objects.filter(user=user, channel=direct).first()
             last_read = read_state.last_read_message_id if read_state else 0
             unread = direct.messages.filter(id__gt=last_read, deleted_at__isnull=True).count()
-            data.append({"id": direct.id, "slug": direct.slug, "name": "Message the creator", "kind": direct.kind, "owner_only_post": False, "unread_count": unread})
+            data.append({"id": direct.id, "slug": direct.slug, "name": "Message the creator", "kind": direct.kind, "description": direct.description, "emoji": direct.emoji, "owner_only_post": False, "display_order": direct.display_order, "is_archived": False, "unread_count": unread})
         return Response({"results": data})
 
 
@@ -198,18 +198,6 @@ class CommunityMessageListView(APIView):
         if len(body) > 1000:
             return Response({"detail": "Message is too long."}, status=400)
 
-        # Slow mode: seconds between a member's messages, enforced on the server.
-        if channel.slow_mode_seconds and not is_publication_manager(user):
-            last = CommunityMessage.objects.filter(channel=channel, author=user).order_by("-created_at").first()
-            if last is not None:
-                elapsed = (timezone.now() - last.created_at).total_seconds()
-                if elapsed < channel.slow_mode_seconds:
-                    wait = max(1, int(channel.slow_mode_seconds - elapsed))
-                    return Response(
-                        {"detail": f"Slow mode is on. Please wait {wait} seconds before posting again."},
-                        status=429,
-                    )
-
         # Rate limit: 10 messages per minute.
         from django.core.cache import cache
 
@@ -263,7 +251,7 @@ class CommunityMessageListView(APIView):
             notify(
                 reply_to.author,
                 "REPLIED",
-                f"{user.display_name or 'Someone'} replied to your message in #{channel.name}.",
+                f"@{user.username or user.display_name or 'someone'} replied to your message in #{channel.name}.",
                 f"/community?channel={channel.slug}",
             )
         mention_ids = serializer.validated_data.get("mentions") or []
@@ -293,7 +281,7 @@ class CommunityMessageListView(APIView):
                 notify(
                     mentioned,
                     "MENTIONED",
-                    f"{user.display_name or 'Someone'} mentioned you in #{channel.name}.",
+                    f"@{user.username or user.display_name or 'someone'} mentioned you in #{channel.name}.",
                     f"/community?channel={channel.slug}",
                 )
         return Response(
@@ -321,16 +309,6 @@ class CommunityReadView(APIView):
             defaults={"last_read_message_id": last_id},
         )
         return Response({"last_read_message_id": state.last_read_message_id})
-
-
-class CommunityGuidelinesAcceptView(APIView):
-    permission_classes = [IsCommunityMember]
-
-    def post(self, request):
-        state = get_or_create_state(request.user)
-        state.guidelines_accepted_at = timezone.now()
-        state.save(update_fields=["guidelines_accepted_at", "updated_at"])
-        return Response({"accepted": True})
 
 
 class CommunityReactionView(APIView):
@@ -441,7 +419,7 @@ class CommunityModerationView(APIView):
                 target_message_id=message.id,
             )
             return Response({"pinned": message.pinned})
-        if action in ("mute", "unmute", "remove", "readmit", "warn") and user_id:
+        if action in ("mute", "unmute", "remove", "readmit") and user_id:
             target = User.objects.filter(pk=user_id).first()
             if target is None:
                 return Response({"detail": "Member not found."}, status=404)
@@ -488,17 +466,6 @@ class CommunityModerationView(APIView):
                 state.save(update_fields=["removed", "muted_until", "updated_at"])
                 self._audit(request, "member_readmitted", target_user=target)
                 return Response({"readmitted": True})
-            if action == "warn":
-                reason = str(request.data.get("reason", "")).strip()
-                if not reason:
-                    return Response({"detail": "Add a short reason for the warning."}, status=400)
-                from .models import CommunityWarning
-                from apps.core.notifications import notify
-
-                CommunityWarning.objects.create(user=target, issued_by=request.user, reason=reason[:500])
-                notify(target, "MODERATION", "A moderator sent you a friendly reminder about the community guidelines.", "/community")
-                self._audit(request, "member_warned", target_user=target, detail=reason[:1000])
-                return Response({"warned": True})
         return Response({"detail": "Unsupported action."}, status=400)
 
 
@@ -532,7 +499,7 @@ class CommunityOwnerInboxView(APIView):
                 {
                     "channel_slug": channel.slug,
                     "member_email": member.email if member else member_id,
-                    "member_name": (member.display_name or member.email) if member else member_id,
+                    "member_name": (member.username or member.display_name or member.email) if member else member_id,
                     "last_message": (
                         "message removed"
                         if last_message and last_message.deleted_at
@@ -622,77 +589,23 @@ class CommunityMembersView(APIView):
         data = []
         for membership in memberships:
             user = membership.reader
-            if search and search not in user.email.lower() and search not in (user.display_name or "").lower():
+            names = [user.email.lower(), (user.display_name or "").lower(), (user.username or "").lower()]
+            if search and not any(search in value for value in names):
                 continue
             state = CommunityMembershipState.objects.filter(user=user).first()
-            from .extended_views import member_activity_payload
-
-            activity = member_activity_payload(user, now)
             data.append(
                 {
                     "user_id": user.id,
                     "email": user.email,
-                    "display_name": user.display_name,
+                    "username": user.username,
+                    "display_name": user.username or user.display_name or user.email,
                     "pass_expires_at": membership.period_end,
                     "muted": bool(state and state.is_muted(now)),
                     "muted_until": state.muted_until if state and state.is_muted(now) else None,
                     "removed": bool(state and state.removed),
-                    **activity,
                 }
             )
         return Response({"results": data})
-
-
-class CommunityStatsView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        if not is_publication_manager(request.user):
-            return Response({"detail": "Owner access required."}, status=403)
-        from apps.memberships.models import Membership
-
-        week_ago = timezone.now() - timedelta(days=7)
-        now = timezone.now()
-        active_members = Membership.objects.filter(
-            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
-            period_end__gt=now,
-        ).filter(
-            models.Q(period_start__isnull=True) | models.Q(period_start__lte=now)
-        ).values("reader_id").distinct().count()
-        active_this_week = (
-            CommunityMessage.objects.filter(created_at__gte=week_ago, deleted_at__isnull=True)
-            .exclude(author__isnull=True)
-            .values("author_id")
-            .annotate(total=Count("id"))
-            .order_by("-total")[:10]
-        )
-        from django.contrib.auth import get_user_model
-
-        User = get_user_model()
-        names = {
-            user.id: (user.display_name or user.email)
-            for user in User.objects.filter(id__in=[row["author_id"] for row in active_this_week])
-        }
-        return Response(
-            {
-                "active_members": active_members,
-                "active_members_this_week": len({row["author_id"] for row in active_this_week}),
-                "messages_this_week": CommunityMessage.objects.filter(
-                    created_at__gte=week_ago, deleted_at__isnull=True
-                ).count(),
-                "most_active_members": [
-                    {"user_id": row["author_id"], "display_name": names.get(row["author_id"], ""), "messages": row["total"]}
-                    for row in active_this_week
-                ],
-                "reports_open": MessageReport.objects.filter(
-                    status=MessageReport.Status.OPEN
-                ).count(),
-                "new_members_this_week": Membership.objects.filter(
-                    created_at__gte=week_ago,
-                    status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
-                ).values("reader_id").distinct().count(),
-            }
-        )
 
 
 class CommunityStatusView(APIView):
@@ -737,14 +650,9 @@ class CommunityStatusView(APIView):
                 "lock_reason": lock_reason,
                 "pass_expires_at": membership.period_end if membership else None,
                 "pass_is_complimentary": bool(membership.is_complimentary) if membership else False,
-                "guidelines_accepted": bool(state and state.guidelines_accepted_at),
                 "muted": bool(state and state.is_muted(now)),
                 "muted_until": state.muted_until if state and state.is_muted(now) else None,
                 "removed": bool(state and state.removed),
-                "warnings": [
-                    {"reason": warning.reason, "created_at": warning.created_at}
-                    for warning in user.community_warnings.all()[:5]
-                ],
             }
         )
 

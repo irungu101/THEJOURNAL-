@@ -14,7 +14,7 @@ class CommunityChannelSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityChannel
-        fields = ("id", "slug", "name", "kind", "description", "emoji", "owner_only_post", "slow_mode_seconds", "display_order", "is_archived", "unread_count")
+        fields = ("id", "slug", "name", "kind", "description", "emoji", "owner_only_post", "display_order", "is_archived", "unread_count")
 
 
 class CommunityMessageSerializer(serializers.ModelSerializer):
@@ -53,8 +53,8 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
             return None
         return {
             "id": obj.author.id,
-            "email": obj.author.email,
-            "display_name": obj.author.display_name or obj.author.email,
+            "username": obj.author.username or obj.author.display_name,
+            "display_name": obj.author.username or obj.author.display_name,
             "is_creator": is_publication_manager(obj.author),
         }
 

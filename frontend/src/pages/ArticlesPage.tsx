@@ -1,11 +1,18 @@
-import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ArticleCard from '../components/common/ArticleCard'
+import Container from '../components/common/Container'
 import FeaturedArticle from '../components/common/FeaturedArticle'
 import { useArticles, useCategories } from '../features/articles/articleQueries'
 import { toArticleCardData } from '../features/articles/articleUtils'
 import { usePageMeta } from '../hooks/usePageMeta'
+
+const SORT_OPTIONS = [
+  { value: '-published_at', label: 'Newest first' },
+  { value: 'published_at', label: 'Oldest first' },
+  { value: 'title', label: 'Title A–Z' },
+] as const
 
 function ArticlesPage() {
   usePageMeta(
@@ -15,20 +22,21 @@ function ArticlesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQuery = searchParams.get('search') ?? ''
   const categoryParam = searchParams.get('category') ?? ''
-  const featuredOnly = searchParams.get('featured') === 'true'
+  const sortParam = searchParams.get('sort') ?? '-published_at'
+  const ordering = SORT_OPTIONS.some((option) => option.value === sortParam)
+    ? sortParam
+    : '-published_at'
   const pageParam = parseInt(searchParams.get('page') ?? '1', 10)
   const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam
 
   const [searchTerm, setSearchTerm] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
 
-  // Keep local search input synchronized if URL query changes externally
   if (urlQuery !== prevUrlQuery) {
     setPrevUrlQuery(urlQuery)
     setSearchTerm(urlQuery)
   }
 
-  // Debounce search update to URL searchParams
   useEffect(() => {
     const handler = setTimeout(() => {
       if (searchTerm.trim() !== urlQuery.trim()) {
@@ -45,24 +53,21 @@ function ArticlesPage() {
     return () => clearTimeout(handler)
   }, [searchTerm, urlQuery, searchParams, setSearchParams])
 
-  // Fetch categories from backend API
   const { data: categories = [] } = useCategories()
 
-  // Match category slug or fallback
   const matchingCategory = useMemo(() => {
     if (!categoryParam) return null
     return (
       categories.find(
-        (c) =>
-          c.slug.toLowerCase() === categoryParam.toLowerCase() ||
-          c.name.toLowerCase() === categoryParam.toLowerCase(),
+        (category) =>
+          category.slug.toLowerCase() === categoryParam.toLowerCase() ||
+          category.name.toLowerCase() === categoryParam.toLowerCase(),
       ) ?? null
     )
   }, [categories, categoryParam])
 
   const activeCategorySlug = matchingCategory ? matchingCategory.slug : categoryParam
 
-  // Fetch articles from backend API
   const {
     data: articlesResponse,
     isLoading,
@@ -72,8 +77,8 @@ function ArticlesPage() {
     isFetching,
   } = useArticles({
     search: urlQuery.trim() || undefined,
-    featured: featuredOnly || undefined,
     category: activeCategorySlug || undefined,
+    ordering,
     page,
   })
 
@@ -90,42 +95,39 @@ function ArticlesPage() {
     setSearchParams(nextParams, { replace: true })
   }
 
-  // Map API entries to UI presentation items
+  function clearFilters() {
+    const nextParams = new URLSearchParams()
+    setSearchTerm('')
+    setSearchParams(nextParams, { replace: true })
+  }
+
   const articles = useMemo(() => {
     const rawList = articlesResponse?.results ?? []
     return rawList.map(toArticleCardData)
   }, [articlesResponse])
 
-  // Client-side filter for featuredOnly
-  const displayedArticles = useMemo(() => {
-    if (!featuredOnly) return articles
-    return articles.filter((a) => a.featured)
-  }, [articles, featuredOnly])
-
   const totalCount = articlesResponse?.count ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / 12))
-
-  const featuredStory = displayedArticles.find((article) => article.featured)
+  const featuredStory = page === 1 ? articles.find((article) => article.featured) : undefined
   const remainingArticles = featuredStory
-    ? displayedArticles.filter((article) => article.slug !== featuredStory.slug)
-    : displayedArticles
-
-  const resultCount = totalCount
+    ? articles.filter((article) => article.slug !== featuredStory.slug)
+    : articles
+  const hasActiveFilters = Boolean(urlQuery || categoryParam || sortParam !== '-published_at')
 
   return (
     <>
       <section className="page-heading">
-        <div className="page-heading-inner">
+        <Container>
           <span className="eyebrow">Stories to spend time with</span>
           <h1>The writing</h1>
           <p>
             Independent, opinion-led writing on politics, culture, social life,
             and the questions we carry between them.
           </p>
-        </div>
+        </Container>
       </section>
       <section className="articles-content" id="articles-content">
-        <div className="section-wrap">
+        <Container>
           <div className="article-toolbar">
             <label className="article-search">
               <Search size={17} aria-hidden="true" />
@@ -137,42 +139,64 @@ function ArticlesPage() {
                 value={searchTerm}
               />
             </label>
-            <label className="article-category-filter" htmlFor="article-category">
-              <span>Category</span>
+            <label className="article-sort" htmlFor="article-sort">
+              <span>Sort</span>
               <select
-                id="article-category"
-                onChange={(event) => updateFilter('category', event.target.value)}
-                value={activeCategorySlug}
+                id="article-sort"
+                onChange={(event) => updateFilter('sort', event.target.value === '-published_at' ? '' : event.target.value)}
+                value={ordering}
               >
-                <option value="">All topics</option>
-                {categories.map((item) => (
-                  <option key={item.slug} value={item.slug}>
-                    {item.name}
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="article-featured-filter" htmlFor="featured-only">
-              <input
-                checked={featuredOnly}
-                id="featured-only"
-                onChange={(event) =>
-                  updateFilter('featured', event.target.checked ? 'true' : '')
-                }
-                type="checkbox"
-              />
-              Featured only
-            </label>
             <span className="result-count" aria-live="polite">
-              {resultCount} {resultCount === 1 ? 'story' : 'stories'}
+              {totalCount} {totalCount === 1 ? 'story' : 'stories'}
             </span>
           </div>
 
+          <div className="article-category-chips" role="group" aria-label="Filter by category">
+            <button
+              aria-pressed={!activeCategorySlug}
+              className={`category-chip${!activeCategorySlug ? ' is-active' : ''}`}
+              onClick={() => updateFilter('category', '')}
+              type="button"
+            >
+              All topics
+            </button>
+            {categories.map((item) => (
+              <button
+                aria-pressed={activeCategorySlug === item.slug}
+                className={`category-chip${activeCategorySlug === item.slug ? ' is-active' : ''}`}
+                key={item.slug}
+                onClick={() => updateFilter('category', item.slug)}
+                type="button"
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+
           {isLoading ? (
-            <div className="articles-loading" role="status" aria-live="polite">
-              <div className="loading-spinner" aria-hidden="true" />
-              <p>Loading stories from the journal…</p>
-            </div>
+            <>
+              <p className="sr-only" role="status">Loading stories from the journal…</p>
+              <div aria-hidden="true" className="article-grid article-grid-home">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div className="article-card article-card-skeleton" key={index}>
+                    <div className="skeleton-block skeleton-image" />
+                    <div className="article-card-copy">
+                      <div className="skeleton-line skeleton-line-short" />
+                      <div className="skeleton-line" />
+                      <div className="skeleton-line" />
+                      <div className="skeleton-line skeleton-line-medium" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : isError ? (
             <div className="articles-error" role="alert">
               <h2>Unable to load stories.</h2>
@@ -187,21 +211,14 @@ function ArticlesPage() {
                 onClick={() => void refetch()}
                 type="button"
               >
-                <RefreshCw
-                  size={15}
-                  aria-hidden="true"
-                  className={isFetching ? 'spin' : ''}
-                />
+                <RefreshCw size={15} aria-hidden="true" className={isFetching ? 'spin' : ''} />
                 Try again
               </button>
             </div>
-          ) : displayedArticles.length > 0 ? (
+          ) : remainingArticles.length > 0 || featuredStory ? (
             <>
               {featuredStory && (
-                <section
-                  aria-label="Featured article"
-                  className="articles-featured"
-                >
+                <section aria-label="Featured article" className="articles-featured">
                   <span className="eyebrow">Featured writing</span>
                   <FeaturedArticle article={featuredStory} />
                 </section>
@@ -212,7 +229,7 @@ function ArticlesPage() {
                     <h2>Latest writing</h2>
                     <span>Most recent first</span>
                   </div>
-                  <div className="article-grid">
+                  <div className="article-grid article-grid-home">
                     {remainingArticles.map((article) => (
                       <ArticleCard article={article} key={article.slug} />
                     ))}
@@ -232,7 +249,6 @@ function ArticlesPage() {
                     }}
                     type="button"
                   >
-                    <ChevronLeft size={16} aria-hidden="true" />
                     Previous
                   </button>
                   <span className="pagination-info">
@@ -250,7 +266,6 @@ function ArticlesPage() {
                     type="button"
                   >
                     Next
-                    <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 </nav>
               )}
@@ -258,10 +273,19 @@ function ArticlesPage() {
           ) : (
             <div className="empty-results">
               <h2>No stories found just yet.</h2>
-              <p>Try another word or topic.</p>
+              <p>
+                {hasActiveFilters
+                  ? 'Try another word or topic, or clear your filters.'
+                  : 'New writing will appear here soon. Please check back.'}
+              </p>
+              {hasActiveFilters && (
+                <button className="button button-outline" onClick={clearFilters} type="button">
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
-        </div>
+        </Container>
       </section>
     </>
   )

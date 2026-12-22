@@ -55,7 +55,7 @@ function SiteFooter() {
           <div className="footer-legal">
             <Link to="/privacy-policy">Privacy policy</Link>
             <Link to="/terms-of-service">Terms of service</Link>
-            <Link to="/refund-policy">No Refunds policy</Link>
+            <Link to="/refund-policy">Purchase policy</Link>
             <Link to="/community-guidelines">Community guidelines</Link>
           </div>
         </div>

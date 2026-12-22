@@ -23,6 +23,8 @@ class StudioReaderSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "display_name",
+            "username",
+            "needs_username_confirmation",
             "created_at",
             "is_active",
             "owner_note",

@@ -207,7 +207,7 @@ export const articleApi = {
   ): Promise<ArticlePurchasePaymentInitialization> {
     const response = await postJson<ArticlePurchasePaymentInitializationResponse>(
       '/payments/article/initialize/',
-      { article_id: articleId, terms_accepted: true },
+      { article_id: articleId },
     )
     if (response.status === 'pending') {
       return {

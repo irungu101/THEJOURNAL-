@@ -261,8 +261,8 @@ function StudioFinancePage() {
         <p>
           Gross sales, provider fees, net receipts, pending and failed
           payments, product orders and external-organiser settlements. Amounts
-          are shown separately per currency; no conversion is applied. All
-          sales are final, so net equals revenue.
+          are shown separately per currency; no conversion is applied. Net
+          equals revenue.
         </p>
       </header>
 
@@ -299,8 +299,9 @@ function StudioFinancePage() {
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(summary.categories).flatMap(([category, lines]) =>
-                  lines.length === 0 ? (
+                {Object.entries(summary.categories ?? {}).flatMap(([category, rawLines]) => {
+                  const lines = Array.isArray(rawLines) ? rawLines : []
+                  return lines.length === 0 ? (
                     <tr key={category}>
                       <td>{category.replaceAll('_', ' ')}</td>
                       <td colSpan={5}>No successful payments yet.</td>
@@ -309,31 +310,31 @@ function StudioFinancePage() {
                     lines.map((line) => (
                       <tr key={`${category}-${line.currency}`}>
                         <td>{category.replaceAll('_', ' ')}</td>
-                        <td>{line.currency}</td>
-                        <td>{line.gross}</td>
-                        <td>{line.fees}</td>
-                        <td>{line.net}</td>
-                        <td>{line.transaction_count}</td>
+                        <td>{line.currency ?? 'KES'}</td>
+                        <td>{line.gross ?? '0.00'}</td>
+                        <td>{line.fees ?? '0.00'}</td>
+                        <td>{line.net ?? '0.00'}</td>
+                        <td>{line.transaction_count ?? 0}</td>
                       </tr>
                     ))
-                  ),
-                )}
+                  )
+                })}
               </tbody>
             </table>
           </div>
-          <p>No refunds are recorded. Net equals revenue.</p>
+          <p>Net equals revenue.</p>
           <p>
-            Pending: {summary.pending.length === 0
+            Pending: {(summary.pending ?? []).length === 0
               ? 'none'
-              : summary.pending.map((row) => `${row.category} ${row.amount} ${row.currency} (${row.transaction_count})`).join(', ')}
+              : (summary.pending ?? []).map((row) => `${row.category} ${row.amount} ${row.currency} (${row.transaction_count})`).join(', ')}
           </p>
           <p>
-            Failed: {summary.failed.length === 0
+            Failed: {(summary.failed ?? []).length === 0
               ? 'none'
-              : summary.failed.map((row) => `${row.category} ${row.amount} ${row.currency} (${row.transaction_count})`).join(', ')}
+              : (summary.failed ?? []).map((row) => `${row.category} ${row.amount} ${row.currency} (${row.transaction_count})`).join(', ')}
           </p>
-          <p>{summary.notes.fees}</p>
-          <p>{summary.notes.customer_fee_surcharge}</p>
+          <p>{summary.notes?.fees ?? ''}</p>
+          <p>{summary.notes?.customer_fee_surcharge ?? ''}</p>
         </section>
       )}
 
@@ -343,10 +344,10 @@ function StudioFinancePage() {
         {productOrdersQuery.isError && (
           <p role="alert">{errorText(productOrdersQuery.error)}</p>
         )}
-        {productOrdersQuery.data?.results.length === 0 && (
+        {(productOrdersQuery.data?.results ?? []).length === 0 && !productOrdersQuery.isLoading && (
           <p>No product orders yet.</p>
         )}
-        {productOrdersQuery.data && productOrdersQuery.data.results.length > 0 && (
+        {(productOrdersQuery.data?.results ?? []).length > 0 && (
           <div className="studio-data-table-wrap">
             <table className="studio-data-table">
               <thead>
@@ -359,7 +360,7 @@ function StudioFinancePage() {
                 </tr>
               </thead>
               <tbody>
-                {productOrdersQuery.data.results.map((order) => (
+                {(productOrdersQuery.data?.results ?? []).map((order) => (
                   <ProductOrderRow key={order.id} order={order} />
                 ))}
               </tbody>
@@ -374,10 +375,10 @@ function StudioFinancePage() {
         {ticketOrdersQuery.isError && (
           <p role="alert">{errorText(ticketOrdersQuery.error)}</p>
         )}
-        {ticketOrdersQuery.data?.results.length === 0 && (
+        {(ticketOrdersQuery.data?.results ?? []).length === 0 && !ticketOrdersQuery.isLoading && (
           <p>No ticket orders yet.</p>
         )}
-        {ticketOrdersQuery.data && ticketOrdersQuery.data.results.length > 0 && (
+        {(ticketOrdersQuery.data?.results ?? []).length > 0 && (
           <div className="studio-data-table-wrap">
             <table className="studio-data-table">
               <thead>
@@ -390,7 +391,7 @@ function StudioFinancePage() {
                 </tr>
               </thead>
               <tbody>
-                {ticketOrdersQuery.data.results.map((order) => (
+                {(ticketOrdersQuery.data?.results ?? []).map((order) => (
                   <tr key={order.id}>
                     <td>
                       <strong>{order.event_title}</strong>
@@ -406,9 +407,9 @@ function StudioFinancePage() {
                     <td>{formatMoney(order.amount, order.currency)}</td>
                     <td>{order.status}</td>
                     <td>
-                      {order.tickets.length === 0
+                      {(order.tickets ?? []).length === 0
                         ? '—'
-                        : order.tickets.map((ticket) => ticket.code).join(', ')}
+                        : (order.tickets ?? []).map((ticket) => ticket.code).join(', ')}
                     </td>
                   </tr>
                 ))}

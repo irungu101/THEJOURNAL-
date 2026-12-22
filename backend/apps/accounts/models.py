@@ -13,10 +13,20 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError("An email address is required.")
 
+        from .usernames import generate_username_suggestion, normalize_username
+
+        raw_username = extra_fields.pop("username", None)
         user = self.model(
             email=self.normalize_email(email).strip().lower(),
             **extra_fields,
         )
+        if raw_username:
+            user.username = str(raw_username).strip()
+        elif not user.username:
+            user.username = generate_username_suggestion(
+                user.display_name, user.email
+            )
+        user.username_normalized = normalize_username(user.username)
         user.set_password(password)
         user.save(using=self._db)
         return user
@@ -48,7 +58,12 @@ class User(AbstractUser):
         CREATOR = "CREATOR", "Creator"
         ADMIN = "ADMIN", "Admin"
 
-    username = None
+    username = models.CharField(max_length=20, blank=True, default="")
+    username_normalized = models.CharField(
+        max_length=20, null=True, blank=True, editable=False
+    )
+    needs_username_confirmation = models.BooleanField(default=False)
+    username_changed_at = models.DateTimeField(null=True, blank=True)
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(
@@ -58,6 +73,7 @@ class User(AbstractUser):
         db_index=True,
     )
     owner_note = models.TextField(blank=True, default="")
+    avatar_url = models.URLField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -66,7 +82,29 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["username_normalized"],
+                name="accounts_user_username_normalized_uniq",
+            )
+        ]
+
     def save(self, *args, **kwargs):
+        from .usernames import generate_username_suggestion, normalize_username
+
+        if not self.username:
+            self.username = generate_username_suggestion(
+                self.display_name, self.email, exclude_user_id=self.pk
+            )
+        normalized = normalize_username(self.username)
+        if self.username_normalized != normalized:
+            self.username_normalized = normalized
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {
+                    "username",
+                    "username_normalized",
+                }
         if self.pk:
             update_fields = kwargs.get("update_fields")
             check_active = update_fields is None or "is_active" in update_fields
@@ -92,7 +130,32 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return self.display_name or self.email
+        return self.username or self.display_name or self.email
+
+
+class UsernameAuditLog(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="username_audit_logs",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="username_audits_made",
+        null=True,
+        blank=True,
+    )
+    old_username = models.CharField(max_length=20, blank=True)
+    new_username = models.CharField(max_length=20, blank=True)
+    reason = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return f"{self.old_username or '(none)'} -> {self.new_username}"
 
 
 class CreatorProfile(models.Model):

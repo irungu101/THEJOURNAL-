@@ -2,7 +2,8 @@ import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EditorialPhoto from '../components/common/EditorialPhoto'
-import { getAccessLabel } from '../features/articles/access'
+import { getArticleAccessBadge } from '../features/articles/access'
+import { useReaderAccess } from '../features/articles/ReaderAccessContext'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import ArticleAccessPanel from '../features/articles/components/ArticleAccessPanel'
@@ -26,6 +27,7 @@ function ArticleDetailPage() {
 function ArticleDetail({ slug }: { slug?: string }) {
   const articleBodyRef = useRef<HTMLElement>(null)
   const { isLoading: isAuthLoading, user } = useAuth()
+  const { hasActivePass, unlockedSlugs } = useReaderAccess()
   const sessionScope = isAuthLoading
     ? 'resolving'
     : user
@@ -133,7 +135,17 @@ function ArticleDetail({ slug }: { slug?: string }) {
   }
 
   const accessType = article.access_type
-  const accessLabel = getAccessLabel(accessType)
+  const accessLabel = getArticleAccessBadge(
+    {
+      type: accessType,
+      price: article.price,
+      currency: article.currency,
+    },
+    {
+      hasActivePass,
+      hasUnlocked: unlockedSlugs.has(article.slug) || article.has_full_content_access,
+    },
+  )
   const authorName =
     article.author?.display_name?.trim() ||
     article.author?.displayName?.trim() ||
@@ -164,6 +176,8 @@ function ArticleDetail({ slug }: { slug?: string }) {
     tags: article.tags,
     status: article.status,
     access_type: article.access_type,
+    price: article.price,
+    currency: article.currency,
     published_at: article.published_at,
     updated_at: article.updated_at,
     is_featured: article.is_featured,

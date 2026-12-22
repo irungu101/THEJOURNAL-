@@ -20,7 +20,7 @@ import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
-  DIGITAL: 'Digital product',
+  DIGITAL: 'Product',
   SERVICE: 'Service',
 }
 
@@ -54,7 +54,6 @@ function ProductDetailPage() {
   const [postalCode, setPostalCode] = useState('')
   const [country, setCountry] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
-  const [termsAccepted, setTermsAccepted] = useState(false)
   const [freeOrder, setFreeOrder] = useState<ProductCheckoutInitialization | null>(null)
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [cartMessage, setCartMessage] = useState('')
@@ -106,10 +105,6 @@ function ProductDetailPage() {
   async function handleCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCheckoutError('')
-    if (!termsAccepted) {
-      setCheckoutError('Please accept the no-refunds policy to continue.')
-      return
-    }
     const parsedQuantity = Number(quantity)
     if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       setCheckoutError('Choose a valid quantity.')
@@ -245,12 +240,6 @@ function ProductDetailPage() {
           {product.fullDescription}
         </p>
       )}
-      {product.productType === 'DIGITAL' && (
-        <p className="public-product-note">
-          Digital product. After verified payment, your download link appears
-          in your reader account and on the confirmation screen.
-        </p>
-      )}
       {product.productType === 'PHYSICAL' && (
         <p className="public-product-note">
           Physical product. The publication arranges delivery using the address
@@ -261,23 +250,7 @@ function ProductDetailPage() {
       {freeOrder ? (
         <section className="public-product-note" role="status">
           <h2>Order confirmed</h2>
-          <p>
-            {product.productType === 'DIGITAL'
-              ? 'Your free digital product is ready in your reader account.'
-              : 'Your free order has been recorded in your reader account.'}
-          </p>
-          {freeOrder.order?.digital_delivery_url && (
-            <p>
-              <a
-                className="text-link"
-                href={freeOrder.order.digital_delivery_url}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Open your digital product
-              </a>
-            </p>
-          )}
+          <p>Your free order has been recorded in your reader account.</p>
           <Link className="text-link" to="/account#product-orders">
             View your product orders
           </Link>
@@ -419,17 +392,9 @@ function ProductDetailPage() {
               Add to cart
             </button>
             {cartMessage && <p role="status">{cartMessage}</p>}
-            <label className="checkout-terms-check">
-              <input
-                checked={termsAccepted}
-                onChange={(event) => setTermsAccepted(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                All sales are final. See our{' '}
-                <Link to="/refund-policy">No Refunds policy</Link>.
-              </span>
-            </label>
+            <p className="checkout-terms-note">
+              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+            </p>
             {checkoutError && (
               <p className="public-products-state" role="alert">
                 {checkoutError}
@@ -437,13 +402,13 @@ function ProductDetailPage() {
             )}
             {isPhysical && (
               <p className="public-product-meta">
-                Delivery information is stored only to fulfil physical orders.
+                We use your delivery details only to send your order.
                 Shipping and tracking are managed manually by the publication.
               </p>
             )}
             <button
               className="button button-primary"
-              disabled={checkout.isPending || !termsAccepted}
+              disabled={checkout.isPending}
               type="submit"
             >
               {checkout.isPending && (

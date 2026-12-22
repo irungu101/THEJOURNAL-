@@ -243,6 +243,35 @@ class MembershipPaymentVerificationTests(TestCase):
         self.assertEqual(response.json(), {"detail": "Payment transaction was not found."})
         verify.assert_not_called()
 
+    def test_realistic_kes_payload_with_other_email_activates_for_the_right_reader(self):
+        plan = MembershipPlan.objects.create(
+            name="KES Pass",
+            slug="kes-pass-test",
+            price=Decimal("500.00"),
+            currency="KES",
+            duration_days=30,
+            is_active=True,
+        )
+        payment = self.create_payment(plan=plan, reference="MEM-kes-500")
+        payment.amount = Decimal("500.00")
+        payment.currency = "KES"
+        payment.save(update_fields=("amount", "currency"))
+        with patch(
+            "apps.memberships.payment_views.verify_paystack_transaction",
+            return_value=self.verification_for(
+                payment,
+                amount=50000,
+                currency="KES",
+                customer_email="another-payer@example.com",
+            ),
+        ):
+            response = self.post_verify(payment.internal_reference, user=self.reader)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["status"], "successful")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.SUCCESSFUL)
+        self.assertEqual(Membership.objects.get().reader, self.reader)
+
     def test_pending_provider_status_does_not_activate_membership(self):
         payment = self.create_payment()
         with patch(
@@ -409,12 +438,27 @@ class ArticlePurchasePaymentVerificationTests(TestCase):
         self.assertFalse(self.article.has_full_content_access(self.reader))
         self.assertFalse(Entitlement.objects.exists())
 
-    def test_provider_reference_amount_currency_and_email_mismatches_grant_no_access(self):
+    def test_article_payment_with_other_paystack_email_still_grants_access(self):
+        payment, purchase = self.create_payment()
+        with patch(
+            "apps.memberships.payment_views.verify_paystack_transaction",
+            return_value=self.verification_for(
+                payment, customer_email="another-article-payer@example.com"
+            ),
+        ):
+            response = self.post_verify(payment.internal_reference, user=self.reader)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["status"], "successful")
+        payment.refresh_from_db()
+        purchase.refresh_from_db()
+        self.assertEqual(payment.status, PaymentTransaction.Status.SUCCESSFUL)
+        self.assertEqual(purchase.status, purchase.Status.SUCCESSFUL)
+
+    def test_provider_reference_amount_and_currency_mismatches_grant_no_access(self):
         mismatch_values = (
             {"reference": "ART-other-reference"},
             {"amount": 349},
             {"currency": "EUR"},
-            {"customer_email": "other@example.com"},
         )
         for index, mismatch in enumerate(mismatch_values):
             with self.subTest(mismatch=mismatch):
@@ -616,12 +660,11 @@ class MembershipPaymentVerificationAdditionalTests(TestCase):
             timedelta(days=30),
         )
 
-    def test_amount_currency_reference_and_email_mismatches_are_rejected(self):
+    def test_amount_currency_and_reference_mismatches_are_rejected(self):
         mismatches = (
             {"amount": 1524},
             {"currency": "NGN"},
             {"reference": "MEM-someone-elses-reference"},
-            {"customer_email": "other@example.com"},
         )
         for index, overrides in enumerate(mismatches):
             with self.subTest(overrides=overrides):

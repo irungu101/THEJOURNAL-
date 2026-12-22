@@ -32,7 +32,7 @@ def health(request):
 
 ADMIN_PATH = settings.ADMIN_URL_PATH
 FRONTEND_EXCLUDE = (
-    f"(?!api/|{re.escape(ADMIN_PATH)}|static/|assets/|health|sitemap\.xml|robots\.txt)"
+    rf"(?!api/|{re.escape(ADMIN_PATH)}|static/|assets/|health|sitemap\.xml|robots\.txt)"
 )
 
 urlpatterns = [

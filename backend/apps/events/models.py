@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -7,6 +7,19 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
+
+NAIROBI = ZoneInfo("Africa/Nairobi")
+
+
+def event_effective_end(event):
+    """End time used for ticket sales. Missing end means 23:59 on the start day in Nairobi."""
+    if event.end_at is not None:
+        return event.end_at
+    if event.start_at is None:
+        return None
+    local_start = event.start_at.astimezone(NAIROBI)
+    local_end = local_start.replace(hour=23, minute=59, second=0, microsecond=0)
+    return local_end.astimezone(dt_timezone.utc)
 
 
 class Event(models.Model):
@@ -36,7 +49,8 @@ class Event(models.Model):
         db_index=True,
     )
     start_at = models.DateTimeField()
-    end_at = models.DateTimeField()
+    end_at = models.DateTimeField(null=True, blank=True)
+    stop_sales_at_start = models.BooleanField(default=False)
     timezone = models.CharField(max_length=64, default="UTC")
     organizer_type = models.CharField(
         max_length=10,
@@ -65,6 +79,43 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def effective_end_at(self):
+        return event_effective_end(self)
+
+    @property
+    def sales_close_at(self):
+        end = self.effective_end_at
+        if self.stop_sales_at_start:
+            return min(self.start_at, end) if end else self.start_at
+        return end
+
+    def has_ended(self, at=None):
+        at = at or timezone.now()
+        end = self.effective_end_at
+        return end is not None and end <= at
+
+    def sales_status(self, at=None):
+        at = at or timezone.now()
+        if self.status == self.Status.ARCHIVED:
+            return "CANCELLED"
+        if self.status != self.Status.PUBLISHED or self.published_at is None or self.published_at > at:
+            return "SALES_CLOSED"
+        if self.has_ended(at):
+            return "EVENT_ENDED"
+        tickets = list(self.ticket_types.all()) if self.pk else []
+        active = [ticket for ticket in tickets if ticket.is_active]
+        if not active:
+            return "SALES_CLOSED"
+        states = {ticket.sales_status(at) for ticket in active}
+        if "ON_SALE" in states:
+            return "ON_SALE"
+        if states == {"SOLD_OUT"}:
+            return "SOLD_OUT"
+        if "NOT_STARTED" in states:
+            return "NOT_STARTED"
+        return "SALES_CLOSED"
 
     def clean(self):
         super().clean()
@@ -104,11 +155,6 @@ class Event(models.Model):
             if self.end_at <= self.start_at:
                 errors["end_at"] = (
                     "The end date and time must be after the start date and time."
-                )
-            elif self.end_at < self.start_at + timedelta(hours=1):
-                errors["end_at"] = (
-                    "The end date and time must be at least one hour after "
-                    "the start date and time."
                 )
         if self.delivery_mode == self.DeliveryMode.IN_PERSON and not (
             self.venue or ""
@@ -206,13 +252,19 @@ class TicketType(models.Model):
         errors = {}
         if not (self.name or "").strip():
             errors["name"] = "Enter a ticket name."
+        normalized_currency = (self.currency or "").strip().upper()
         if self.price is not None:
             try:
-                if Decimal(str(self.price)) < 0:
+                numeric_price = Decimal(str(self.price))
+                if numeric_price < 0:
                     errors["price"] = "Price cannot be negative."
+                elif numeric_price > 0:
+                    if numeric_price != numeric_price.to_integral_value():
+                        errors["price"] = "Enter a whole number for the ticket price."
+                    elif normalized_currency == "KES" and numeric_price < 10:
+                        errors["price"] = "Paid tickets must cost at least KES 10."
             except (InvalidOperation, TypeError, ValueError):
                 errors["price"] = "Enter a valid price."
-        normalized_currency = (self.currency or "").strip().upper()
         if (
             len(normalized_currency) != 3
             or not normalized_currency.isalpha()
@@ -228,12 +280,37 @@ class TicketType(models.Model):
             errors["sales_end_at"] = (
                 "Ticket sales must end after the sales start time."
             )
+        event = self.event if self.event_id else getattr(self, "_pending_event", None)
+        if event is not None:
+            event_end = event.effective_end_at
+            if event_end is not None:
+                if self.sales_end_at and self.sales_end_at > event_end:
+                    errors["sales_end_at"] = "Ticket sales must end no later than the event ends."
+                if self.sales_start_at and self.sales_start_at >= event_end:
+                    errors["sales_start_at"] = "Ticket sales must start before the event ends."
         if errors:
             raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         self.clean()
         super().save(*args, **kwargs)
+
+    def sales_status(self, at=None):
+        at = at or timezone.now()
+        event = self.event
+        if event.status != Event.Status.PUBLISHED or event.published_at is None or event.published_at > at or not self.is_active:
+            return "CANCELLED" if event.status == Event.Status.ARCHIVED else "SALES_CLOSED"
+        if event.has_ended(at):
+            return "EVENT_ENDED"
+        if event.stop_sales_at_start and event.start_at <= at:
+            return "SALES_CLOSED"
+        if self.sales_start_at and self.sales_start_at > at:
+            return "NOT_STARTED"
+        if self.sales_end_at and self.sales_end_at <= at:
+            return "SALES_CLOSED"
+        if self.remaining_quantity() <= 0:
+            return "SOLD_OUT"
+        return "ON_SALE"
 
     def sold_quantity(self):
         return sum(

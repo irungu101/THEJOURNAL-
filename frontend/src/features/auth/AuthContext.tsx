@@ -183,6 +183,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
     })
   }, [applyUser, runAuthMutation])
 
+  const chooseUsername = useCallback(async (username: string) => {
+    requestVersionRef.current += 1
+    await runAuthMutation(async () => {
+      const profile = await authApi.chooseUsername(username)
+      if (!isMountedRef.current) return
+      applyUser(profile, true)
+      lastSessionCheckRef.current = Date.now()
+      setIsLoading(false)
+      setAuthError(null)
+    })
+  }, [applyUser, runAuthMutation])
+
   const logout = useCallback(async (onSuccess?: () => void) => {
     if (!userRef.current || logoutInProgressRef.current) return
 
@@ -214,6 +226,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     authError,
     login,
     register,
+    chooseUsername,
     logout,
     retrySession,
   }

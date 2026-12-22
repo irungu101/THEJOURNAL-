@@ -190,6 +190,20 @@ export function useReverifyStudioPayment() {
   })
 }
 
+export function useResolveStudioPayment() {
+  const queryClient = useQueryClient()
+  return useMutation<StudioPaymentReverifyResult, Error, { id: number; reason: string }>({
+    mutationFn: ({ id, reason }) => membershipApi.resolveStudioPayment(id, reason),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['studio', 'payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator'] }),
+        queryClient.invalidateQueries({ queryKey: ['studio', 'finance'] }),
+      ])
+    },
+  })
+}
+
 export type { CreatorPaymentTransaction }
 
 function invalidatePlanQueries(queryClient: ReturnType<typeof useQueryClient>) {

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../features/auth/apiClient'
@@ -89,27 +89,36 @@ describe('article payment return', () => {
     expect(verify).not.toHaveBeenCalled()
   })
 
-  it('offers retry while the provider still reports a pending payment', async () => {
+  it('retries a pending payment automatically until it is confirmed', async () => {
     const pending: ArticlePurchasePaymentVerification = {
       status: 'pending',
       reference: 'ART-pending-reference',
     }
     const verify = vi
       .spyOn(articleApi, 'verifyArticlePurchasePayment')
-      .mockResolvedValue(pending)
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValue({
+        status: 'successful',
+        reference: 'ART-pending-reference',
+        purchase: {
+          id: 19,
+          articleId: 21,
+          articleSlug: 'premium-story',
+          articleTitle: 'A premium story',
+        },
+      })
     renderReturnPage('?trxref=ART-pending-reference')
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment is still processing' }),
+      await screen.findByRole('heading', { name: 'Confirming your payment…' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/article access has not been activated yet/i))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-
-    await waitFor(() => expect(verify).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(verify).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    expect(
+      await screen.findByRole('heading', { name: 'Your article is ready to read.' }),
+    ).toBeInTheDocument()
   })
 
-  it('allows retry when server verification is temporarily unavailable', async () => {
+  it('retries automatically when server verification is temporarily unavailable', async () => {
     const verify = vi
       .spyOn(articleApi, 'verifyArticlePurchasePayment')
       .mockRejectedValueOnce(new ApiError('Try again later.', 503))
@@ -126,16 +135,12 @@ describe('article payment return', () => {
     renderReturnPage('?reference=ART-retry-reference')
 
     expect(
-      await screen.findByRole('heading', { name: 'We could not verify the payment yet' }),
+      await screen.findByRole('heading', { name: 'Confirming your payment…' }),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry verification' }))
-
-    await waitFor(() => {
-      expect(verify).toHaveBeenCalledTimes(2)
-      expect(
-        screen.getByRole('heading', { name: 'Your article is ready to read.' }),
-      ).toBeInTheDocument()
-    })
+    await waitFor(() => expect(verify).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    expect(
+      await screen.findByRole('heading', { name: 'Your article is ready to read.' }),
+    ).toBeInTheDocument()
   })
 
   it('does not claim access when the server rejects the payment', async () => {
@@ -145,7 +150,7 @@ describe('article payment return', () => {
     renderReturnPage('?reference=ART-failed-reference')
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment was not confirmed' }),
+      await screen.findByRole('heading', { name: 'Payment was not completed' }),
     ).toBeInTheDocument()
     expect(screen.getByText(/article access has not been activated/i))
       .toBeInTheDocument()
