@@ -8,15 +8,52 @@ export type DemoAccessState = 'logged-out' | 'registered' | 'member' | 'purchase
 
 const accessLabels: Record<ArticleAccessType, string> = {
   FREE: 'Free',
-  REGISTERED: 'Reader account',
-  METERED_PREVIEW: 'Metered preview',
-  ONE_TIME_PURCHASE: 'Individual access',
-  MEMBERS_ONLY: 'Members only',
-  MEMBER_OR_PURCHASE: 'Member or purchase',
+  REGISTERED: 'Free',
+  METERED_PREVIEW: 'Free',
+  ONE_TIME_PURCHASE: 'Paid',
+  MEMBERS_ONLY: 'For members',
+  MEMBER_OR_PURCHASE: 'Paid',
 }
 
 export function getAccessLabel(type: ArticleAccessType): string {
   return accessLabels[type]
+}
+
+export interface ArticleBadgeInput {
+  type: ArticleAccessType
+  price?: string | null
+  currency?: string
+}
+
+export interface ArticleBadgeContext {
+  hasActivePass?: boolean
+  hasUnlocked?: boolean
+}
+
+export function formatWholePrice(price: string | number | null | undefined, currency?: string): string {
+  const numeric = Number(price)
+  if (!Number.isFinite(numeric) || numeric <= 0) return ''
+  const code = (currency || 'KES').trim().toUpperCase() || 'KES'
+  return `${code} ${Math.round(numeric).toLocaleString('en-KE')}`
+}
+
+export function getArticleAccessBadge(
+  access: ArticleBadgeInput,
+  context: ArticleBadgeContext = {},
+): string {
+  if (
+    access.type === 'FREE' ||
+    access.type === 'REGISTERED' ||
+    access.type === 'METERED_PREVIEW'
+  ) {
+    return 'Free'
+  }
+  if (context.hasUnlocked) return 'Unlocked'
+  if (context.hasActivePass) return 'Included with your membership'
+  const priceLabel = formatWholePrice(access.price, access.currency)
+  if (priceLabel) return priceLabel
+  if (access.type === 'MEMBERS_ONLY') return 'For members'
+  return 'Paid'
 }
 
 export function getPreviewContent(

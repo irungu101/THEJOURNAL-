@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ArticleCard from '../../../components/common/ArticleCard'
 import type { ArticleCardData } from '../../../types/article'
 
 interface ArticleNavigationProps {
@@ -61,17 +62,11 @@ function ArticleNavigation({
         <div className="article-related">
           <span className="eyebrow">If this stayed with you</span>
           <h2>Related reading</h2>
-          <ul>
+          <div className="article-grid article-grid-related">
             {related.map((item) => (
-              <li key={item.slug}>
-                <Link to={`/articles/${item.slug}`}>
-                  <span>{item.category}</span>
-                  <strong>{item.title}</strong>
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              </li>
+              <ArticleCard article={item} key={item.slug} />
             ))}
-          </ul>
+          </div>
         </div>
       )}
 

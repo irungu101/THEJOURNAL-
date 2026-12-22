@@ -97,6 +97,8 @@ export interface ArticleCardData {
   access: {
     type: ArticleAccessType
   }
+  price?: string | null
+  currency?: string
 }
 
 export type Article =
