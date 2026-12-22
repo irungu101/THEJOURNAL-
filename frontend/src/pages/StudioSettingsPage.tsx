@@ -148,7 +148,7 @@ function StudioSettingsPage() {
           </FormSection>
 
           <FormSection
-            description="Shown at the top of the Studio overview. Leave it empty for the default purple banner."
+            description="Shown at the top of the Studio overview. Leave it empty to use the default studio photo."
             title="Studio banner"
           >
             {settings.studio_banner_url && (
@@ -188,7 +188,7 @@ function StudioSettingsPage() {
                 type="button"
                 variant="secondary"
               >
-                Remove banner
+                Reset to default
               </Button>
             )}
           </FormSection>

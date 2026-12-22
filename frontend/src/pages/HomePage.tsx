@@ -1,10 +1,13 @@
 import { ArrowRight } from 'lucide-react'
+import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import ArticleCard from '../components/common/ArticleCard'
 import Container from '../components/common/Container'
 import FeaturedArticle from '../components/common/FeaturedArticle'
+import { AuthContext } from '../features/auth/auth-context'
 import { useArticles } from '../features/articles/articleQueries'
 import { toArticleCardData } from '../features/articles/articleUtils'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 function HomePage() {
@@ -12,6 +15,9 @@ function HomePage() {
     'The Journal — A space for the in-between',
     'Thoughtful writing and good conversation, gathered in one place.',
   )
+  const siteSettings = useSiteSettings()
+  const auth = useContext(AuthContext)
+  const user = auth?.user ?? null
   const articlesQuery = useArticles({ pageSize: 12, ordering: '-published_at' })
   const articleCards = (articlesQuery.data?.results ?? []).map(toArticleCardData)
   const featuredStory =
@@ -22,25 +28,40 @@ function HomePage() {
 
   return (
     <>
-      <section className="home-hero">
+      <section className="home-hero" aria-labelledby="home-hero-title">
         <Container>
-          <div className="home-hero-copy">
-            <span className="eyebrow">Independent writing on public life</span>
-            <h1>
-              Writing on power, culture and <em>the lives we share.</em>
-            </h1>
-            <p className="hero-description">
-              Thoughtful essays on power, culture, gender and the questions
-              shaping our common life.
-            </p>
-            <div className="hero-buttons">
-              <Link className="button button-primary" to="/articles">
-                Explore the writing <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-              <Link className="button button-outline" to="/community">
-                Join the community
-              </Link>
+          <div className="home-hero-grid">
+            <div className="home-hero-copy">
+              <span className="eyebrow">A space for the in-between</span>
+              <h1 id="home-hero-title">{siteSettings.siteName}</h1>
+              <p className="hero-description">
+                Thoughtful essays on power, culture and the lives we share.
+              </p>
+              <div className="hero-buttons">
+                <Link className="button button-primary" to="/articles">
+                  Read the latest <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+                {user ? (
+                  <Link className="button button-outline" to="/community">
+                    Go to Community
+                  </Link>
+                ) : (
+                  <Link className="button button-outline" to="/membership">
+                    Become a member
+                  </Link>
+                )}
+              </div>
             </div>
+            <figure className="home-hero-photo">
+              <img
+                alt="The creator of The Journal"
+                fetchPriority="high"
+                height={1000}
+                loading="eager"
+                src="/images/owner-home.jpg"
+                width={800}
+              />
+            </figure>
           </div>
         </Container>
       </section>
