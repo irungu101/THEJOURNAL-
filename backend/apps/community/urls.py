@@ -4,6 +4,7 @@ from .extended_views import (
     CommunityAuditLogView,
     CommunityChannelManageView,
     CommunityInboxResolveView,
+    CommunityInboxUnreadView,
     CommunityMemberSearchView,
     CommunitySettingsView,
 )
@@ -44,4 +45,5 @@ urlpatterns = [
     path("owner/channels/<int:channel_id>/", CommunityChannelManageView.as_view(), name="channel-manage-detail"),
     path("owner/audit/", CommunityAuditLogView.as_view(), name="owner-audit"),
     path("owner/inbox/<slug:slug>/resolve/", CommunityInboxResolveView.as_view(), name="inbox-resolve"),
+    path("owner/inbox/<slug:slug>/unread/", CommunityInboxUnreadView.as_view(), name="inbox-unread"),
 ]

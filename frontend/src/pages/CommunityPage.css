@@ -1218,3 +1218,330 @@
     max-width: 86%;
   }
 }
+
+/* Part 6: owner inbox, member message button and mobile polish */
+.community-header-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--community-surface, #fff);
+  color: var(--community-text, var(--color-plum));
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.community-inbox-button[aria-expanded='true'] {
+  border-color: var(--community-accent, var(--color-purple));
+  color: var(--community-accent, var(--color-purple));
+}
+
+.community-inbox-badge {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #b33a5e;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.community-message-creator {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--community-accent, var(--color-purple));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--community-accent, var(--color-purple)) 10%, #fff);
+  color: var(--community-accent, var(--color-purple));
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.community-channel-item span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.community-inbox {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  max-height: 360px;
+  min-height: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--community-surface, #fff);
+  color: var(--community-text, var(--color-plum));
+}
+
+.community-inbox-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.community-inbox-head > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.community-inbox-head span {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.community-inbox-head-actions,
+.community-inbox-thread-actions,
+.community-inbox-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.community-inbox-list,
+.community-inbox-thread-view {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+.community-inbox-thread-view {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.community-inbox-filters input {
+  flex: 1 1 150px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: #fff;
+  color: #2d1b45;
+  font: inherit;
+  font-size: 13px;
+}
+
+.community-inbox-filter,
+.community-inbox-text-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-plum);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.community-inbox-filter.is-active {
+  border-color: var(--community-accent, var(--color-purple));
+  background: var(--community-accent, var(--color-purple));
+  color: #fff;
+}
+
+.community-inbox-thread {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.community-inbox-thread.is-unread {
+  border-color: color-mix(in srgb, var(--community-accent, var(--color-purple)) 45%, #fff);
+  background: #fbf8ff;
+}
+
+.community-inbox-thread-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+
+.community-inbox-thread-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.community-inbox-thread-top strong,
+.community-inbox-thread-top time {
+  overflow-wrap: anywhere;
+}
+
+.community-inbox-thread-top time {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.community-inbox-preview {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-inbox-resolved {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f4ec;
+  color: #23613f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.community-inbox-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #b33a5e;
+}
+
+.community-inbox-empty,
+.community-inbox-error {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.community-inbox-error {
+  color: #842d35;
+}
+
+.community-inbox-messages {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+}
+
+.community-inbox-message {
+  display: grid;
+  justify-self: start;
+  gap: 2px;
+  max-width: 78%;
+  padding: 8px 11px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+}
+
+.community-inbox-message.is-own {
+  justify-self: end;
+  border-radius: 14px 14px 4px 14px;
+  background: #f4effb;
+}
+
+.community-inbox-message strong {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.community-inbox-message p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.community-inbox-message time {
+  justify-self: end;
+  color: var(--color-muted);
+  font-size: 10px;
+}
+
+.community-inbox-composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+}
+
+.community-inbox-composer textarea {
+  flex: 1 1 160px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.community-inbox-composer .button {
+  min-height: 44px;
+}
+
+@media (max-width: 640px) {
+  .community-chat-header {
+    flex-wrap: wrap;
+  }
+
+  .community-header-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .community-inbox {
+    max-height: 55dvh;
+  }
+}
+
+@media (max-width: 360px) {
+  .community-header-button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}

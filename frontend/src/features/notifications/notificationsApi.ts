@@ -5,6 +5,7 @@ export interface AppNotification {
   kind:
     | 'MENTIONED'
     | 'REPLIED'
+    | 'PRIVATE_MESSAGE'
     | 'REWARD_RECEIVED'
     | 'ORDER_READY'
     | 'ORDER_PAID'

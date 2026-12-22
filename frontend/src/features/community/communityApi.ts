@@ -75,10 +75,13 @@ export interface CommunityReportItem {
 
 export interface CommunityInboxItem {
   channelSlug: string
+  memberId: number | null
   memberUsername: string
   memberName: string
   lastMessage: string
+  lastMessageAt: string | null
   unreadCount: number
+  resolved: boolean
 }
 
 export interface CommunityOwnerMember {
@@ -229,23 +232,46 @@ export const communityApi = {
     await postJson(`/community/moderate/${action}/user/${userId}/`, { minutes })
   },
 
-  async getOwnerInbox(): Promise<CommunityInboxItem[]> {
+  async getOwnerInbox(search = ''): Promise<CommunityInboxItem[]> {
+    const query = search ? `?search=${encodeURIComponent(search)}` : ''
     const raw = await getJson<{
       results: Array<{
         channel_slug: string
+        member_id?: number | null
         member_username?: string
         member_name?: string
         last_message: string
+        last_message_at?: string | null
         unread_count: number
+        resolved?: boolean
       }>
-    }>('/community/owner/inbox/')
+    }>(`/community/owner/inbox/${query}`)
     return raw.results.map((item) => ({
       channelSlug: item.channel_slug,
+      memberId: item.member_id ?? null,
       memberUsername: item.member_username || '',
       memberName: item.member_name || item.member_username || 'Reader',
       lastMessage: item.last_message,
+      lastMessageAt: item.last_message_at || null,
       unreadCount: item.unread_count,
+      resolved: Boolean(item.resolved),
     }))
+  },
+
+  async resolveInboxThread(slug: string): Promise<boolean> {
+    const raw = await postJson<{ resolved: boolean }>(
+      `/community/owner/inbox/${encodeURIComponent(slug)}/resolve/`,
+      {},
+    )
+    return raw.resolved
+  },
+
+  async markInboxUnread(slug: string): Promise<number> {
+    const raw = await postJson<{ unread_count: number }>(
+      `/community/owner/inbox/${encodeURIComponent(slug)}/unread/`,
+      {},
+    )
+    return raw.unread_count
   },
 
   async getOwnerReports(): Promise<CommunityReportItem[]> {

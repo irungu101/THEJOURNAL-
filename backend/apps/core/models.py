@@ -49,6 +49,7 @@ class Notification(models.Model):
         ORDER_READY = "ORDER_READY", "Order ready for collection"
         ORDER_PAID = "ORDER_PAID", "New paid order"
         ORDER_CONFIRMED = "ORDER_CONFIRMED", "Order confirmed"
+        PRIVATE_MESSAGE = "PRIVATE_MESSAGE", "New private message"
         MODERATION = "MODERATION", "Community notice"
 
     user = models.ForeignKey(

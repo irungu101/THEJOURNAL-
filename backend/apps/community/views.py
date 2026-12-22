@@ -237,6 +237,11 @@ class CommunityMessageListView(APIView):
                 )
             cache.set(day_key, everyone_count + 1, timeout=86400)
 
+        is_new_private_thread = bool(
+            channel.kind == CommunityChannel.Kind.DIRECT
+            and not is_publication_manager(user)
+            and not CommunityMessage.objects.filter(channel=channel, author=user).exists()
+        )
         message = CommunityMessage.objects.create(
             channel=channel,
             author=user,
@@ -246,6 +251,20 @@ class CommunityMessageListView(APIView):
         )
 
         from apps.core.notifications import notify
+
+        if is_new_private_thread:
+            from apps.accounts.models import PublicationManager
+
+            handle = user.username or user.display_name or 'A member'
+            for manager in PublicationManager.objects.filter(is_active=True).select_related('user'):
+                if manager.user_id == user.id:
+                    continue
+                notify(
+                    manager.user,
+                    'PRIVATE_MESSAGE',
+                    f"@{handle} started a private conversation with you.",
+                    f"/community?channel={channel.slug}&inbox=1",
+                )
 
         if reply_to is not None and reply_to.author_id and reply_to.author_id != user.id:
             notify(
