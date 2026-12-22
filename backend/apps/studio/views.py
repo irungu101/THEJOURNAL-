@@ -107,6 +107,8 @@ class StudioDashboardView(APIView):
 
         from apps.community.models import MessageReport
         from apps.events.models import Event
+        from apps.memberships.models import MembershipPlan
+        from apps.products.models import Product
 
         summary = {
             "scheduled_articles": Article.objects.filter(
@@ -134,6 +136,13 @@ class StudioDashboardView(APIView):
             "orders_to_prepare": ShopOrder.objects.filter(
                 status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
             ).count(),
+            "has_membership_plans": MembershipPlan.objects.filter(
+                is_active=True, price__gt=0
+            ).exists(),
+            "has_products": Product.objects.exclude(
+                status=Product.Status.ARCHIVED
+            ).exists(),
+            "has_events": Event.objects.exists(),
         }
 
         needs_attention = []

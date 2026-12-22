@@ -122,6 +122,9 @@ export interface StudioDashboard {
     newReadersThisMonth: number
     revenueToday?: string
     ordersToPrepare?: number
+    hasMembershipPlans?: boolean
+    hasProducts?: boolean
+    hasEvents?: boolean
     needsAttention?: Array<{ kind: string; label: string; amount: string; createdAt: string }>
   }
   recentReaders: StudioReader[]

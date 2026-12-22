@@ -130,6 +130,9 @@ interface DashboardResponse {
     new_readers_this_month: number
     revenue_today?: string
     orders_to_prepare?: number
+    has_membership_plans?: boolean
+    has_products?: boolean
+    has_events?: boolean
   }
   needs_attention?: Array<{
     kind: string
@@ -284,6 +287,9 @@ export const studioApi = {
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
           revenueToday: response.summary_extra.revenue_today,
           ordersToPrepare: response.summary_extra.orders_to_prepare,
+          hasMembershipPlans: response.summary_extra.has_membership_plans,
+          hasProducts: response.summary_extra.has_products,
+          hasEvents: response.summary_extra.has_events,
           needsAttention: response.needs_attention?.map((row) => ({
             kind: row.kind,
             label: row.label,

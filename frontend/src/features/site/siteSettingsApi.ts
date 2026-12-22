@@ -1,4 +1,4 @@
-import { getJson, patchJson } from '../auth/apiClient'
+import { getJson, patchJson, postForm } from '../auth/apiClient'
 
 export interface PublicSiteSettings {
   siteName: string
@@ -22,6 +22,7 @@ export interface StudioSiteSettings {
   announcement_link: string
   announcement_enabled: boolean
   announcement_end_at: string | null
+  studio_banner_url: string
   updated_at: string
 }
 
@@ -43,5 +44,11 @@ export const siteSettingsApi = {
   },
   updateStudio(data: Partial<StudioSiteSettings>): Promise<StudioSiteSettings> {
     return patchJson<StudioSiteSettings>('/studio/settings/', data)
+  },
+  uploadStudioBanner(file: File): Promise<{ url: string }> {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('kind', 'studio-banner')
+    return postForm<{ url: string }>('/studio/uploads/image/', formData)
   },
 }

@@ -12,6 +12,7 @@ class SiteSettings(models.Model):
     announcement_link = models.CharField(max_length=500, blank=True, default="")
     announcement_enabled = models.BooleanField(default=False)
     announcement_end_at = models.DateTimeField(null=True, blank=True)
+    studio_banner_url = models.CharField(max_length=500, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

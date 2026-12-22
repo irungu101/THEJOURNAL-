@@ -37,6 +37,7 @@ function StudioSettingsPage() {
   const [error, setError] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -63,6 +64,22 @@ function StudioSettingsPage() {
     setSettings((current) => (current ? { ...current, [key]: value } : current))
   }
 
+  async function handleBannerUpload(file: File | undefined) {
+    if (!file) return
+    setError('')
+    setSavedMessage('')
+    setUploading(true)
+    try {
+      const result = await siteSettingsApi.uploadStudioBanner(file)
+      update('studio_banner_url', result.url)
+      setSavedMessage('Banner uploaded. Choose Save settings to keep it.')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'The banner could not be uploaded.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!settings) return
@@ -79,6 +96,7 @@ function StudioSettingsPage() {
         announcement_link: settings.announcement_link,
         announcement_enabled: settings.announcement_enabled,
         announcement_end_at: settings.announcement_end_at,
+        studio_banner_url: settings.studio_banner_url,
       })
       setSettings(updated)
       setSavedMessage('Settings saved.')
@@ -126,6 +144,52 @@ function StudioSettingsPage() {
                 />
               </FormField>
             </div>
+          </FormSection>
+
+          <FormSection
+            description="Shown at the top of the Studio overview. Leave it empty for the default purple banner."
+            title="Studio banner"
+          >
+            {settings.studio_banner_url && (
+              <img
+                alt="Studio banner preview"
+                className="studio-banner-preview"
+                loading="lazy"
+                src={settings.studio_banner_url}
+              />
+            )}
+            <div className="studio-form-grid">
+              <FormField
+                hint="Upload a wide photo. It is saved in your image storage."
+                label="Upload a photo"
+              >
+                <Input
+                  accept="image/*"
+                  disabled={uploading}
+                  onChange={(event) => void handleBannerUpload(event.target.files?.[0])}
+                  type="file"
+                />
+              </FormField>
+              <FormField hint="Or paste a link to an image." label="Image URL">
+                <Input
+                  maxLength={500}
+                  onChange={(event) => update('studio_banner_url', event.target.value)}
+                  placeholder="https://…"
+                  type="url"
+                  value={settings.studio_banner_url}
+                />
+              </FormField>
+            </div>
+            {uploading && <p role="status">Uploading…</p>}
+            {settings.studio_banner_url && (
+              <Button
+                onClick={() => update('studio_banner_url', '')}
+                type="button"
+                variant="secondary"
+              >
+                Remove banner
+              </Button>
+            )}
           </FormSection>
 
           <FormSection

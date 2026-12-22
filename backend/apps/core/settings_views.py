@@ -48,6 +48,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "announcement_link",
             "announcement_enabled",
             "announcement_end_at",
+            "studio_banner_url",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
@@ -66,6 +67,16 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             or value.startswith("http://")
         ):
             raise serializers.ValidationError("Use a site link or a full https:// link.")
+        return value
+
+    def validate_studio_banner_url(self, value):
+        value = (value or "").strip()
+        if value and not (
+            value.startswith("/")
+            or value.startswith("https://")
+            or value.startswith("http://")
+        ):
+            raise serializers.ValidationError("Use a full https:// image link or upload a photo.")
         return value
 
     def validate_site_name(self, value):
