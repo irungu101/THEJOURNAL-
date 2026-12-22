@@ -10,6 +10,7 @@ import {
   Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { StudioShopTabs } from '../features/cart/StudioShopTabs'
 import { shopApi } from '../features/cart/shopApi'
 import type { StudioShopSettings } from '../features/cart/shopApi'
@@ -80,6 +81,11 @@ function StudioShopSettingsPage() {
         <p>Pickup details, delivery options and the message buyers see after paying.</p>
       </header>
       <StudioShopTabs />
+
+      <StudioSuccessNotice
+        notice={savedMessage ? { message: savedMessage } : null}
+        onDismiss={() => setSavedMessage('')}
+      />
 
       {loading && <p role="status">Loading shop settings…</p>}
       {error && <p className="studio-form-error" role="alert">{error}</p>}
@@ -158,11 +164,6 @@ function StudioShopSettingsPage() {
             </div>
           </FormSection>
 
-          {savedMessage && (
-            <p className="studio-form-success" role="status">
-              {savedMessage}
-            </p>
-          )}
           <ActionBar>
             <Button loading={saving} type="submit" variant="primary">
               {saving ? 'Saving…' : 'Save shop settings'}

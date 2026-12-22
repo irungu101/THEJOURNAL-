@@ -2,6 +2,7 @@ import { RefreshCw, Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { communityApi } from '../features/community/communityApi'
 import type {
   CommunityInboxItem,
@@ -148,7 +149,10 @@ export function StudioChatPanel() {
         ))}
       </nav>
 
-      {notice && <p className="studio-membership-notice" role="status">{notice}</p>}
+      <StudioSuccessNotice
+        notice={notice ? { message: notice } : null}
+        onDismiss={() => setNotice('')}
+      />
       {error && <p className="studio-membership-error" role="alert">{error}</p>}
       {loading && <p className="studio-reader-state" role="status">Loading community data…</p>}
 

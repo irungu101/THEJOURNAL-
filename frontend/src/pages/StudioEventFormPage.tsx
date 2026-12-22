@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { editorialPhotos } from '../features/articles/photos'
 import {
   useCreateEvent,
@@ -1136,11 +1137,26 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
           </ul>
         </div>
       )}
-      {successMessage && (
-        <p className="studio-event-success" role="status">
-          {successMessage}
-        </p>
-      )}
+      <StudioSuccessNotice
+        notice={
+          successMessage
+            ? {
+                message: successMessage,
+                actions:
+                  successMessage === 'Event published.'
+                    ? [
+                        {
+                          label: 'View event',
+                          to: event ? `/events/${encodeURIComponent(event.slug)}` : '/events',
+                        },
+                        { label: 'Add another', to: '/studio/events/new' },
+                      ]
+                    : undefined,
+              }
+            : null
+        }
+        onDismiss={() => setSuccessMessage('')}
+      />
 
       <form className="studio-event-form" noValidate onSubmit={handleSubmit}>
         <section className="studio-event-form-panel">

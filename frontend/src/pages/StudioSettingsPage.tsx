@@ -9,6 +9,7 @@ import {
   Switch,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import type { StudioSiteSettings } from '../features/site/siteSettingsApi'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -115,6 +116,11 @@ function StudioSettingsPage() {
         <h1>Settings</h1>
         <p>Switch parts of the public site on or off, and edit the shared name and announcement.</p>
       </header>
+
+      <StudioSuccessNotice
+        notice={savedMessage ? { message: savedMessage } : null}
+        onDismiss={() => setSavedMessage('')}
+      />
 
       {loading && <p role="status">Loading settings…</p>}
       {error && <p className="studio-form-error" role="alert">{error}</p>}
@@ -268,7 +274,6 @@ function StudioSettingsPage() {
             </div>
           </FormSection>
 
-          {savedMessage && <p className="studio-form-success" role="status">{savedMessage}</p>}
           <ActionBar>
             <Button loading={saving} type="submit">
               {saving ? 'Saving…' : 'Save settings'}

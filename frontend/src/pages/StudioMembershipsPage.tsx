@@ -19,6 +19,7 @@ import {
   Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import {
   useCreateMembershipPlan,
   useCreatorMemberships,
@@ -289,7 +290,10 @@ function StudioMembershipsPage() {
         ))}
       </nav>
 
-      {notice && <p className="studio-membership-notice" role="status">{notice}</p>}
+      <StudioSuccessNotice
+        notice={notice ? { message: notice } : null}
+        onDismiss={() => setNotice('')}
+      />
       {actionError && <p className="studio-membership-error" role="alert">{actionError}</p>}
 
       {view === 'plans' && (

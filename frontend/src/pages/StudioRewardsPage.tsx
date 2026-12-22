@@ -10,6 +10,8 @@ import {
   Switch,
   Textarea,
 } from '../components/ui/StudioForm'
+import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import type { StudioSuccessValue } from '../components/ui/StudioSuccessNotice'
 import { ApiError } from '../features/auth/apiClient'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { rewardsApi } from '../features/rewards/rewardsApi'
@@ -65,6 +67,13 @@ function memberLabel(member: { username?: string; displayName?: string; display_
   return member.displayName || member.display_name || member.email || 'Reader'
 }
 
+function memberInitials(name: string) {
+  const parts = name.replace(/^@/, '').trim().split(/[\s._-]+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
 function targetKey(target: RewardTarget) {
   return target.username ? target.username.toLowerCase() : target.email.toLowerCase()
 }
@@ -72,7 +81,8 @@ function targetKey(target: RewardTarget) {
 function StudioRewardsPage() {
   usePageMeta('Rewards — Studio', 'Reward readers and manage gift codes.')
   const [tab, setTab] = useState<TabId>('reward')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<StudioSuccessValue | null>(null)
+  const [showExtras, setShowExtras] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -166,7 +176,7 @@ function StudioRewardsPage() {
         ? current
         : [...current, target],
     )
-    setNotice('')
+    setNotice(null)
   }
 
   function removeTarget(target: RewardTarget) {
@@ -193,7 +203,7 @@ function StudioRewardsPage() {
 
   async function submitGrant() {
     setError('')
-    setNotice('')
+    setNotice(null)
     if (targets.length === 0) {
       setError('Choose at least one reader to reward.')
       return
@@ -220,12 +230,21 @@ function StudioRewardsPage() {
       if (kind === 'PASS') payload.days = amount
       else payload.credits = amount
       const result = await rewardsApi.grantReward(payload)
-      setNotice(
-        `Reward given to ${result.results.length} reader${result.results.length === 1 ? '' : 's'}.`,
-      )
+      const single = targets.length === 1 ? targets[0] : null
+      const recipient = single
+        ? single.username
+          ? `@${single.username}`
+          : single.displayName || single.email
+        : `${result.results.length} reader${result.results.length === 1 ? '' : 's'}`
+      setNotice({
+        message: `Reward given to ${recipient}.`,
+        detail: kind === 'PASS' ? `${amount} membership day${amount === 1 ? '' : 's'} added.` : `${amount} free article${amount === 1 ? '' : 's'} added.`,
+        actions: [{ label: 'View history', onClick: () => setTab('history') }],
+      })
       setTargets([])
       setNote('')
       setExpiresAt('')
+      setShowExtras(false)
       await loadAll()
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The reward could not be given.')
@@ -245,7 +264,7 @@ function StudioRewardsPage() {
 
   async function createCode() {
     setError('')
-    setNotice('')
+    setNotice(null)
     const amount = Number(codeAmountValue)
     if (!Number.isFinite(amount) || amount < 1) {
       setError(codeKind === 'PASS' ? 'Enter the number of membership days.' : 'Enter the number of free articles.')
@@ -263,7 +282,10 @@ function StudioRewardsPage() {
       if (customCode.trim()) payload.custom_code = customCode.trim()
       if (codeExpiresAt) payload.expires_at = new Date(codeExpiresAt).toISOString()
       const created = await rewardsApi.createGiftCode(payload)
-      setNotice(`Gift code ${created.code} created.`)
+      setNotice({
+        message: `Gift code ${created.code} created.`,
+        actions: [{ label: 'Create another', onClick: () => setNotice(null) }],
+      })
       setCustomCode('')
       setCodeLabel('')
       setCodeExpiresAt('')
@@ -278,9 +300,9 @@ function StudioRewardsPage() {
   async function copyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code)
-      setNotice(`Copied ${code}.`)
+      setNotice({ message: `Copied ${code}.` })
     } catch {
-      setNotice(`Copy this code: ${code}`)
+      setNotice({ message: `Copy this code: ${code}` })
     }
   }
 
@@ -323,8 +345,8 @@ function StudioRewardsPage() {
         </p>
       </div>
 
+      <StudioSuccessNotice notice={notice} onDismiss={() => setNotice(null)} />
       {error && <p className="studio-form-error" role="alert">{error}</p>}
-      {notice && <p className="studio-form-success" role="status">{notice}</p>}
 
       <div className="studio-rewards-tabs" role="tablist" aria-label="Rewards sections">
         <button
@@ -394,12 +416,15 @@ function StudioRewardsPage() {
                       email: reader.email,
                     }
                     return (
-                      <li key={reader.id}>
-                        <span>
-                          <strong>{target.username ? `@${target.username}` : reader.displayName}</strong>
-                          <small>{reader.displayName} · {reader.email}</small>
+                      <li className="studio-rewards-suggestion-row" key={reader.id}>
+                        <span aria-hidden="true" className="studio-rewards-avatar">
+                          {memberInitials(target.username || reader.displayName)}
                         </span>
-                        <Button onClick={() => addTarget(target)} variant="secondary">
+                        <span className="studio-rewards-suggestion-copy">
+                          <strong>{target.username ? `@${target.username}` : reader.displayName}</strong>
+                          <small>{reader.displayName}{reader.email ? ` · ${reader.email}` : ''}</small>
+                        </span>
+                        <Button className="studio-rewards-add-button" onClick={() => addTarget(target)} variant="secondary">
                           Add
                         </Button>
                       </li>
@@ -430,6 +455,7 @@ function StudioRewardsPage() {
 
               <FormField label="Reward" wide>
                 <RadioCards
+                  className="studio-rewards-kind-cards"
                   legend="What to give"
                   name="reward-kind"
                   onChange={(value) => setKind(value)}
@@ -509,21 +535,36 @@ function StudioRewardsPage() {
                 </div>
               )}
 
-              <FormField label="Note for the reader (optional)" wide>
-                <Textarea
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="Why you are giving this reward"
-                  rows={2}
-                  value={note}
-                />
-              </FormField>
-              <FormField hint="For free article credits." label="Expiry (optional)" wide>
-                <Input
-                  onChange={(event) => setExpiresAt(event.target.value)}
-                  type="datetime-local"
-                  value={expiresAt}
-                />
-              </FormField>
+              <div className="studio-form-field is-wide">
+                <button
+                  aria-controls="reward-extra-fields"
+                  aria-expanded={showExtras}
+                  className="studio-rewards-more"
+                  onClick={() => setShowExtras((current) => !current)}
+                  type="button"
+                >
+                  {showExtras ? 'Hide note and expiry' : 'Add a note or expiry (optional)'}
+                </button>
+              </div>
+              {showExtras && (
+                <div className="studio-form-field is-wide studio-rewards-extra" id="reward-extra-fields">
+                  <FormField label="Note for the reader (optional)">
+                    <Textarea
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Why you are giving this reward"
+                      rows={2}
+                      value={note}
+                    />
+                  </FormField>
+                  <FormField hint="For free article credits." label="Expiry (optional)">
+                    <Input
+                      onChange={(event) => setExpiresAt(event.target.value)}
+                      type="datetime-local"
+                      value={expiresAt}
+                    />
+                  </FormField>
+                </div>
+              )}
             </div>
             <ActionBar>
               <Button disabled={saving || targets.length === 0} loading={saving} onClick={() => void submitGrant()}>
@@ -544,7 +585,7 @@ function StudioRewardsPage() {
                 value={memberFilter}
               />
             </FormField>
-            <div className="community-preset-row" role="group" aria-label="Top members period">
+            <div className="studio-rewards-segmented" role="group" aria-label="Top members period">
               {(['month', '30d', 'all'] as const).map((item) => (
                 <button
                   aria-pressed={period === item}
@@ -560,62 +601,56 @@ function StudioRewardsPage() {
             {filteredTop.length === 0 ? (
               <p className="studio-form-hint">No member activity in this period yet.</p>
             ) : (
-              <div className="studio-data-table-wrap">
-                <table className="studio-data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Select</th>
-                      <th scope="col">Member</th>
-                      <th scope="col">Messages</th>
-                      <th scope="col">Articles bought</th>
-                      <th scope="col">Total spent</th>
-                      <th scope="col">Member since</th>
-                      <th scope="col">Last reward</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTop.map((member) => (
-                      <tr key={member.user_id}>
-                        <td data-label="Select">
-                          <input
-                            aria-label={`Select ${member.username ? `@${member.username}` : member.display_name}`}
-                            checked={isSelected(member)}
-                            onChange={() => toggleTopMember(member)}
-                            type="checkbox"
-                          />
-                        </td>
-                        <td data-label="Member">
-                          <strong>{member.username ? `@${member.username}` : member.display_name}</strong>
-                          <small>{member.display_name}</small>
-                        </td>
-                        <td data-label="Messages">{member.messages}</td>
-                        <td data-label="Articles bought">{member.articles_bought}</td>
-                        <td data-label="Total spent">
-                          KES {Math.round(Number(member.total_spent) || 0).toLocaleString('en-KE')}
-                        </td>
-                        <td data-label="Member since">{formatDate(member.member_since)}</td>
-                        <td data-label="Last reward">{formatDate(member.last_reward_date)}</td>
-                        <td data-label="Action">
-                          <Button
-                            onClick={() => {
-                              addTarget({
-                                username: member.username || '',
-                                displayName: member.display_name,
-                                email: member.email,
-                              })
-                              setTab('reward')
-                            }}
-                            variant="secondary"
-                          >
-                            Reward
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="studio-rewards-member-list">
+                {filteredTop.map((member) => {
+                  const handle = member.username ? `@${member.username}` : member.display_name
+                  return (
+                    <li className="studio-rewards-member-card" key={member.user_id}>
+                      <input
+                        aria-label={`Select ${handle}`}
+                        checked={isSelected(member)}
+                        className="studio-rewards-member-check"
+                        onChange={() => toggleTopMember(member)}
+                        type="checkbox"
+                      />
+                      <div className="studio-rewards-member-main">
+                        <div className="studio-rewards-member-head">
+                          <span aria-hidden="true" className="studio-rewards-avatar">
+                            {memberInitials(member.username || member.display_name)}
+                          </span>
+                          <div>
+                            <strong>{handle}</strong>
+                            <small>{member.display_name}</small>
+                          </div>
+                        </div>
+                        <dl className="studio-rewards-member-stats">
+                          <div><dt>Messages</dt><dd>{member.messages}</dd></div>
+                          <div><dt>Articles bought</dt><dd>{member.articles_bought}</dd></div>
+                          <div>
+                            <dt>Total spent</dt>
+                            <dd>KES {Math.round(Number(member.total_spent) || 0).toLocaleString('en-KE')}</dd>
+                          </div>
+                          <div><dt>Last reward</dt><dd>{formatDate(member.last_reward_date)}</dd></div>
+                          <div><dt>Member since</dt><dd>{formatDate(member.member_since)}</dd></div>
+                        </dl>
+                      </div>
+                      <Button
+                        onClick={() => {
+                          addTarget({
+                            username: member.username || '',
+                            displayName: member.display_name,
+                            email: member.email,
+                          })
+                          setTab('reward')
+                        }}
+                        variant="secondary"
+                      >
+                        Reward
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
             )}
           </FormSection>
         </div>
@@ -794,42 +829,39 @@ function StudioRewardsPage() {
             {history.length === 0 ? (
               <p className="studio-form-hint">No rewards have been given yet.</p>
             ) : (
-              <div className="studio-data-table-wrap">
-                <table className="studio-data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Reader</th>
-                      <th scope="col">Reward</th>
-                      <th scope="col">When</th>
-                      <th scope="col">From</th>
-                      <th scope="col">Why</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((grant) => (
-                      <tr key={grant.id}>
-                        <td data-label="Reader">
-                          <strong>
-                            {grant.user_username ? `@${grant.user_username}` : grant.user_display_name || grant.user_email}
-                          </strong>
-                          {grant.user_email && <small>{grant.user_email}</small>}
-                        </td>
-                        <td data-label="Reward">
+              <ul className="studio-rewards-history-list">
+                {history.map((grant) => (
+                  <li className="studio-rewards-history-card" key={grant.id}>
+                    <div className="studio-rewards-member-head">
+                      <span aria-hidden="true" className="studio-rewards-avatar">
+                        {memberInitials(grant.user_username || grant.user_display_name || grant.user_email || 'Reader')}
+                      </span>
+                      <div>
+                        <strong>
+                          {grant.user_username ? `@${grant.user_username}` : grant.user_display_name || grant.user_email}
+                        </strong>
+                        {grant.user_email && <small>{grant.user_email}</small>}
+                      </div>
+                    </div>
+                    <dl className="studio-rewards-member-stats">
+                      <div>
+                        <dt>Reward</dt>
+                        <dd>
                           {grant.kind === 'PASS'
                             ? `${grant.pass_days ?? 0} membership day${grant.pass_days === 1 ? '' : 's'}`
                             : grant.kind === 'CREDITS'
                               ? `${grant.credits_granted} free article${grant.credits_granted === 1 ? '' : 's'}`
                               : 'Free article access'}
-                          {grant.revoked_at && <small> Revoked</small>}
-                        </td>
-                        <td data-label="When">{formatDateTime(grant.created_at)}</td>
-                        <td data-label="From">{grant.granted_by || '—'}</td>
-                        <td data-label="Why">{grant.reason || grant.note || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                          {grant.revoked_at ? ' · Revoked' : ''}
+                        </dd>
+                      </div>
+                      <div><dt>When</dt><dd>{formatDateTime(grant.created_at)}</dd></div>
+                      <div><dt>From</dt><dd>{grant.granted_by || '—'}</dd></div>
+                      <div><dt>Why</dt><dd>{grant.reason || grant.note || '—'}</dd></div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
             )}
           </FormSection>
         </div>
