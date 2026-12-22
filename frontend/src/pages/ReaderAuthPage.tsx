@@ -1,7 +1,9 @@
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import AuthLayout from '../components/auth/AuthLayout'
+import { Button, FormField, Input } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { checkUsernameAvailability } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
@@ -14,6 +16,7 @@ interface ReaderAuthPageProps {
 }
 
 const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
+const SLOW_LOGIN_MS = 20_000
 
 type AuthField = 'username' | 'email' | 'password'
 
@@ -53,6 +56,8 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const [status, setStatus] = useState(() => googleErrorMessage(searchParams.get('oauth_error')))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
+  const [slowNotice, setSlowNotice] = useState('')
+  const slowTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -63,6 +68,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       navigate(returnTo ?? (user.isPublicationManager ? '/studio' : '/account'), { replace: true })
     }
   }, [isLoading, navigate, returnTo, user])
+
+  useEffect(() => {
+    return () => {
+      if (slowTimerRef.current) window.clearTimeout(slowTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isRegister) return
@@ -126,7 +137,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
     event.preventDefault()
     if (!validateForm()) return
     setStatus('')
+    setSlowNotice('')
     setIsSubmitting(true)
+    slowTimerRef.current = window.setTimeout(() => {
+      setSlowNotice('This is taking longer than usual. The server may be waking up. Please try again.')
+      setIsSubmitting(false)
+    }, SLOW_LOGIN_MS)
     try {
       if (isRegister) {
         await register({
@@ -156,187 +172,201 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
         setErrors(serverErrors)
         setStatus(Object.keys(serverErrors).length ? '' : error.message)
       } else {
-        throw error
+        setStatus('We could not reach the server. Please try again.')
       }
     } finally {
+      if (slowTimerRef.current) {
+        window.clearTimeout(slowTimerRef.current)
+        slowTimerRef.current = null
+      }
       setIsSubmitting(false)
     }
   }
 
   return (
-    <section className="account-page auth-page" aria-labelledby="account-heading">
-      <div className="account-layout auth-layout-short">
-        <div className="account-form-panel">
-          <span className="eyebrow">{isRegister ? 'Create your reader account' : 'Welcome back'}</span>
-          <h1 id="account-heading">{isRegister ? 'Join the journal.' : 'Log in.'}</h1>
-          <p className="account-intro">
-            {isRegister
-              ? 'Email, password and a username. That is all you need.'
-              : 'Use your email address and password to continue.'}
+    <AuthLayout
+      eyebrow={isRegister ? 'Create your reader account' : 'Welcome back'}
+      footerLinks={[
+        { label: 'About The Journal', to: '/about' },
+        { label: 'Membership', to: '/membership' },
+        { label: 'Community guidelines', to: '/community-guidelines' },
+      ]}
+      intro={
+        isRegister
+          ? 'Email, password and a username. That is all you need.'
+          : 'Use your email address and password to continue.'
+      }
+      title={isRegister ? 'Join the journal.' : 'Log in.'}
+    >
+      {returnTo && (
+        <p className="auth-return-note">
+          After signing in, you’ll return to the page that brought you here.
+        </p>
+      )}
+
+      <form className="auth-form" noValidate onSubmit={handleSubmit}>
+        {Object.keys(errors).length > 0 && (
+          <p className="auth-error" role="alert">
+            Please check the highlighted fields.
           </p>
-          {returnTo && (
-            <p className="account-return-note">
-              After signing in, you’ll return to the page that brought you here.
-            </p>
-          )}
+        )}
 
-          <form className="account-form" noValidate onSubmit={handleSubmit}>
-            {Object.keys(errors).length > 0 && (
-              <p className="account-validation-summary" role="alert">
-                Please check the highlighted fields.
-              </p>
-            )}
+        {isRegister && (
+          <FormField
+            error={errors.username}
+            hint="3 to 20 letters, numbers, or underscores. This is the name other readers see."
+            label="Username"
+          >
+            <Input
+              aria-invalid={Boolean(errors.username)}
+              aria-label="Username"
+              autoComplete="username"
+              id="account-username"
+              name="username"
+              onChange={(event) => {
+                setUsername(event.target.value)
+                clearFieldError('username')
+              }}
+              placeholder="yourname"
+              type="text"
+              value={username}
+            />
+          </FormField>
+        )}
+        {isRegister && usernameHint && !errors.username && (
+          <p className="auth-availability is-available" role="status">
+            {usernameHint}
+          </p>
+        )}
 
-            {isRegister && (
-              <div className="account-field">
-                <label htmlFor="account-username">Username</label>
-                <input
-                  autoComplete="username"
-                  aria-describedby={errors.username ? 'account-username-error' : undefined}
-                  aria-invalid={Boolean(errors.username)}
-                  id="account-username"
-                  name="username"
-                  onChange={(event) => {
-                    setUsername(event.target.value)
-                    clearFieldError('username')
-                  }}
-                  placeholder="yourname"
-                  required
-                  type="text"
-                  value={username}
-                />
-                <span className="account-field-hint">
-                  3 to 20 letters, numbers, or underscores. This is the name other readers see.
-                </span>
-                {usernameHint && !errors.username && (
-                  <span className="account-field-hint">{usernameHint}</span>
-                )}
-                {errors.username && (
-                  <span className="account-field-error" id="account-username-error">{errors.username}</span>
-                )}
-              </div>
-            )}
+        <FormField error={errors.email} label="Email address">
+          <Input
+            aria-invalid={Boolean(errors.email)}
+            aria-label="Email address"
+            autoComplete="email"
+            id="account-email"
+            name="email"
+            onChange={(event) => {
+              setEmail(event.target.value)
+              clearFieldError('email')
+            }}
+            required
+            type="email"
+            value={email}
+          />
+        </FormField>
 
-            <div className="account-field">
-              <label htmlFor="account-email">Email address</label>
-              <input
-                autoComplete="email"
-                aria-describedby={errors.email ? 'account-email-error' : undefined}
-                aria-invalid={Boolean(errors.email)}
-                id="account-email"
-                name="email"
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  clearFieldError('email')
-                }}
-                required
-                type="email"
-                value={email}
-              />
-              {errors.email && (
-                <span className="account-field-error" id="account-email-error">{errors.email}</span>
-              )}
-            </div>
-
-            <div className="account-field">
-              <label htmlFor="account-password">Password</label>
-              <div className="account-password-input">
-                <input
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  aria-describedby={errors.password ? 'account-password-error' : undefined}
-                  aria-invalid={Boolean(errors.password)}
-                  id="account-password"
-                  minLength={isRegister ? MIN_PASSWORD_LENGTH : undefined}
-                  name="password"
-                  onChange={(event) => {
-                    setPassword(event.target.value)
-                    clearFieldError('password')
-                  }}
-                  required
-                  type={passwordVisible ? 'text' : 'password'}
-                  value={password}
-                />
-                <button
-                  aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-                  aria-pressed={passwordVisible}
-                  className="password-visibility-toggle"
-                  onClick={() => setPasswordVisible((visible) => !visible)}
-                  type="button"
-                >
-                  {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                </button>
-              </div>
-              {errors.password && (
-                <span className="account-field-error" id="account-password-error">{errors.password}</span>
-              )}
-              {isRegister && !errors.password && (
-                <span className="account-field-hint">Use at least {MIN_PASSWORD_LENGTH} characters.</span>
-              )}
-            </div>
-
-            {!isRegister && (
-              <p className="account-forgot-link">
-                <Link to={getAuthPath('/forgot-password', returnTo)}>Forgot password?</Link>
-              </p>
-            )}
-
+        <FormField error={errors.password} label="Password">
+          <div className="auth-password-wrap">
+            <Input
+              aria-invalid={Boolean(errors.password)}
+              aria-label="Password"
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              id="account-password"
+              name="password"
+              onChange={(event) => {
+                setPassword(event.target.value)
+                clearFieldError('password')
+              }}
+              required
+              type={passwordVisible ? 'text' : 'password'}
+              value={password}
+            />
             <button
-              className="button button-primary account-submit"
-              disabled={isSubmitting || isLoading}
-              type="submit"
+              aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+              aria-pressed={passwordVisible}
+              className="auth-password-toggle"
+              onClick={() => setPasswordVisible((visible) => !visible)}
+              type="button"
             >
-              {isLoading
-                ? 'Checking your session…'
-                : isSubmitting
-                  ? 'Please wait…'
-                  : isRegister
-                    ? 'Create account'
-                    : 'Log in'}
-              <ArrowRight size={16} aria-hidden="true" />
+              {passwordVisible ? (
+                <EyeOff size={18} aria-hidden="true" />
+              ) : (
+                <Eye size={18} aria-hidden="true" />
+              )}
             </button>
-            {status && <p className="account-notice" role="alert">{status}</p>}
+          </div>
+        </FormField>
+        {isRegister && !errors.password && (
+          <p className="auth-rules">Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+        )}
 
-            {siteSettings.googleEnabled && (
-              <>
-                <div className="account-divider"><span>or</span></div>
+        <Button
+          disabled={isSubmitting || isLoading}
+          loading={isSubmitting || isLoading}
+          type="submit"
+          variant="primary"
+        >
+          {isLoading
+            ? 'Checking your session…'
+            : isSubmitting
+              ? 'Please wait…'
+              : isRegister
+                ? 'Create account'
+                : 'Log in'}
+          {!isLoading && !isSubmitting && <ArrowRight size={16} aria-hidden="true" />}
+        </Button>
 
-                <button
-                  className="button button-secondary account-submit"
-                  disabled={isLoading || isGoogleSubmitting}
-                  onClick={async () => {
-                    setIsGoogleSubmitting(true)
-                    try {
-                      const response = await fetch(
-                        `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
-                        { credentials: 'include' },
-                      )
-                      const payload = (await response.json()) as { authorization_url?: string; detail?: string }
-                      if (!response.ok || !payload.authorization_url) {
-                        throw new Error('Google sign-in is not available right now.')
-                      }
-                      window.location.assign(payload.authorization_url)
-                    } catch {
-                      setStatus('Google sign-in is not available right now. Please try again.')
-                      setIsGoogleSubmitting(false)
-                    }
-                  }}
-                  type="button"
-                >
-                  {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
-                </button>
-              </>
-            )}
-          </form>
-
-          <p className="account-switch">
-            {isRegister ? 'Already have an account?' : 'New to the journal?'}{' '}
-            <Link to={getAuthPath(isRegister ? '/login' : '/register', returnTo)}>
-              {isRegister ? 'Log in' : 'Create an account'}
-            </Link>
+        {slowNotice && (
+          <p className="auth-notice" role="status">
+            {slowNotice}
           </p>
-        </div>
+        )}
+        {status && (
+          <p className="auth-error" role="alert">
+            {status}
+          </p>
+        )}
+
+        {siteSettings.googleEnabled && (
+          <>
+            <div className="auth-divider">
+              <span>or</span>
+            </div>
+            <Button
+              disabled={isLoading || isGoogleSubmitting}
+              loading={isGoogleSubmitting}
+              onClick={async () => {
+                setIsGoogleSubmitting(true)
+                try {
+                  const response = await fetch(
+                    `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
+                    { credentials: 'include' },
+                  )
+                  const payload = (await response.json()) as {
+                    authorization_url?: string
+                    detail?: string
+                  }
+                  if (!response.ok || !payload.authorization_url) {
+                    throw new Error('Google sign-in is not available right now.')
+                  }
+                  window.location.assign(payload.authorization_url)
+                } catch {
+                  setStatus('Google sign-in is not available right now. Please try again.')
+                  setIsGoogleSubmitting(false)
+                }
+              }}
+              type="button"
+              variant="secondary"
+            >
+              {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
+            </Button>
+          </>
+        )}
+      </form>
+
+      <div className="auth-secondary-links">
+        {!isRegister && (
+          <Link to={getAuthPath('/forgot-password', returnTo)}>Forgot password?</Link>
+        )}
+        <span>
+          {isRegister ? 'Already have an account?' : 'New to the journal?'}{' '}
+          <Link to={getAuthPath(isRegister ? '/login' : '/register', returnTo)}>
+            {isRegister ? 'Log in' : 'Create an account'}
+          </Link>
+        </span>
       </div>
-    </section>
+    </AuthLayout>
   )
 }
 
