@@ -1334,6 +1334,10 @@ def paystack_webhook(request):
         ProductPaymentVerificationError,
         process_verified_product_order,
     )
+    from apps.products.shop_services import (
+        ShopPaymentStateError,
+        ShopPaymentVerificationError,
+    )
 
     try:
         if is_membership_payment:
@@ -1349,6 +1353,7 @@ def paystack_webhook(request):
         MembershipPaymentStateError,
         ArticlePurchasePaymentStateError,
         ProductPaymentStateError,
+        ShopPaymentStateError,
         TicketPaymentStateError,
     ):
         return JsonResponse({"status": "ignored"})
@@ -1356,6 +1361,7 @@ def paystack_webhook(request):
         MembershipPaymentVerificationError,
         ArticlePurchasePaymentVerificationError,
         ProductPaymentVerificationError,
+        ShopPaymentVerificationError,
         TicketPaymentVerificationError,
     ):
         mark_payment_mismatch(reference, verified)
