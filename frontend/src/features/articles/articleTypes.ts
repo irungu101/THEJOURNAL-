@@ -80,6 +80,7 @@ export interface ArticleListEntry {
   slug: string
   title: string
   subtitle: string
+  preview_text?: string
   featuredImageUrl?: string
   featured_image_url?: string
   imageCaption?: string

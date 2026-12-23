@@ -4683,3 +4683,88 @@
     min-height: 44px;
   }
 }
+
+/* === Article access pill and card polish (Part 3) === */
+.article-card-media {
+  position: relative;
+}
+
+.article-access-pill {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  max-width: calc(100% - 20px);
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.article-access-pill.is-paid {
+  background: var(--color-plum);
+  color: #fff;
+}
+
+.article-access-pill.is-free {
+  border-color: #2f6b4f;
+  background: rgb(255 255 255 / 94%);
+  color: #1f5c40;
+}
+
+.article-access-pill.is-member {
+  border-color: #b9a3d0;
+  background: var(--color-lavender);
+  color: var(--color-plum);
+}
+
+.article-access-pill.is-unlocked {
+  border-color: var(--color-purple);
+  background: #fff;
+  color: var(--color-plum);
+}
+
+.article-card:hover .article-access-pill,
+.article-card:focus-within .article-access-pill,
+.featured-article:hover .article-access-pill,
+.featured-article:focus-within .article-access-pill {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(64 32 68 / 18%);
+}
+
+.article-card-copy {
+  flex: 1;
+  gap: 0;
+}
+
+.article-card-excerpt {
+  min-height: 0;
+}
+
+.article-card-footer {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.article-access-summary {
+  display: inline-flex;
+  align-items: center;
+  margin: 12px 0 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--color-lavender);
+  color: var(--color-plum);
+  font-size: 12px;
+  font-weight: 700;
+}

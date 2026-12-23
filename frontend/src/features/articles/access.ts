@@ -56,6 +56,48 @@ export function getArticleAccessBadge(
   return 'Paid'
 }
 
+export type ArticleAccessTone = 'paid' | 'free' | 'member' | 'unlocked'
+
+export interface ArticleAccessPill {
+  label: string
+  tone: ArticleAccessTone
+}
+
+export function getArticleAccessPill(
+  access: ArticleBadgeInput,
+  context: ArticleBadgeContext = {},
+): ArticleAccessPill {
+  if (
+    access.type === 'FREE' ||
+    access.type === 'REGISTERED' ||
+    access.type === 'METERED_PREVIEW'
+  ) {
+    return { label: 'Free', tone: 'free' }
+  }
+  if (context.hasUnlocked) return { label: 'Unlocked', tone: 'unlocked' }
+  if (context.hasActivePass) return { label: 'Included', tone: 'member' }
+  const priceLabel = formatWholePrice(access.price, access.currency)
+  if (priceLabel) return { label: priceLabel, tone: 'paid' }
+  if (access.type === 'MEMBERS_ONLY') return { label: 'For members', tone: 'paid' }
+  return { label: 'Paid', tone: 'paid' }
+}
+
+export function getArticleAccessSummary(
+  access: ArticleBadgeInput,
+  context: ArticleBadgeContext & { accessDurationDays?: number | null } = {},
+): string {
+  const pill = getArticleAccessPill(access, context)
+  if (pill.tone === 'free') return 'Free to read'
+  if (pill.tone === 'unlocked') return 'Unlocked for you'
+  if (pill.tone === 'member') return 'Included with your membership'
+  if (access.type === 'MEMBERS_ONLY') return 'For members'
+  const days = context.accessDurationDays
+  const price = formatWholePrice(access.price, access.currency)
+  if (price && days) return `${price} for ${days} days`
+  if (price) return `${price} for lifetime access`
+  return 'Paid story'
+}
+
 export function getPreviewContent(
   access: Exclude<ArticleAccessConfig, { type: 'FREE' }>,
 ): ArticleBlock[] {

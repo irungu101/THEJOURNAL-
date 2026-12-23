@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { usePrefetchArticle } from '../../features/articles/articleQueries'
 import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
 import { formatArticleDate } from '../../features/articles/articleUtils'
+import AccessPill from './AccessPill'
 import EditorialPhoto from './EditorialPhoto'
-import { getArticleAccessBadge } from '../../features/articles/access'
 import type { ArticleCardData } from '../../types/article'
 
 interface FeaturedArticleProps {
@@ -17,31 +17,28 @@ function FeaturedArticle({ article }: FeaturedArticleProps) {
   const currentArticle = article
   if (!currentArticle) return null
 
-  const badge = getArticleAccessBadge(
-    {
-      type: currentArticle.access.type,
-      price: currentArticle.price,
-      currency: currentArticle.currency,
-    },
-    {
-      hasActivePass,
-      hasUnlocked: unlockedSlugs.has(currentArticle.slug),
-    },
-  )
-
   return (
     <article
       className="featured-article"
       onFocus={() => prefetchArticle(currentArticle.slug)}
       onMouseEnter={() => prefetchArticle(currentArticle.slug)}
     >
-      <EditorialPhoto
-        className="featured-image"
-        linkLabel={`Read ${currentArticle.title}`}
-        linkTo={`/articles/${currentArticle.slug}`}
-        photo={currentArticle.photo}
-        sizes="(min-width: 1200px) 560px, (min-width: 800px) 50vw, 100vw"
-      />
+      <div className="article-card-media">
+        <EditorialPhoto
+          className="featured-image"
+          linkLabel={`Read ${currentArticle.title}`}
+          linkTo={`/articles/${currentArticle.slug}`}
+          photo={currentArticle.photo}
+          sizes="(min-width: 1200px) 560px, (min-width: 800px) 50vw, 100vw"
+        />
+        <AccessPill
+          currency={currentArticle.currency}
+          hasActivePass={hasActivePass}
+          hasUnlocked={unlockedSlugs.has(currentArticle.slug)}
+          price={currentArticle.price}
+          type={currentArticle.access.type}
+        />
+      </div>
       <div className="featured-copy">
         <div className="article-card-labels">
           <span className="category-label">{currentArticle.category}</span>
@@ -58,7 +55,6 @@ function FeaturedArticle({ article }: FeaturedArticleProps) {
               {currentArticle.readingTime} min read
             </span>
           </div>
-          <span className="article-access-badge">{badge}</span>
         </div>
         <Link className="text-link featured-read-link" to={`/articles/${currentArticle.slug}`}>
           Read the story <ArrowRight size={15} aria-hidden="true" />

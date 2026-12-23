@@ -2,7 +2,7 @@ import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EditorialPhoto from '../components/common/EditorialPhoto'
-import { getArticleAccessBadge } from '../features/articles/access'
+import { getArticleAccessBadge, getArticleAccessSummary } from '../features/articles/access'
 import { useReaderAccess } from '../features/articles/ReaderAccessContext'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
@@ -197,6 +197,21 @@ function ArticleDetail({ slug }: { slug?: string }) {
               <span className="category-label">{categoryName}</span>
               <span className="article-access-badge">{accessLabel}</span>
             </div>
+            <p className="article-access-summary">
+              {getArticleAccessSummary(
+                {
+                  type: accessType,
+                  price: article.price,
+                  currency: article.currency,
+                },
+                {
+                  hasActivePass,
+                  hasUnlocked:
+                    unlockedSlugs.has(article.slug) || article.has_full_content_access,
+                  accessDurationDays: article.access_duration_days,
+                },
+              )}
+            </p>
             <h1 id="article-title">{article.title}</h1>
             {article.subtitle && (
               <p className="article-detail-excerpt">{article.subtitle}</p>

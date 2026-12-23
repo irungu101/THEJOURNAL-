@@ -161,9 +161,26 @@ class ArticleListSerializer(serializers.ModelSerializer):
     tags = TagSerializer(many=True, read_only=True)
     reading_time_minutes = serializers.IntegerField(read_only=True)
     status = serializers.SerializerMethodField()
+    preview_text = serializers.SerializerMethodField()
 
     def get_status(self, obj):
         return obj.effective_status()
+
+    def get_preview_text(self, obj):
+        """Public preview text only, never paid content."""
+        try:
+            blocks = obj.get_visible_content(None)
+        except Exception:
+            blocks = []
+        parts = []
+        for block in blocks or []:
+            if isinstance(block, dict) and block.get("type") == "paragraph":
+                text = (block.get("text") or "").strip()
+                if text:
+                    parts.append(text)
+            if len(parts) >= 2:
+                break
+        return " ".join(parts).strip()[:220]
 
     class Meta:
         model = Article
@@ -172,6 +189,7 @@ class ArticleListSerializer(serializers.ModelSerializer):
             "slug",
             "title",
             "subtitle",
+            "preview_text",
             "featured_image_url",
             "image_caption",
             "author",

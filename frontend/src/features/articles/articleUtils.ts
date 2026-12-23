@@ -64,7 +64,7 @@ export function toArticleCardData(entry: ArticleListEntry): ArticleCardData {
     id: entry.id,
     slug: entry.slug,
     title: entry.title,
-    excerpt: entry.subtitle || '',
+    excerpt: entry.subtitle || entry.preview_text || '',
     photo: getArticlePhoto(featuredImageUrl, imageCaption, entry.slug),
     category: categoryName,
     tags,
