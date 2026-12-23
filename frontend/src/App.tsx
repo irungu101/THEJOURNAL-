@@ -45,6 +45,7 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage'))
 const StudioProductsPage = lazy(() => import('./pages/StudioProductsPage'))
 const StudioProductFormPage = lazy(() => import('./pages/StudioProductFormPage'))
 const StudioShopOrdersPage = lazy(() => import('./pages/StudioShopOrdersPage'))
+const StudioCollectOrderPage = lazy(() => import('./pages/StudioCollectOrderPage'))
 const StudioShopOrderDetailPage = lazy(() => import('./pages/StudioShopOrderDetailPage'))
 const StudioShopSettingsPage = lazy(() => import('./pages/StudioShopSettingsPage'))
 const ProductsPage = lazy(() => import('./pages/ProductsPage'))
@@ -123,6 +124,7 @@ function App() {
                   <Route element={<StudioShopOrdersPage />} path="shop" />
                   <Route element={<StudioShopOrdersPage />} path="shop/orders" />
                   <Route element={<StudioShopOrderDetailPage />} path="shop/orders/:orderId" />
+                  <Route element={<StudioCollectOrderPage />} path="shop/collect" />
                   <Route element={<StudioShopSettingsPage />} path="shop/settings" />
                   <Route element={<StudioPromotionsPage />} path="promotions" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="sponsorships" />

@@ -559,3 +559,72 @@
     border-color: #999;
   }
 }
+
+/* Part 9: order status tracker and pickup/delivery settings */
+.shop-tracker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-tracker-step {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--color-line, #e6def2);
+  border-radius: 12px;
+  background: #faf8fe;
+  color: var(--color-muted, #736788);
+}
+
+.shop-tracker-step.is-done {
+  border-color: #c9b8d6;
+  background: #f3ecfd;
+  color: var(--color-plum, #2d1b45);
+}
+
+.shop-tracker-step.is-current {
+  box-shadow: 0 0 0 2px rgba(109, 74, 166, 0.25);
+}
+
+.shop-tracker-dot {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #c9b8d6;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+}
+
+.shop-tracker-step.is-done .shop-tracker-dot {
+  border-color: var(--color-purple, #6d4aa6);
+  background: var(--color-purple, #6d4aa6);
+}
+
+.shop-tracker-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shop-tracker-copy strong {
+  font-size: 13px;
+}
+
+.shop-tracker-copy small {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@media (max-width: 640px) {
+  .shop-tracker {
+    grid-template-columns: 1fr 1fr;
+  }
+}

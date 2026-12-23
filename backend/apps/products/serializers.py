@@ -11,6 +11,8 @@ from .models import (
     ProductImage,
     ProductOrder,
     ProductVariant,
+    PickupPoint,
+    DeliveryArea,
     ShopCategory,
     ShopSettings,
 )
@@ -59,6 +61,9 @@ class ProductSerializer(serializers.ModelSerializer):
     category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
     variants = ProductVariantSerializer(many=True, read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
+    pickup_point_ids = serializers.PrimaryKeyRelatedField(
+        source="pickup_points", many=True, queryset=PickupPoint.objects.all(), required=False
+    )
 
     class Meta:
         model = Product
@@ -85,6 +90,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "compare_at_price",
             "sale_start_at",
             "sale_end_at",
+            "pickup_point_ids",
             "variants",
             "images",
             "created_at",
@@ -250,6 +256,9 @@ class PublicProductSerializer(serializers.ModelSerializer):
     category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
     variants = ProductVariantSerializer(many=True, read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
+    pickup_point_ids = serializers.PrimaryKeyRelatedField(
+        source="pickup_points", many=True, read_only=True
+    )
 
     class Meta:
         model = Product
@@ -275,6 +284,7 @@ class PublicProductSerializer(serializers.ModelSerializer):
             "compare_at_price",
             "sale_start_at",
             "sale_end_at",
+            "pickup_point_ids",
             "variants",
             "images",
         )
@@ -463,6 +473,11 @@ class OrderSerializer(serializers.ModelSerializer):
             "delivery_address",
             "delivery_city",
             "delivery_region",
+            "pickup_point_name",
+            "pickup_point_address",
+            "pickup_point_hours",
+            "delivery_area_name",
+            "delivery_area_fee",
             "subtotal",
             "delivery_fee",
             "total",
@@ -495,3 +510,65 @@ class CollectOrderSerializer(serializers.Serializer):
 
 class OrderOwnerNoteSerializer(serializers.Serializer):
     owner_note = serializers.CharField(allow_blank=True, max_length=4000)
+
+
+class PickupPointSerializer(serializers.ModelSerializer):
+    product_ids = serializers.PrimaryKeyRelatedField(
+        source="products", many=True, read_only=True
+    )
+
+    class Meta:
+        model = PickupPoint
+        fields = (
+            "id",
+            "name",
+            "address",
+            "hours",
+            "notes",
+            "is_active",
+            "display_order",
+            "product_ids",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "product_ids", "created_at", "updated_at")
+
+    def validate_name(self, value):
+        if not (value or "").strip():
+            raise serializers.ValidationError("Enter a name for this pickup point.")
+        return value.strip()
+
+    def validate_address(self, value):
+        if not (value or "").strip():
+            raise serializers.ValidationError("Enter the pickup address.")
+        return value.strip()
+
+
+class DeliveryAreaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DeliveryArea
+        fields = (
+            "id",
+            "name",
+            "fee",
+            "is_active",
+            "display_order",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate_name(self, value):
+        if not (value or "").strip():
+            raise serializers.ValidationError("Enter a name for this delivery area.")
+        return value.strip()
+
+    def validate_fee(self, value):
+        from decimal import Decimal
+
+        fee = Decimal(str(value))
+        if fee < 0:
+            raise serializers.ValidationError("Delivery fee cannot be negative.")
+        if fee != fee.to_integral_value():
+            raise serializers.ValidationError("Enter a whole number of shillings.")
+        return fee

@@ -13,13 +13,15 @@ import {
   Star,
   Undo2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { formatMoney } from '../lib/money'
 import { editorialPhotos } from '../features/articles/photos'
+import { shopApi } from '../features/cart/shopApi'
+import type { PickupPoint } from '../features/cart/shopApi'
 import {
   useCreateProduct,
   useCreatorProduct,
@@ -47,6 +49,8 @@ interface ProductFormValues {
   sku: string
   availability: ProductAvailability
   isFeatured: boolean
+  salePrice: string
+  pickupPointIds: number[]
 }
 
 const typeLabels: Record<ProductType, string> = {
@@ -94,6 +98,8 @@ function initialValues(product?: CreatorProduct): ProductFormValues {
     sku: product?.sku ?? '',
     availability: product?.availability ?? 'AVAILABLE',
     isFeatured: product?.isFeatured ?? false,
+    salePrice: product?.salePrice ?? '',
+    pickupPointIds: product?.pickupPointIds ?? [],
   }
 }
 
@@ -167,6 +173,20 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
+  const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([])
+
+  useEffect(() => {
+    let active = true
+    shopApi
+      .getPickupPoints()
+      .then((points) => {
+        if (active) setPickupPoints(points.filter((point) => point.is_active))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   const title = product ? 'Edit product' : 'Create product'
   const status = product?.status
@@ -202,6 +222,15 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
     ) {
       nextErrors.price = 'Enter a price of zero or more.'
     }
+    let salePrice: string | null = null
+    if (values.salePrice.trim()) {
+      const parsedSale = Number(values.salePrice)
+      if (!Number.isFinite(parsedSale) || parsedSale < 0) {
+        nextErrors.salePrice = 'Enter a sale price of zero or more, or leave it empty.'
+      } else {
+        salePrice = parsedSale.toFixed(2)
+      }
+    }
     const normalizedCurrency = values.currency.trim().toUpperCase()
     if (!/^[A-Za-z]{3}$/.test(normalizedCurrency)) {
       nextErrors.currency = 'Enter a three-letter currency code.'
@@ -232,6 +261,8 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       availability: values.availability,
       status: product?.status ?? 'DRAFT',
       isFeatured: values.isFeatured,
+      ...(salePrice !== null ? { salePrice } : {}),
+      ...(pickupPoints.length > 1 ? { pickupPointIds: values.pickupPointIds } : {}),
     }
   }
 
@@ -602,6 +633,21 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               )}
             </label>
             <label className="studio-product-field">
+              <span>Sale price (optional)</span>
+              <input
+                aria-invalid={Boolean(errors.salePrice)}
+                inputMode="decimal"
+                onChange={(event) => setValue('salePrice', event.target.value)}
+                placeholder="Leave empty when not on sale"
+                type="text"
+                value={values.salePrice}
+              />
+              {errors.salePrice && (
+                <span className="studio-product-field-error">{errors.salePrice}</span>
+              )}
+              <small>Shown next to the normal price while the sale is on.</small>
+            </label>
+            <label className="studio-product-field">
               <span>Currency</span>
               <input
                 aria-invalid={Boolean(errors.currency)}
@@ -644,6 +690,47 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                 value={values.sku}
               />
             </label>
+            <details className="studio-product-field is-wide studio-product-options">
+              <summary>Options (optional)</summary>
+              <p className="studio-product-options-hint">
+                Options let buyers choose a size, colour or format, for example
+                “Size: A5 / A4”. Save the product first, then add options on its
+                product page. Buyers see the base price above until options are
+                added.
+              </p>
+            </details>
+            {pickupPoints.length > 1 && (
+              <fieldset className="studio-product-field is-wide studio-product-pickup">
+                <legend>Available for pickup at</legend>
+                <p className="studio-product-options-hint">
+                  Tick the pickup points that can supply this product. Leave all
+                  unticked to offer it at every pickup point.
+                </p>
+                <ul>
+                  {pickupPoints.map((point) => (
+                    <li key={point.id}>
+                      <label>
+                        <input
+                          checked={values.pickupPointIds.includes(point.id)}
+                          onChange={(event) =>
+                            setValue(
+                              'pickupPointIds',
+                              event.target.checked
+                                ? [...values.pickupPointIds, point.id]
+                                : values.pickupPointIds.filter((value) => value !== point.id),
+                            )
+                          }
+                          type="checkbox"
+                        />
+                        <span>
+                          <strong>{point.name}</strong> · {point.address}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
             <label className="studio-product-field">
               <span>Availability</span>
               <select

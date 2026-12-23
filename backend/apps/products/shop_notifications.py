@@ -140,6 +140,16 @@ def send_order_confirmation(order: Order) -> bool:
                 "",
                 f"Collection code: {order.collection_code}",
                 "",
+                "Pickup point: "
+                + (
+                    f"{order.pickup_point_name}, {order.pickup_point_address} ({order.pickup_point_hours})"
+                    if order.pickup_point_name
+                    else settings_obj.collection_address or "See your order page."
+                )
+                if order.fulfilment_method == Order.FulfilmentMethod.COLLECTION
+                else "Delivery area: " + (order.delivery_area_name or "To be arranged"),
+                f"We will be ready {settings_obj.confirmation_time_message}.",
+                "",
                 "Thank you for supporting The Journal.",
             ]
         )
@@ -153,4 +163,44 @@ def send_order_confirmation(order: Order) -> bool:
         return True
     except Exception:
         logger.warning("Order confirmation email failed for %s", order.order_number)
+        return False
+
+
+def send_order_ready(order: Order) -> bool:
+    """ONE transactional email when an order is ready or out for delivery. Never raises."""
+    try:
+        if not order.email:
+            return False
+        settings_obj = ShopSettings.load()
+        if order.fulfilment_method == Order.FulfilmentMethod.DELIVERY:
+            heading = f"Your order {order.order_number} is out for delivery."
+        else:
+            place = order.pickup_point_name or "your pickup point"
+            heading = f"Your order {order.order_number} is ready for pickup at {place}."
+        lines = [f"Hi {order.customer_name},", "", heading, ""]
+        if order.fulfilment_method == Order.FulfilmentMethod.COLLECTION:
+            if order.pickup_point_address:
+                lines.append(f"Address: {order.pickup_point_address}")
+            if order.pickup_point_hours:
+                lines.append(f"Hours: {order.pickup_point_hours}")
+            lines.append(f"Collection code: {order.collection_code}")
+        else:
+            if order.delivery_area_name:
+                lines.append(f"Delivery area: {order.delivery_area_name}")
+            address = ", ".join(
+                part for part in (order.delivery_address, order.delivery_city, order.delivery_region) if part
+            )
+            if address:
+                lines.append(f"Address: {address}")
+        lines.extend(["", f"Confirmation time: {settings_obj.confirmation_time_message}", "", "Thank you for supporting The Journal."])
+        send_mail(
+            f"Your order {order.order_number} is ready — The Journal",
+            "\n".join(lines),
+            settings.DEFAULT_FROM_EMAIL,
+            [order.email],
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        logger.warning("Order ready email failed for %s", order.order_number)
         return False

@@ -30,6 +30,8 @@ interface ProductResponse {
   availability: ProductAvailability
   status?: ProductStatus
   is_featured: boolean
+  sale_price?: string | null
+  pickup_point_ids?: number[]
   published_at: string | null
   created_at?: string
   updated_at?: string
@@ -70,6 +72,8 @@ function toCreatorProduct(product: ProductResponse): CreatorProduct {
     availability: product.availability,
     status: product.status ?? 'DRAFT',
     isFeatured: product.is_featured,
+    salePrice: product.sale_price ?? null,
+    pickupPointIds: product.pickup_point_ids ?? [],
     publishedAt: product.published_at,
     createdAt: product.created_at ?? '',
     updatedAt: product.updated_at ?? '',
@@ -207,6 +211,8 @@ function toProductPayload(payload: Partial<ProductPayload>): Record<string, unkn
     availability: 'availability',
     status: 'status',
     isFeatured: 'is_featured',
+    salePrice: 'sale_price',
+    pickupPointIds: 'pickup_point_ids',
   }
   const result: Record<string, unknown> = {}
   for (const [field, value] of Object.entries(payload)) {

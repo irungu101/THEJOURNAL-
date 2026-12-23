@@ -1,5 +1,26 @@
 import { getJson, patchJson, postJson } from '../auth/apiClient'
 
+export interface PickupPoint {
+  id: number
+  name: string
+  address: string
+  hours: string
+  notes: string
+  is_active: boolean
+  display_order: number
+  product_ids: number[]
+  created_at?: string
+  updated_at?: string
+}
+
+export interface DeliveryArea {
+  id: number
+  name: string
+  fee: string
+  is_active: boolean
+  display_order: number
+}
+
 export interface PublicShopSettings {
   collection_address: string
   collection_hours: string
@@ -7,6 +28,15 @@ export interface PublicShopSettings {
   confirmation_time_message: string
   delivery_enabled: boolean
   delivery_fee: string
+  pickup_points?: PickupPoint[]
+  delivery_areas?: DeliveryArea[]
+}
+
+export interface StudioShopSetup {
+  has_pickup_point: boolean
+  has_product: boolean
+  shop_enabled: boolean
+  complete: boolean
 }
 
 export interface StudioShopSettings {
@@ -47,6 +77,11 @@ export interface ShopOrder {
   delivery_address: string
   delivery_city: string
   delivery_region: string
+  pickup_point_name: string
+  pickup_point_address: string
+  pickup_point_hours: string
+  delivery_area_name: string
+  delivery_area_fee: string | null
   subtotal: string
   delivery_fee: string
   total: string
@@ -76,6 +111,8 @@ export interface ShopCheckoutPayload {
     address?: string
     city?: string
     region?: string
+    pickup_point_id?: number | null
+    delivery_area_id?: number | null
   }
   fulfilment_method: 'COLLECTION' | 'DELIVERY'
 }
@@ -119,9 +156,15 @@ export const shopApi = {
   resendReceipt(id: number): Promise<{ sent: boolean }> {
     return postJson<{ sent: boolean }>(`/shop/me/orders/${id}/resend-receipt/`, {})
   },
-  getStudioOrders(params: { status?: string; search?: string } = {}): Promise<ShopOrder[]> {
+  getStudioOrders(
+    params: { status?: string; search?: string; pickupPoint?: string } = {},
+  ): Promise<ShopOrder[]> {
     return getJson<ShopOrder[]>(
-      `/shop/studio/orders/${buildQuery({ status: params.status, search: params.search })}`,
+      `/shop/studio/orders/${buildQuery({
+        status: params.status,
+        search: params.search,
+        pickup_point: params.pickupPoint,
+      })}`,
     )
   },
   getStudioOrderSummary(): Promise<ShopOrderSummary> {
@@ -144,5 +187,39 @@ export const shopApi = {
   },
   updateStudioSettings(data: Partial<StudioShopSettings>): Promise<StudioShopSettings> {
     return patchJson<StudioShopSettings>('/shop/studio/settings/', data)
+  },
+  getStudioSetup(): Promise<StudioShopSetup> {
+    return getJson<StudioShopSetup>('/shop/studio/setup/')
+  },
+  getPickupPoints(): Promise<PickupPoint[]> {
+    return getJson<PickupPoint[]>('/shop/studio/pickup-points/')
+  },
+  createPickupPoint(data: Partial<PickupPoint>): Promise<PickupPoint> {
+    return postJson<PickupPoint>('/shop/studio/pickup-points/', data)
+  },
+  updatePickupPoint(id: number, data: Partial<PickupPoint>): Promise<PickupPoint> {
+    return patchJson<PickupPoint>(`/shop/studio/pickup-points/${id}/`, data)
+  },
+  async deactivatePickupPoint(id: number): Promise<void> {
+    await import('../auth/apiClient').then(({ deleteJson }) =>
+      deleteJson(`/shop/studio/pickup-points/${id}/`),
+    )
+  },
+  getDeliveryAreas(): Promise<DeliveryArea[]> {
+    return getJson<DeliveryArea[]>('/shop/studio/delivery-areas/')
+  },
+  createDeliveryArea(data: Partial<DeliveryArea>): Promise<DeliveryArea> {
+    return postJson<DeliveryArea>('/shop/studio/delivery-areas/', data)
+  },
+  updateDeliveryArea(id: number, data: Partial<DeliveryArea>): Promise<DeliveryArea> {
+    return patchJson<DeliveryArea>(`/shop/studio/delivery-areas/${id}/`, data)
+  },
+  async deactivateDeliveryArea(id: number): Promise<void> {
+    await import('../auth/apiClient').then(({ deleteJson }) =>
+      deleteJson(`/shop/studio/delivery-areas/${id}/`),
+    )
+  },
+  lookupCollectOrder(code: string): Promise<ShopOrder> {
+    return getJson<ShopOrder>(`/shop/studio/collect/lookup/${buildQuery({ code })}`)
   },
 }

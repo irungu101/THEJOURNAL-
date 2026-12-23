@@ -5,6 +5,7 @@ import { Button, FormField, Textarea } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioShopTabs } from '../features/cart/StudioShopTabs'
 import { buildOrderContactLinks } from '../features/cart/contactLinks'
+import { ShopStatusTracker } from '../features/cart/ShopStatusTracker'
 import { shopApi } from '../features/cart/shopApi'
 import type { ShopOrder } from '../features/cart/shopApi'
 import { formatKes } from '../lib/money'
@@ -133,6 +134,8 @@ function StudioShopOrderDetailPage() {
 
       <StudioShopTabs />
 
+      <ShopStatusTracker order={order} />
+
       {message && (
         <p className="studio-form-success" role="status">
           {message}
@@ -164,6 +167,25 @@ function StudioShopOrderDetailPage() {
               <dt>Method</dt>
               <dd>{order.fulfilment_method === 'COLLECTION' ? 'Pick up' : 'Delivery'}</dd>
             </div>
+            {order.fulfilment_method === 'COLLECTION' && (
+              <div>
+                <dt>Pickup point</dt>
+                <dd>
+                  {order.pickup_point_name || 'Pickup point'}
+                  {order.pickup_point_address ? ` · ${order.pickup_point_address}` : ''}
+                  {order.pickup_point_hours ? ` · ${order.pickup_point_hours}` : ''}
+                </dd>
+              </div>
+            )}
+            {order.fulfilment_method === 'DELIVERY' && order.delivery_area_name && (
+              <div>
+                <dt>Delivery area</dt>
+                <dd>
+                  {order.delivery_area_name}
+                  {order.delivery_area_fee ? ` · ${formatKes(order.delivery_area_fee)}` : ''}
+                </dd>
+              </div>
+            )}
             {address && (
               <div>
                 <dt>Address</dt>
@@ -268,7 +290,7 @@ function StudioShopOrderDetailPage() {
                   type="button"
                   variant="primary"
                 >
-                  Ready for pickup
+                  Mark ready for pickup
                 </Button>
               ) : (
                 <Button
@@ -277,7 +299,7 @@ function StudioShopOrderDetailPage() {
                   type="button"
                   variant="primary"
                 >
-                  Out for delivery
+                  Mark out for delivery
                 </Button>
               ))}
             {order.status === 'READY' && (
@@ -288,7 +310,7 @@ function StudioShopOrderDetailPage() {
                   type="button"
                   variant="primary"
                 >
-                  Mark collected
+                  Mark completed
                 </Button>
                 <Button
                   loading={pendingStatus === 'DELIVERED'}
@@ -296,7 +318,7 @@ function StudioShopOrderDetailPage() {
                   type="button"
                   variant="secondary"
                 >
-                  Mark delivered
+                  Mark completed
                 </Button>
               </>
             )}

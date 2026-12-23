@@ -23,9 +23,11 @@ from apps.memberships.services import (
 )
 
 from .models import (
+    DeliveryArea,
     Order,
     OrderItem,
     OrderSequence,
+    PickupPoint,
     Product,
     ProductVariant,
     ShopSettings,
@@ -237,14 +239,64 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
     if method not in Order.FulfilmentMethod.values:
         raise ShopError("Choose collection or delivery.")
     delivery_fee = Decimal("0")
+    pickup_point_name = ""
+    pickup_point_address = ""
+    pickup_point_hours = ""
+    delivery_area_name = ""
+    delivery_area_fee = None
     # Address, town and region are optional in both modes; keep them if given.
     address = str(customer.get("address") or customer.get("address_line") or "").strip()
     city = str(customer.get("city", "")).strip()
     region = str(customer.get("region", "")).strip()
+    if method == Order.FulfilmentMethod.COLLECTION:
+        raw_point_id = customer.get("pickup_point_id") or customer.get("pickupPointId")
+        active_points = list(PickupPoint.objects.filter(is_active=True))
+        if active_points:
+            try:
+                point_id = int(raw_point_id) if raw_point_id not in (None, "") else None
+            except (TypeError, ValueError):
+                point_id = None
+            chosen_point = next((point for point in active_points if point.pk == point_id), None)
+            if chosen_point is None:
+                raise ShopError("Choose a pickup point.")
+            for value in order_values:
+                product = value["product"]
+                linked = list(product.pickup_points.values_list("pk", flat=True))
+                if linked and chosen_point.pk not in linked:
+                    raise ShopError(
+                        f"\u201c{product.name}\u201d is not available for pickup at {chosen_point.name}."
+                    )
+            pickup_point_name = chosen_point.name[:150]
+            pickup_point_address = chosen_point.address
+            pickup_point_hours = (chosen_point.hours or "")[:200]
+        elif raw_point_id not in (None, ""):
+            raise ShopError("Choose a valid pickup point.")
+        else:
+            legacy_address = (settings_obj.collection_address or "").strip()
+            if legacy_address:
+                pickup_point_name = "Pickup point"
+                pickup_point_address = legacy_address
+                pickup_point_hours = (settings_obj.collection_hours or "")[:200]
     if method == Order.FulfilmentMethod.DELIVERY:
         if not settings_obj.delivery_enabled:
             raise ShopError("Delivery is not available. Choose collection instead.")
-        delivery_fee = _whole_shillings(settings_obj.delivery_fee or Decimal("0"))
+        raw_area_id = customer.get("delivery_area_id") or customer.get("deliveryAreaId")
+        active_areas = list(DeliveryArea.objects.filter(is_active=True))
+        if active_areas:
+            try:
+                area_id = int(raw_area_id) if raw_area_id not in (None, "") else None
+            except (TypeError, ValueError):
+                area_id = None
+            chosen_area = next((area for area in active_areas if area.pk == area_id), None)
+            if chosen_area is None:
+                raise ShopError("Choose a delivery area.")
+            delivery_fee = _whole_shillings(chosen_area.fee or Decimal("0"))
+            delivery_area_name = chosen_area.name[:150]
+            delivery_area_fee = delivery_fee
+        else:
+            if raw_area_id not in (None, ""):
+                raise ShopError("Choose a valid delivery area.")
+            delivery_fee = _whole_shillings(settings_obj.delivery_fee or Decimal("0"))
 
     total = subtotal + delivery_fee
     if total <= 0:
@@ -267,6 +319,11 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
         delivery_address=address[:255],
         delivery_city=city[:120],
         delivery_region=region[:120],
+        pickup_point_name=pickup_point_name,
+        pickup_point_address=pickup_point_address,
+        pickup_point_hours=pickup_point_hours,
+        delivery_area_name=delivery_area_name,
+        delivery_area_fee=delivery_area_fee,
         subtotal=subtotal,
         delivery_fee=delivery_fee,
         total=total,
@@ -418,20 +475,28 @@ def send_order_receipt(order: Order) -> bool:
         if order.delivery_fee:
             lines.append(f"Delivery: KES {int(order.delivery_fee):,}")
         lines.append(f"Total: KES {int(order.total):,}")
+        lines.append("")
+        lines.append(f"You will receive a confirmation from us {settings_obj.confirmation_time_message}.")
         if order.fulfilment_method == Order.FulfilmentMethod.COLLECTION:
             lines.append("")
             lines.append("Collection details:")
-            if settings_obj.collection_address:
-                lines.append(settings_obj.collection_address)
-            if settings_obj.collection_hours:
-                lines.append(settings_obj.collection_hours)
+            if order.pickup_point_name:
+                lines.append(f"Pickup point: {order.pickup_point_name}")
+            address_text = order.pickup_point_address or settings_obj.collection_address
+            if address_text:
+                lines.append(address_text)
+            hours_text = order.pickup_point_hours or settings_obj.collection_hours
+            if hours_text:
+                lines.append(hours_text)
             if settings_obj.instructions:
                 lines.append(settings_obj.instructions)
         else:
             lines.append("")
-            lines.append("Delivery to: " + ", ".join(
+            if order.delivery_area_name:
+                lines.append(f"Delivery area: {order.delivery_area_name}")
+            lines.append("Delivery to: " + (", ".join(
                 part for part in (order.delivery_address, order.delivery_city, order.delivery_region) if part
-            ))
+            ) or "address to be arranged"))
         send_mail(
             f"Your order {order.order_number} — The Journal",
             "\n".join(lines),
@@ -592,6 +657,12 @@ def transition_order(order_id, next_status, note=""):
                 message,
                 "/account?tab=orders",
             )
+        from .shop_notifications import send_order_ready
+
+        try:
+            send_order_ready(order)
+        except Exception:
+            logger.warning("Order ready email failed for %s", order.order_number)
     elif next_status == Order.Status.OUT_FOR_DELIVERY:
         if order.reader_id:
             from apps.core.notifications import notify_user_id
@@ -658,3 +729,16 @@ def low_stock_products(threshold=None):
         stock_quantity__lte=threshold,
     ).order_by("stock_quantity", "name")
     return products
+
+
+def find_order_by_code(raw_code):
+    """Return an order for the collect screen without changing it."""
+    code = re.sub(r"\s+", "", str(raw_code or "")).upper()
+    if not code:
+        raise OrderCollectionError("Enter the collection code or order number.")
+    order = Order.objects.prefetch_related("items").filter(collection_code=code).first()
+    if order is None:
+        order = Order.objects.prefetch_related("items").filter(order_number__iexact=code).first()
+    if order is None:
+        raise OrderCollectionError("No order matches that collection code or order number.")
+    return order

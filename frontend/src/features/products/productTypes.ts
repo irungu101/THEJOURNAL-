@@ -18,6 +18,8 @@ export interface CreatorProduct {
   availability: ProductAvailability
   status: ProductStatus
   isFeatured: boolean
+  salePrice?: string | null
+  pickupPointIds?: number[]
   publishedAt: string | null
   createdAt: string
   updatedAt: string
@@ -38,6 +40,8 @@ export interface ProductPayload {
   availability: ProductAvailability
   status: ProductStatus
   isFeatured: boolean
+  salePrice?: string | null
+  pickupPointIds?: number[]
 }
 
 export interface ProductFilters {
