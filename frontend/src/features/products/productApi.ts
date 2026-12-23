@@ -32,6 +32,15 @@ interface ProductResponse {
   is_featured: boolean
   sale_price?: string | null
   pickup_point_ids?: number[]
+  variants?: Array<{
+    id: number
+    name: string
+    value: string
+    sku: string
+    price_override: string | null
+    stock_quantity: number | null
+    is_active: boolean
+  }>
   published_at: string | null
   created_at?: string
   updated_at?: string
@@ -74,6 +83,14 @@ function toCreatorProduct(product: ProductResponse): CreatorProduct {
     isFeatured: product.is_featured,
     salePrice: product.sale_price ?? null,
     pickupPointIds: product.pickup_point_ids ?? [],
+    variants: (product.variants ?? []).map((variant) => ({
+      name: variant.name,
+      value: variant.value,
+      sku: variant.sku ?? '',
+      priceOverride: variant.price_override ?? null,
+      stockQuantity: variant.stock_quantity ?? null,
+      isActive: variant.is_active !== false,
+    })),
     publishedAt: product.published_at,
     createdAt: product.created_at ?? '',
     updatedAt: product.updated_at ?? '',
@@ -213,11 +230,23 @@ function toProductPayload(payload: Partial<ProductPayload>): Record<string, unkn
     isFeatured: 'is_featured',
     salePrice: 'sale_price',
     pickupPointIds: 'pickup_point_ids',
+    variants: 'variants',
   }
   const result: Record<string, unknown> = {}
   for (const [field, value] of Object.entries(payload)) {
     if (value === undefined) continue
     result[fieldNames[field as keyof ProductPayload]] = value
+  }
+  if (payload.variants !== undefined) {
+    result.variants = payload.variants.map((variant, index) => ({
+      name: variant.name,
+      value: variant.value,
+      sku: variant.sku,
+      price_override: variant.priceOverride,
+      stock_quantity: variant.stockQuantity,
+      position: index,
+      is_active: variant.isActive,
+    }))
   }
   return result
 }

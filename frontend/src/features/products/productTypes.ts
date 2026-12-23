@@ -2,6 +2,15 @@ export type ProductType = 'PHYSICAL' | 'DIGITAL' | 'SERVICE'
 export type ProductAvailability = 'AVAILABLE' | 'UNAVAILABLE'
 export type ProductStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
+export interface ProductVariantPayload {
+  name: string
+  value: string
+  sku: string
+  priceOverride: string | null
+  stockQuantity: number | null
+  isActive: boolean
+}
+
 export interface CreatorProduct {
   id: number
   name: string
@@ -20,6 +29,7 @@ export interface CreatorProduct {
   isFeatured: boolean
   salePrice?: string | null
   pickupPointIds?: number[]
+  variants?: ProductVariantPayload[]
   publishedAt: string | null
   createdAt: string
   updatedAt: string
@@ -42,6 +52,7 @@ export interface ProductPayload {
   isFeatured: boolean
   salePrice?: string | null
   pickupPointIds?: number[]
+  variants?: ProductVariantPayload[]
 }
 
 export interface ProductFilters {

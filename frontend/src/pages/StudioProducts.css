@@ -783,3 +783,40 @@
     justify-content: center;
   }
 }
+
+/* Item C: product options editor */
+.studio-product-variant-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.studio-product-variant-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding: 10px;
+  border: 1px solid #e6def2;
+  border-radius: 10px;
+  background: #faf8fe;
+}
+
+.studio-product-variant-row label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-ink-soft, #5c4a70);
+}
+
+.studio-product-variant-row input {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #dcd3df;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.studio-product-variant-row button {
+  min-height: 44px;
+}
