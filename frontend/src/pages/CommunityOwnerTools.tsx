@@ -6,7 +6,13 @@ import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { THEME_PRESETS, communityExtras } from '../features/community/communityExtras'
 import type { CommunityThemeSettings, OwnerChannel } from '../features/community/communityExtras'
 
-export default function CommunityOwnerTools({ compact = false }: { compact?: boolean }) {
+export default function CommunityOwnerTools({
+  compact = false,
+  section = 'all',
+}: {
+  compact?: boolean
+  section?: 'all' | 'channels' | 'settings'
+}) {
   const [settings, setSettings] = useState<CommunityThemeSettings | null>(null)
   const [name, setName] = useState('')
   const [tagline, setTagline] = useState('')
@@ -122,6 +128,7 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
       <p className="community-owner-note">
         The theme applies only inside the Community, never to the rest of the site.
       </p>
+      {section !== 'channels' && (
       <div className="community-settings-grid">
         <div className="community-settings-form">
           <FormField label="Community name">
@@ -188,7 +195,10 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
           </div>
         </div>
       </div>
+      )}
 
+      {section !== 'settings' && (
+      <>
       <h3>Channels</h3>
       <ul className="community-owner-channels">
         {[...channels]
@@ -241,6 +251,8 @@ export default function CommunityOwnerTools({ compact = false }: { compact?: boo
           Add channel
         </Button>
       </div>
+      </>
+      )}
     </section>
   )
 }
