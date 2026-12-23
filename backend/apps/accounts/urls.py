@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    ChangePasswordView,
     CurrentUserView,
     CsrfTokenView,
     GoogleOAuthCallbackView,
@@ -34,6 +35,7 @@ urlpatterns = [
     path("google/callback/", GoogleOAuthCallbackView.as_view(), name="google-oauth-callback"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", CurrentUserView.as_view(), name="me"),
+    path("password/change/", ChangePasswordView.as_view(), name="password-change"),
     path("possible-sharing/", PossibleSharingView.as_view(), name="possible-sharing"),
     path("managers/", PublicationManagerListCreateView.as_view(), name="publication-manager-list-create"),
     path("managers/<int:pk>/", PublicationManagerDetailView.as_view(), name="publication-manager-detail"),

@@ -166,7 +166,8 @@ describe('ReaderAccountPage', () => {
     expect(screen.getByRole('heading', { name: 'My rewards' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Community' })).toBeInTheDocument()
     expect(await screen.findByText(/12 days left/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Renew/i })).toHaveAttribute('href', '/membership')
+    expect(screen.getAllByRole('link', { name: /Renew/i })[0]).toHaveAttribute('href', '/membership')
+    expect(document.querySelector('.account-home-cards')).toBeInTheDocument()
 
     const bottomBar = screen.getByRole('navigation', { name: 'Account tabs' })
     expect(within(bottomBar).getAllByRole('button')).toHaveLength(5)
@@ -183,7 +184,7 @@ describe('ReaderAccountPage', () => {
     mockApis()
     renderPage()
     expect(await screen.findByText('Monthly reader')).toBeInTheDocument()
-    expect(screen.getByText('A paid essay')).toBeInTheDocument()
+    expect(screen.getAllByText('A paid essay').length).toBeGreaterThan(0)
     expect(screen.getByText('MEM-article-purchase')).toBeInTheDocument()
     expect(screen.getByText('MEM-membership-payment')).toBeInTheDocument()
     expect(screen.getByText(/Active reading access: 1/)).toBeInTheDocument()
