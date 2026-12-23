@@ -38,7 +38,7 @@ export const defaultSiteSettings: PublicSiteSettings = {
 
 export const siteSettingsApi = {
   getPublic(): Promise<PublicSiteSettings> {
-    return getJson<PublicSiteSettings>('/site/settings/')
+    return getJson<PublicSiteSettings>('/site/settings/', { cache: 'no-store' })
   },
   getStudio(): Promise<StudioSiteSettings> {
     return getJson<StudioSiteSettings>('/studio/settings/')

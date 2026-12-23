@@ -185,7 +185,7 @@ export async function deleteJson<T = void>(path: string): Promise<T> {
 
 export function getJson<T>(
   path: string,
-  options: Pick<RequestInit, 'signal'> = {},
+  options: Pick<RequestInit, 'signal' | 'cache'> = {},
 ): Promise<T> {
   return request<T>(path, options)
 }
