@@ -42,8 +42,8 @@ describe('Studio success notice', () => {
 describe('Rewards page layout', () => {
   beforeEach(() => {
     vi.spyOn(rewardsApi, 'ownerGiftCodes').mockResolvedValue({ results: [] })
-    vi.spyOn(rewardsApi, 'topMembers').mockResolvedValue({ results: [] })
     vi.spyOn(rewardsApi, 'ownerGrants').mockResolvedValue({ results: [] })
+    vi.spyOn(rewardsApi, 'ownerReaders').mockResolvedValue({ results: [], count: 0 })
     vi.spyOn(studioApi, 'getReaders').mockResolvedValue({
       results: [],
       count: 0,
@@ -58,15 +58,16 @@ describe('Rewards page layout', () => {
         <StudioRewardsPage />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('tab', { name: /Reward a reader/i })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: /Readers/i })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tablist', { name: 'Rewards sections' })).toBeInTheDocument()
-    const grid = document.querySelector('.studio-rewards-grid.studio-rewards-two-col')
+    const grid = document.querySelector('.studio-rewards-grid')
     expect(grid).not.toBeNull()
     expect(grid?.className).not.toMatch(/table|overflow-x/)
+    fireEvent.click(screen.getByRole('tab', { name: /Reward a reader/i }))
     expect(document.querySelector('.studio-rewards-kind-cards')).not.toBeNull()
     expect(document.querySelectorAll('.studio-rewards-kind-cards .studio-form-radio-card')).toHaveLength(2)
     expect(document.querySelector('table')).toBeNull()
-    expect(screen.getByRole('button', { name: /Add a note or expiry/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Note for the reader')).toBeInTheDocument()
   })
 
   it('shows the success banner and moves focus after giving a reward', async () => {
@@ -98,11 +99,12 @@ describe('Rewards page layout', () => {
         <StudioRewardsPage />
       </MemoryRouter>,
     )
-    fireEvent.change(screen.getAllByPlaceholderText('@username or name')[0], { target: { value: 'amina' } })
+    fireEvent.click(screen.getByRole('tab', { name: /Reward a reader/i }))
+    fireEvent.change(screen.getByLabelText('Find a reader'), { target: { value: 'amina' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
     fireEvent.click(screen.getByRole('button', { name: 'Give reward' }))
     const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('Reward given to @amina.')
+    expect(banner).toHaveTextContent('Reward given to @amina. It is already active and they were notified.')
     expect(grantReward).toHaveBeenCalled()
     await waitFor(() => expect(document.activeElement).toBe(banner))
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))

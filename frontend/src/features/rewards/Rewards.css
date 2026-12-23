@@ -554,3 +554,202 @@
   align-items: center;
   gap: 10px;
 }
+
+/* Part 8: rewards statuses, reader panel and owner readers tab */
+.reward-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.reward-status.is-active {
+  background: #e4f3ea;
+  color: #1f633f;
+}
+
+.reward-status.is-used_up,
+.reward-status.is-expired {
+  background: #f4efe2;
+  color: #6f5a1f;
+}
+
+.reward-status.is-revoked {
+  background: #f7e7e8;
+  color: #842d35;
+}
+
+.reward-status.is-not-yet {
+  background: #efeaf5;
+  color: #5a4a6f;
+}
+
+.rewards-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #d8c8ee;
+  border-radius: 12px;
+  background: #f3ecfd;
+  color: var(--color-plum, #2d1b45);
+  font-size: 13px;
+}
+
+.rewards-banner span {
+  flex: 1 1 auto;
+}
+
+.rewards-banner button {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-plum, #2d1b45);
+  cursor: pointer;
+}
+
+.rewards-how h3 {
+  margin: 0 0 8px;
+  color: var(--color-plum, #2d1b45);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.rewards-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rewards-steps li {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-line, #e6def2);
+  border-radius: 12px;
+  background: #faf8fe;
+}
+
+.rewards-steps li > span {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-plum, #2d1b45);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rewards-steps strong {
+  display: block;
+  font-size: 13px;
+}
+
+.rewards-steps small {
+  color: var(--color-muted, #736788);
+  font-size: 12px;
+}
+
+.rewards-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rewards-card-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--color-purple, #6d4aa6);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.rewards-history li {
+  align-items: center;
+}
+
+.rewards-history li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.studio-rewards-reader-controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.studio-rewards-readers {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-rewards-reader-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e8e1e9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.studio-rewards-reader-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-rewards-reader-status small {
+  color: var(--color-muted, #736788);
+  font-size: 12px;
+}
+
+.studio-rewards-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #ecd9a8;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #755414;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.studio-rewards-warning.is-wide {
+  grid-column: 1 / -1;
+}
+
+.studio-rewards-reader-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.studio-rewards-history-card .reward-status {
+  margin-left: auto;
+}

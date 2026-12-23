@@ -22,6 +22,7 @@ function ArticlesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQuery = searchParams.get('search') ?? ''
   const categoryParam = searchParams.get('category') ?? ''
+  const accessParam = searchParams.get('access') ?? ''
   const sortParam = searchParams.get('sort') ?? '-published_at'
   const ordering = SORT_OPTIONS.some((option) => option.value === sortParam)
     ? sortParam
@@ -79,6 +80,7 @@ function ArticlesPage() {
   } = useArticles({
     search: urlQuery.trim() || undefined,
     category: activeCategorySlug || undefined,
+    access: accessParam === 'paid' ? 'paid' : undefined,
     ordering,
     page,
   })
@@ -123,7 +125,7 @@ function ArticlesPage() {
   const remainingArticles = featuredStory
     ? loadedArticles.filter((article) => article.slug !== featuredStory.slug)
     : loadedArticles
-  const hasActiveFilters = Boolean(urlQuery || categoryParam || sortParam !== '-published_at')
+  const hasActiveFilters = Boolean(urlQuery || categoryParam || accessParam || sortParam !== '-published_at')
   const hasMoreArticles = loadedArticles.length < totalCount && page < totalPages
   const showInitialSkeleton = isLoading && loadedArticles.length === 0
 

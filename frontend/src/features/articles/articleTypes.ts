@@ -226,6 +226,7 @@ export interface ArticleUpdatePayload extends ArticleWritePayload {
 }
 
 export interface ArticleSearchFilters {
+  access?: string
   featured?: boolean
   search?: string
   category?: string

@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     MyRewardsView,
     OwnerGiftCodeDetailView,
+    OwnerReadersView,
     OwnerGiftCodeView,
     OwnerGrantRevokeView,
     OwnerGrantView,
@@ -20,4 +21,5 @@ urlpatterns = [
     path("owner/gift-codes/", OwnerGiftCodeView.as_view(), name="owner-gift-codes"),
     path("owner/gift-codes/<int:pk>/", OwnerGiftCodeDetailView.as_view(), name="owner-gift-code-detail"),
     path("owner/top-members/", OwnerTopMembersView.as_view(), name="owner-top-members"),
+    path("owner/readers/", OwnerReadersView.as_view(), name="owner-readers"),
 ]

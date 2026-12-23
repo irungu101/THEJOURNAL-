@@ -1,5 +1,6 @@
-import { Copy, History, Search, Sparkles, Ticket } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Copy, History, Search, Sparkles, Ticket, Users } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   ActionBar,
   Button,
@@ -14,23 +15,31 @@ import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import type { StudioSuccessValue } from '../components/ui/StudioSuccessNotice'
 import { ApiError } from '../features/auth/apiClient'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { rewardStatusClass, rewardStatusLabel } from '../features/rewards/RewardsPanel'
 import { rewardsApi } from '../features/rewards/rewardsApi'
-import type { GiftCodeRow, TopMember } from '../features/rewards/rewardsApi'
+import type {
+  GiftCodeRow,
+  OwnerReaderFilter,
+  OwnerReaderRow,
+  RewardHistoryItem,
+  RewardStatus,
+} from '../features/rewards/rewardsApi'
 import { studioApi } from '../features/studio/studioApi'
 import type { StudioReader } from '../features/studio/studioTypes'
-import type { RewardHistoryItem } from '../features/rewards/rewardsApi'
 import '../features/rewards/Rewards.css'
 
-type TabId = 'reward' | 'codes' | 'history'
+type TabId = 'readers' | 'reward' | 'codes' | 'history'
 type RewardKind = 'PASS' | 'CREDITS'
 
 interface RewardTarget {
   username: string
   displayName: string
   email: string
+  daysSinceReward?: number | null
 }
 
 interface GrantHistoryRow extends RewardHistoryItem {
+  status?: RewardStatus
   reason?: string
   granted_by?: string
   user_username?: string
@@ -40,6 +49,13 @@ interface GrantHistoryRow extends RewardHistoryItem {
 
 const DAY_PRESETS = ['7', '30', '90'] as const
 const CREDIT_PRESETS = ['1', '3', '5'] as const
+
+const FILTERS: Array<[OwnerReaderFilter, string]> = [
+  ['all', 'All'],
+  ['not_rewarded', 'Not yet rewarded'],
+  ['rewarded', 'Rewarded'],
+  ['members_only', 'Members only'],
+]
 
 function formatDate(value: string | null | undefined) {
   if (!value) return '—'
@@ -78,13 +94,25 @@ function targetKey(target: RewardTarget) {
   return target.username ? target.username.toLowerCase() : target.email.toLowerCase()
 }
 
+function daysAgoText(days: number) {
+  if (days <= 0) return 'today'
+  return `${days} day${days === 1 ? '' : 's'} ago`
+}
+
 function StudioRewardsPage() {
   usePageMeta('Rewards — Studio', 'Reward readers and manage gift codes.')
-  const [tab, setTab] = useState<TabId>('reward')
+  const [tab, setTab] = useState<TabId>('readers')
   const [notice, setNotice] = useState<StudioSuccessValue | null>(null)
-  const [showExtras, setShowExtras] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Readers overview
+  const [readers, setReaders] = useState<OwnerReaderRow[]>([])
+  const [readersLoading, setReadersLoading] = useState(true)
+  const [readersError, setReadersError] = useState('')
+  const [readerFilter, setReaderFilter] = useState<OwnerReaderFilter>('all')
+  const [readerSearchInput, setReaderSearchInput] = useState('')
+  const [readerSearch, setReaderSearch] = useState('')
 
   // Reward form
   const [kind, setKind] = useState<RewardKind>('PASS')
@@ -93,18 +121,12 @@ function StudioRewardsPage() {
   const [creditPreset, setCreditPreset] = useState<string>('1')
   const [customCredits, setCustomCredits] = useState('')
   const [note, setNote] = useState('')
-  const [expiresAt, setExpiresAt] = useState('')
   const [targets, setTargets] = useState<RewardTarget[]>([])
 
-  // Reader search
+  // Reader search (reward tab)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<StudioReader[]>([])
   const [searching, setSearching] = useState(false)
-  const [memberFilter, setMemberFilter] = useState('')
-
-  // Top members
-  const [period, setPeriod] = useState<'month' | '30d' | 'all'>('month')
-  const [top, setTop] = useState<TopMember[]>([])
 
   // Gift codes
   const [codeKind, setCodeKind] = useState<RewardKind>('PASS')
@@ -120,20 +142,37 @@ function StudioRewardsPage() {
   // History
   const [history, setHistory] = useState<GrantHistoryRow[]>([])
 
+  const loadReaders = useCallback(async () => {
+    setReadersLoading(true)
+    setReadersError('')
+    try {
+      const data = await rewardsApi.ownerReaders(readerFilter, readerSearch)
+      setReaders(data.results)
+    } catch (caught) {
+      setReadersError(
+        caught instanceof ApiError ? caught.message : 'Readers could not be loaded right now.',
+      )
+    } finally {
+      setReadersLoading(false)
+    }
+  }, [readerFilter, readerSearch])
+
   const loadAll = useCallback(async () => {
     try {
-      const [codeData, topData, grantData] = await Promise.all([
+      const [codeData, grantData] = await Promise.all([
         rewardsApi.ownerGiftCodes(),
-        rewardsApi.topMembers(period),
         rewardsApi.ownerGrants(),
       ])
       setCodes(codeData.results)
-      setTop(topData.results)
       setHistory(grantData.results as unknown as GrantHistoryRow[])
     } catch {
       setError('Rewards could not be loaded right now. Please try again.')
     }
-  }, [period])
+  }, [])
+
+  useEffect(() => {
+    void loadReaders()
+  }, [loadReaders])
 
   useEffect(() => {
     void loadAll()
@@ -170,36 +209,39 @@ function StudioRewardsPage() {
   const creditsValue = creditPreset === 'custom' ? customCredits : creditPreset
   const amountValue = kind === 'PASS' ? daysValue : creditsValue
 
-  function addTarget(target: RewardTarget) {
+  function recentDaysFor(target: { username?: string; email?: string }): number | null {
+    const username = (target.username || '').replace(/^@/, '').toLowerCase()
+    const email = (target.email || '').toLowerCase()
+    const match = readers.find(
+      (row) =>
+        (username && row.username.toLowerCase() === username) ||
+        (email && row.email.toLowerCase() === email),
+    )
+    if (!match || !match.rewarded || match.days_since_last_reward === null) return null
+    return match.days_since_last_reward
+  }
+
+  function addTarget(target: RewardTarget, openRewardTab = false) {
+    const enriched: RewardTarget = {
+      ...target,
+      daysSinceReward:
+        target.daysSinceReward !== undefined ? target.daysSinceReward : recentDaysFor(target),
+    }
     setTargets((current) =>
-      current.some((item) => targetKey(item) === targetKey(target))
-        ? current
-        : [...current, target],
+      current.some((item) => targetKey(item) === targetKey(enriched)) ? current : [...current, enriched],
     )
     setNotice(null)
+    setError('')
+    if (openRewardTab) setTab('reward')
   }
 
   function removeTarget(target: RewardTarget) {
-    setTargets((current) =>
-      current.filter((item) => targetKey(item) !== targetKey(target)),
-    )
+    setTargets((current) => current.filter((item) => targetKey(item) !== targetKey(target)))
   }
 
-  function toggleTopMember(member: TopMember) {
-    const target: RewardTarget = {
-      username: member.username || '',
-      displayName: member.display_name,
-      email: member.email,
-    }
-    const exists = targets.some((item) => targetKey(item) === targetKey(target))
-    if (exists) removeTarget(target)
-    else addTarget(target)
-  }
-
-  function isSelected(member: TopMember) {
-    const key = (member.username || member.email).toLowerCase()
-    return targets.some((item) => targetKey(item) === key)
-  }
+  const recentTargets = targets.filter(
+    (target) => target.daysSinceReward !== null && target.daysSinceReward !== undefined && target.daysSinceReward < 30,
+  )
 
   async function submitGrant() {
     setError('')
@@ -225,7 +267,6 @@ function StudioRewardsPage() {
         reason: note.trim(),
         ...(usernames.length ? { usernames } : {}),
         ...(emails.length ? { emails: emails.join(', ') } : {}),
-        ...(expiresAt ? { expires_at: new Date(expiresAt).toISOString() } : {}),
       }
       if (kind === 'PASS') payload.days = amount
       else payload.credits = amount
@@ -237,15 +278,16 @@ function StudioRewardsPage() {
           : single.displayName || single.email
         : `${result.results.length} reader${result.results.length === 1 ? '' : 's'}`
       setNotice({
-        message: `Reward given to ${recipient}.`,
-        detail: kind === 'PASS' ? `${amount} membership day${amount === 1 ? '' : 's'} added.` : `${amount} free article${amount === 1 ? '' : 's'} added.`,
+        message: `Reward given to ${recipient}. It is already active and they were notified.`,
+        detail:
+          kind === 'PASS'
+            ? `${amount} membership day${amount === 1 ? '' : 's'} added.`
+            : `${amount} free article${amount === 1 ? '' : 's'} added.`,
         actions: [{ label: 'View history', onClick: () => setTab('history') }],
       })
       setTargets([])
       setNote('')
-      setExpiresAt('')
-      setShowExtras(false)
-      await loadAll()
+      await Promise.all([loadAll(), loadReaders()])
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The reward could not be given.')
     } finally {
@@ -318,30 +360,25 @@ function StudioRewardsPage() {
     }
   }
 
-  const filteredTop = useMemo(() => {
-    const query = memberFilter.trim().replace(/^@/, '').toLowerCase()
-    if (!query) return top
-    return top.filter((member) =>
-      [member.username, member.display_name, member.email]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query)),
-    )
-  }, [memberFilter, top])
+  function submitReaderSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setReaderSearch(readerSearchInput.trim())
+  }
 
   return (
     <section aria-labelledby="studio-rewards-title" className="studio-section-page studio-rewards-page">
       <header className="studio-page-heading">
         <span className="studio-eyebrow">Rewards</span>
         <h1 id="studio-rewards-title">Rewards and gift codes</h1>
-        <p>Give complimentary access to readers. Rewards are never counted as revenue.</p>
+        <p>Give complimentary access to readers. Rewards apply at once and are never counted as revenue.</p>
       </header>
 
       <div className="studio-rewards-help">
         <h2>How rewards work</h2>
         <p>
-          Reward a reader with free membership days or free article credits, or share a gift code
-          they can redeem themselves. Every reward unlocks access right away, never adds a
-          payment, and appears in the reader&apos;s history and in History below.
+          Choose a reader, the type of reward and the amount, then give it. Free membership days are
+          added to the member&apos;s pass straight away and free-article credits appear in their balance
+          at once, with a bell notification. Gift codes are the only thing the reader types in.
         </p>
       </div>
 
@@ -349,6 +386,16 @@ function StudioRewardsPage() {
       {error && <p className="studio-form-error" role="alert">{error}</p>}
 
       <div className="studio-rewards-tabs" role="tablist" aria-label="Rewards sections">
+        <button
+          aria-selected={tab === 'readers'}
+          className={`studio-rewards-tab${tab === 'readers' ? ' is-active' : ''}`}
+          id="rewards-tab-readers"
+          onClick={() => setTab('readers')}
+          role="tab"
+          type="button"
+        >
+          <Users aria-hidden="true" size={15} /> Readers
+        </button>
         <button
           aria-selected={tab === 'reward'}
           className={`studio-rewards-tab${tab === 'reward' ? ' is-active' : ''}`}
@@ -381,21 +428,127 @@ function StudioRewardsPage() {
         </button>
       </div>
 
-      {tab === 'reward' && (
-        <div
-          aria-labelledby="rewards-tab-reward"
-          className="studio-rewards-grid studio-rewards-two-col"
-          role="tabpanel"
-        >
+      {tab === 'readers' && (
+        <div aria-labelledby="rewards-tab-readers" className="studio-rewards-grid" role="tabpanel">
           <FormSection
-            description="Search by @username or name, choose a reward, then give it."
-            title="Give a reward"
+            description="Who got rewarded, who has not, and how active each reader is."
+            title="Who got rewarded"
+          >
+            <div className="studio-rewards-reader-controls">
+              <form className="studio-community-search" onSubmit={submitReaderSearch}>
+                <FormField label="Search readers">
+                  <Input
+                    aria-label="Search readers"
+                    id="studio-rewards-reader-search"
+                    onChange={(event) => setReaderSearchInput(event.target.value)}
+                    placeholder="@username or name"
+                    type="search"
+                    value={readerSearchInput}
+                  />
+                </FormField>
+                <Button aria-label="Search readers" type="submit" variant="secondary">
+                  <Search aria-hidden="true" size={16} />
+                </Button>
+              </form>
+              <div
+                aria-label="Reader reward filters"
+                className="studio-rewards-segmented"
+                role="group"
+              >
+                {FILTERS.map(([key, label]) => (
+                  <button
+                    aria-pressed={readerFilter === key}
+                    className={`community-preset${readerFilter === key ? ' is-active' : ''}`}
+                    key={key}
+                    onClick={() => setReaderFilter(key)}
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {readersError && <p className="studio-form-error" role="alert">{readersError}</p>}
+            {readersLoading && <p className="studio-form-hint" role="status">Loading readers…</p>}
+            {!readersLoading && !readersError && readers.length === 0 && (
+              <p className="studio-form-hint">No readers match this view.</p>
+            )}
+            {!readersLoading && readers.length > 0 && (
+              <ul aria-label="Readers" className="studio-rewards-readers">
+                {readers.map((reader) => {
+                  const handle = reader.username ? `@${reader.username}` : reader.display_name
+                  const target: RewardTarget = {
+                    username: reader.username || '',
+                    displayName: reader.display_name,
+                    email: reader.email,
+                    daysSinceReward: reader.days_since_last_reward,
+                  }
+                  return (
+                    <li className="studio-rewards-reader-card" key={reader.user_id}>
+                      <div className="studio-rewards-member-head">
+                        <span aria-hidden="true" className="studio-rewards-avatar">
+                          {memberInitials(reader.username || reader.display_name)}
+                        </span>
+                        <div>
+                          <strong>{handle}</strong>
+                          <small>{reader.display_name}{reader.email ? ` · ${reader.email}` : ''}</small>
+                        </div>
+                      </div>
+                      <div className="studio-rewards-reader-status">
+                        <span className={reader.rewarded ? 'reward-status is-active' : 'reward-status is-not-yet'}>
+                          {reader.rewarded ? 'Rewarded' : 'Not yet rewarded'}
+                        </span>
+                        {reader.rewarded && (
+                          <small>
+                            {reader.last_reward_label} · {formatDate(reader.last_reward_date)}
+                          </small>
+                        )}
+                      </div>
+                      {reader.recent_reward && reader.days_since_last_reward !== null && (
+                        <p className="studio-rewards-warning" role="note">
+                          Rewarded {daysAgoText(reader.days_since_last_reward)}: reward again?
+                        </p>
+                      )}
+                      <dl className="studio-rewards-member-stats">
+                        <div><dt>Messages</dt><dd>{reader.messages}</dd></div>
+                        <div><dt>Articles bought</dt><dd>{reader.articles_bought}</dd></div>
+                        <div>
+                          <dt>Total spent</dt>
+                          <dd>KES {Math.round(Number(reader.total_spent) || 0).toLocaleString('en-KE')}</dd>
+                        </div>
+                        <div><dt>Member since</dt><dd>{formatDate(reader.member_since)}</dd></div>
+                      </dl>
+                      <div className="studio-rewards-reader-action">
+                        <Button
+                          aria-label={`Reward ${handle}`}
+                          onClick={() => addTarget(target, true)}
+                          variant="secondary"
+                        >
+                          Reward
+                        </Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </FormSection>
+        </div>
+      )}
+
+      {tab === 'reward' && (
+        <div aria-labelledby="rewards-tab-reward" className="studio-rewards-grid" role="tabpanel">
+          <FormSection
+            description="Pick a reader, choose days or articles, set the amount and add an optional note."
+            title="Reward a reader"
           >
             <div className="studio-form-grid">
               <FormField hint="Search by @username or name." label="Find a reader" wide>
                 <div className="studio-rewards-search">
                   <Search aria-hidden="true" size={15} />
                   <Input
+                    aria-label="Find a reader"
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="@username or name"
                     type="search"
@@ -447,9 +600,14 @@ function StudioRewardsPage() {
                   ))}
                 </div>
               )}
+              {recentTargets.map((target) => (
+                <p className="studio-rewards-warning is-wide" key={`warn-${targetKey(target)}`} role="note">
+                  {memberLabel(target)}: Rewarded {daysAgoText(target.daysSinceReward ?? 0)}: reward again?
+                </p>
+              ))}
               {targets.length === 0 && (
                 <p className="studio-form-hint">
-                  No readers chosen yet. Pick readers from the suggestions list on the right.
+                  No readers chosen yet. Pick readers from the suggestions above or from the Readers tab.
                 </p>
               )}
 
@@ -460,8 +618,8 @@ function StudioRewardsPage() {
                   name="reward-kind"
                   onChange={(value) => setKind(value)}
                   options={[
-                    { value: 'PASS', label: 'Free membership days', description: 'Unlocks every paid article' },
-                    { value: 'CREDITS', label: 'Free articles', description: 'Each credit unlocks one paid article' },
+                    { value: 'PASS', label: 'Free membership days', description: 'Added to their pass right away' },
+                    { value: 'CREDITS', label: 'Free articles', description: 'Added to their credit balance right away' },
                   ]}
                   value={kind}
                 />
@@ -493,6 +651,7 @@ function StudioRewardsPage() {
                   </div>
                   {dayPreset === 'custom' && (
                     <Input
+                      aria-label="Custom membership days"
                       inputMode="numeric"
                       onChange={(event) => setCustomDays(event.target.value)}
                       placeholder="Number of days"
@@ -526,6 +685,7 @@ function StudioRewardsPage() {
                   </div>
                   {creditPreset === 'custom' && (
                     <Input
+                      aria-label="Custom free articles"
                       inputMode="numeric"
                       onChange={(event) => setCustomCredits(event.target.value)}
                       placeholder="Number of articles"
@@ -535,123 +695,25 @@ function StudioRewardsPage() {
                 </div>
               )}
 
-              <div className="studio-form-field is-wide">
-                <button
-                  aria-controls="reward-extra-fields"
-                  aria-expanded={showExtras}
-                  className="studio-rewards-more"
-                  onClick={() => setShowExtras((current) => !current)}
-                  type="button"
-                >
-                  {showExtras ? 'Hide note and expiry' : 'Add a note or expiry (optional)'}
-                </button>
-              </div>
-              {showExtras && (
-                <div className="studio-form-field is-wide studio-rewards-extra" id="reward-extra-fields">
-                  <FormField label="Note for the reader (optional)">
-                    <Textarea
-                      onChange={(event) => setNote(event.target.value)}
-                      placeholder="Why you are giving this reward"
-                      rows={2}
-                      value={note}
-                    />
-                  </FormField>
-                  <FormField hint="For free article credits." label="Expiry (optional)">
-                    <Input
-                      onChange={(event) => setExpiresAt(event.target.value)}
-                      type="datetime-local"
-                      value={expiresAt}
-                    />
-                  </FormField>
-                </div>
-              )}
+              <FormField
+                hint="Optional. The reader sees this with their reward."
+                label="Note for the reader"
+                wide
+              >
+                <Textarea
+                  aria-label="Note for the reader"
+                  onChange={(event) => setNote(event.target.value)}
+                  placeholder="Why you are giving this reward"
+                  rows={2}
+                  value={note}
+                />
+              </FormField>
             </div>
             <ActionBar>
               <Button disabled={saving || targets.length === 0} loading={saving} onClick={() => void submitGrant()}>
                 {saving ? 'Giving…' : 'Give reward'}
               </Button>
             </ActionBar>
-          </FormSection>
-
-          <FormSection
-            description="Pick one reader or several readers for the same reward."
-            title="Top members"
-          >
-            <FormField label="Search suggestions by @username or name">
-              <Input
-                onChange={(event) => setMemberFilter(event.target.value)}
-                placeholder="@username or name"
-                type="search"
-                value={memberFilter}
-              />
-            </FormField>
-            <div className="studio-rewards-segmented" role="group" aria-label="Top members period">
-              {(['month', '30d', 'all'] as const).map((item) => (
-                <button
-                  aria-pressed={period === item}
-                  className={`community-preset${period === item ? ' is-active' : ''}`}
-                  key={item}
-                  onClick={() => setPeriod(item)}
-                  type="button"
-                >
-                  {item === 'month' ? 'This month' : item === '30d' ? 'Last 30 days' : 'All time'}
-                </button>
-              ))}
-            </div>
-            {filteredTop.length === 0 ? (
-              <p className="studio-form-hint">No member activity in this period yet.</p>
-            ) : (
-              <ul className="studio-rewards-member-list">
-                {filteredTop.map((member) => {
-                  const handle = member.username ? `@${member.username}` : member.display_name
-                  return (
-                    <li className="studio-rewards-member-card" key={member.user_id}>
-                      <input
-                        aria-label={`Select ${handle}`}
-                        checked={isSelected(member)}
-                        className="studio-rewards-member-check"
-                        onChange={() => toggleTopMember(member)}
-                        type="checkbox"
-                      />
-                      <div className="studio-rewards-member-main">
-                        <div className="studio-rewards-member-head">
-                          <span aria-hidden="true" className="studio-rewards-avatar">
-                            {memberInitials(member.username || member.display_name)}
-                          </span>
-                          <div>
-                            <strong>{handle}</strong>
-                            <small>{member.display_name}</small>
-                          </div>
-                        </div>
-                        <dl className="studio-rewards-member-stats">
-                          <div><dt>Messages</dt><dd>{member.messages}</dd></div>
-                          <div><dt>Articles bought</dt><dd>{member.articles_bought}</dd></div>
-                          <div>
-                            <dt>Total spent</dt>
-                            <dd>KES {Math.round(Number(member.total_spent) || 0).toLocaleString('en-KE')}</dd>
-                          </div>
-                          <div><dt>Last reward</dt><dd>{formatDate(member.last_reward_date)}</dd></div>
-                          <div><dt>Member since</dt><dd>{formatDate(member.member_since)}</dd></div>
-                        </dl>
-                      </div>
-                      <Button
-                        onClick={() => {
-                          addTarget({
-                            username: member.username || '',
-                            displayName: member.display_name,
-                            email: member.email,
-                          })
-                          setTab('reward')
-                        }}
-                        variant="secondary"
-                      >
-                        Reward
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
           </FormSection>
         </div>
       )}
@@ -830,37 +892,41 @@ function StudioRewardsPage() {
               <p className="studio-form-hint">No rewards have been given yet.</p>
             ) : (
               <ul className="studio-rewards-history-list">
-                {history.map((grant) => (
-                  <li className="studio-rewards-history-card" key={grant.id}>
-                    <div className="studio-rewards-member-head">
-                      <span aria-hidden="true" className="studio-rewards-avatar">
-                        {memberInitials(grant.user_username || grant.user_display_name || grant.user_email || 'Reader')}
-                      </span>
-                      <div>
-                        <strong>
-                          {grant.user_username ? `@${grant.user_username}` : grant.user_display_name || grant.user_email}
-                        </strong>
-                        {grant.user_email && <small>{grant.user_email}</small>}
+                {history.map((grant) => {
+                  const status: RewardStatus =
+                    grant.status || (grant.revoked_at ? 'REVOKED' : 'ACTIVE')
+                  return (
+                    <li className="studio-rewards-history-card" key={grant.id}>
+                      <div className="studio-rewards-member-head">
+                        <span aria-hidden="true" className="studio-rewards-avatar">
+                          {memberInitials(grant.user_username || grant.user_display_name || grant.user_email || 'Reader')}
+                        </span>
+                        <div>
+                          <strong>
+                            {grant.user_username ? `@${grant.user_username}` : grant.user_display_name || grant.user_email}
+                          </strong>
+                          {grant.user_email && <small>{grant.user_email}</small>}
+                        </div>
+                        <span className={rewardStatusClass(status)}>{rewardStatusLabel(status)}</span>
                       </div>
-                    </div>
-                    <dl className="studio-rewards-member-stats">
-                      <div>
-                        <dt>Reward</dt>
-                        <dd>
-                          {grant.kind === 'PASS'
-                            ? `${grant.pass_days ?? 0} membership day${grant.pass_days === 1 ? '' : 's'}`
-                            : grant.kind === 'CREDITS'
-                              ? `${grant.credits_granted} free article${grant.credits_granted === 1 ? '' : 's'}`
-                              : 'Free article access'}
-                          {grant.revoked_at ? ' · Revoked' : ''}
-                        </dd>
-                      </div>
-                      <div><dt>When</dt><dd>{formatDateTime(grant.created_at)}</dd></div>
-                      <div><dt>From</dt><dd>{grant.granted_by || '—'}</dd></div>
-                      <div><dt>Why</dt><dd>{grant.reason || grant.note || '—'}</dd></div>
-                    </dl>
-                  </li>
-                ))}
+                      <dl className="studio-rewards-member-stats">
+                        <div>
+                          <dt>Reward</dt>
+                          <dd>
+                            {grant.kind === 'PASS'
+                              ? `${grant.pass_days ?? 0} membership day${grant.pass_days === 1 ? '' : 's'}`
+                              : grant.kind === 'CREDITS'
+                                ? `${grant.credits_granted} free article${grant.credits_granted === 1 ? '' : 's'}`
+                                : 'Free article access'}
+                          </dd>
+                        </div>
+                        <div><dt>When</dt><dd>{formatDateTime(grant.created_at)}</dd></div>
+                        <div><dt>From</dt><dd>{grant.granted_by || '—'}</dd></div>
+                        <div><dt>Why</dt><dd>{grant.reason || grant.note || '—'}</dd></div>
+                      </dl>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </FormSection>

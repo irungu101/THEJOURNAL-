@@ -35,10 +35,39 @@ def _parse_dt(value):
     return parsed
 
 
+def _grant_status(grant, now=None):
+    from django.utils import timezone
+
+    now = now or timezone.now()
+    if grant.revoked_at is not None:
+        return "REVOKED"
+    if grant.kind == RewardGrant.Kind.CREDITS:
+        if grant.credits_remaining <= 0:
+            return "USED_UP"
+        if grant.expires_at is not None and grant.expires_at <= now:
+            return "EXPIRED"
+        return "ACTIVE"
+    if grant.kind == RewardGrant.Kind.PASS:
+        membership = grant.membership if grant.membership_id else None
+        if membership is not None:
+            if membership.status in (Membership.Status.ACTIVE, Membership.Status.CANCELLED) and (
+                membership.period_end is None or membership.period_end > now
+            ):
+                return "ACTIVE"
+            return "EXPIRED"
+        if grant.expires_at is not None and grant.expires_at <= now:
+            return "EXPIRED"
+        return "ACTIVE"
+    if grant.expires_at is not None and grant.expires_at <= now:
+        return "EXPIRED"
+    return "ACTIVE"
+
+
 def _grant_payload(grant):
     return {
         "id": grant.id,
         "kind": grant.kind,
+        "status": _grant_status(grant),
         "pass_days": grant.pass_days,
         "plan": grant.plan.name if grant.plan_id and grant.plan else None,
         "articles": [{"id": article.id, "title": article.title, "slug": article.slug} for article in grant.articles.all()],
@@ -61,7 +90,7 @@ class OwnerGrantView(APIView):
     permission_classes = (IsPublicationOwnerOrSuperuser,)
 
     def get(self, request):
-        grants = RewardGrant.objects.select_related("user", "plan", "granted_by").prefetch_related("articles")
+        grants = RewardGrant.objects.select_related("user", "plan", "granted_by", "membership").prefetch_related("articles")
         user_id = request.query_params.get("user")
         if user_id:
             grants = grants.filter(user_id=user_id)
@@ -162,6 +191,125 @@ class OwnerGrantRevokeView(APIView):
         revoke_grant(grant, request.user)
         grant.refresh_from_db()
         return Response(_grant_payload(grant))
+
+
+class OwnerReadersView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    ALLOWED_FILTERS = ("all", "not_rewarded", "rewarded", "members_only")
+
+    def get(self, request):
+        from decimal import Decimal
+        from django.db.models import Count, Max, Q, Sum
+        from django.utils import timezone
+        from apps.memberships.models import ArticlePurchase
+        from apps.community.models import CommunityMessage
+
+        filter_key = (request.query_params.get("filter") or "all").strip().lower()
+        if filter_key not in self.ALLOWED_FILTERS:
+            return Response(
+                {"detail": "Choose all, not yet rewarded, rewarded, or members only."},
+                status=400,
+            )
+        search = (request.query_params.get("search") or "").strip().lstrip("@").lower()
+        now = timezone.now()
+        user_model = get_user_model()
+        users = list(
+            user_model.objects.filter(role=getattr(user_model, "Role", user_model).READER)
+            .order_by("-created_at", "-pk")
+        )
+        user_ids = [user.id for user in users]
+        message_counts = dict(
+            CommunityMessage.objects.filter(author_id__in=user_ids, deleted_at__isnull=True)
+            .values("author_id")
+            .annotate(total=Count("id"))
+            .values_list("author_id", "total")
+        )
+        purchase_rows = {
+            row["reader_id"]: row
+            for row in ArticlePurchase.objects.filter(
+                reader_id__in=user_ids, status=ArticlePurchase.Status.SUCCESSFUL
+            )
+            .values("reader_id")
+            .annotate(count=Count("id"), spent=Sum("amount"))
+        }
+        membership_spend = dict(
+            Membership.objects.filter(
+                reader_id__in=user_ids,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                is_complimentary=False,
+            )
+            .exclude(price_paid__isnull=True)
+            .values("reader_id")
+            .annotate(spent=Sum("price_paid"))
+            .values_list("reader_id", "spent")
+        )
+        member_ids = set(
+            Membership.objects.filter(
+                reader_id__in=user_ids,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+            )
+            .filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
+            .values_list("reader_id", flat=True)
+        )
+        latest_grants = {}
+        for grant in RewardGrant.objects.filter(user_id__in=user_ids).select_related("membership", "plan").order_by("-created_at", "-pk"):
+            latest_grants.setdefault(grant.user_id, grant)
+        rows = []
+        for user in users:
+            label = user.username or user.display_name or user.email
+            grant = latest_grants.get(user.id)
+            last_reward = grant.created_at if grant else None
+            days_since = int((now - last_reward).total_seconds() // 86400) if last_reward else None
+            purchase = purchase_rows.get(user.id, {})
+            spent = (purchase.get("spent") or Decimal("0")) + (membership_spend.get(user.id) or Decimal("0"))
+            rewarded = grant is not None
+            is_member = user.id in member_ids
+            if filter_key == "not_rewarded" and rewarded:
+                continue
+            if filter_key == "rewarded" and not rewarded:
+                continue
+            if filter_key == "members_only" and not is_member:
+                continue
+            haystack = " ".join(filter(None, [user.username, user.display_name, user.email])).lower()
+            if search and search not in haystack:
+                continue
+            rows.append(
+                {
+                    "user_id": user.id,
+                    "username": user.username or "",
+                    "display_name": user.display_name or label,
+                    "email": user.email,
+                    "rewarded": rewarded,
+                    "last_reward_date": last_reward,
+                    "last_reward_kind": grant.kind if grant else None,
+                    "last_reward_label": self._reward_label(grant) if grant else "",
+                    "days_since_last_reward": days_since,
+                    "recent_reward": bool(days_since is not None and days_since < 30),
+                    "is_member": is_member,
+                    "messages": message_counts.get(user.id, 0),
+                    "articles_bought": purchase.get("count", 0),
+                    "total_spent": str(spent.quantize(Decimal("0.01"))),
+                    "member_since": user.created_at,
+                }
+            )
+        rows.sort(
+            key=lambda row: (
+                row["last_reward_date"] is None,
+                -(row["last_reward_date"].timestamp() if row["last_reward_date"] else 0),
+                (row["display_name"] or "").lower(),
+            )
+        )
+        return Response({"results": rows[:500], "count": len(rows), "filter": filter_key})
+
+    @staticmethod
+    def _reward_label(grant):
+        if grant.kind == RewardGrant.Kind.PASS:
+            return f"{grant.pass_days or 0} membership day{'s' if (grant.pass_days or 0) != 1 else ''}"
+        if grant.kind == RewardGrant.Kind.CREDITS:
+            return f"{grant.credits_granted} free article{'s' if grant.credits_granted != 1 else ''}"
+        return "Free article access"
 
 
 class OwnerGiftCodeView(APIView):
@@ -270,7 +418,7 @@ class MyRewardsView(APIView):
             .order_by("-period_end")
             .first()
         )
-        grants = RewardGrant.objects.filter(user=user).prefetch_related("articles").select_related("plan")
+        grants = RewardGrant.objects.filter(user=user).prefetch_related("articles").select_related("plan", "membership")
         credit_grants = grants.filter(
             kind=RewardGrant.Kind.CREDITS, revoked_at__isnull=True, credits_remaining__gt=0
         ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now)).order_by("expires_at")
@@ -290,6 +438,7 @@ class MyRewardsView(APIView):
                     {
                         "id": grant.id,
                         "kind": grant.kind,
+                        "status": _grant_status(grant, now),
                         "pass_days": grant.pass_days,
                         "plan": grant.plan.name if grant.plan_id and grant.plan else None,
                         "articles": [article.title for article in grant.articles.all()],

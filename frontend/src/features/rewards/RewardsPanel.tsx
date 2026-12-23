@@ -1,9 +1,10 @@
-import { Gift, Sparkles } from 'lucide-react'
+import { ArrowRight, Gift, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../auth/apiClient'
 import { rewardsApi } from './rewardsApi'
-import type { MyRewards } from './rewardsApi'
+import type { MyRewards, RewardStatus } from './rewardsApi'
 import './Rewards.css'
 
 function formatDate(value: string | null) {
@@ -11,6 +12,33 @@ function formatDate(value: string | null) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(date)
+}
+
+export function rewardStatusLabel(status: RewardStatus | undefined) {
+  switch (status) {
+    case 'ACTIVE':
+      return 'Active'
+    case 'USED_UP':
+      return 'Used up'
+    case 'EXPIRED':
+      return 'Expired'
+    case 'REVOKED':
+      return 'Revoked'
+    default:
+      return 'Active'
+  }
+}
+
+export function rewardStatusClass(status: RewardStatus | undefined) {
+  return `reward-status is-${(status || 'ACTIVE').toLowerCase()}`
+}
+
+function historyStatus(item: { status?: RewardStatus; revoked_at: string | null; expires_at: string | null; kind: string; credits_remaining?: number }): RewardStatus {
+  if (item.status) return item.status
+  if (item.revoked_at) return 'REVOKED'
+  if (item.kind === 'CREDITS' && item.credits_remaining === 0) return 'USED_UP'
+  if (item.expires_at && new Date(item.expires_at).getTime() < Date.now()) return 'EXPIRED'
+  return 'ACTIVE'
 }
 
 export function RedeemCodeBox({ onRedeemed }: { onRedeemed?: () => void }) {
@@ -63,9 +91,12 @@ export function RedeemCodeBox({ onRedeemed }: { onRedeemed?: () => void }) {
   )
 }
 
+const BANNER_KEY = 'reader.rewards.bannerSeen'
+
 export function RewardsPanel() {
   const [data, setData] = useState<MyRewards | null>(null)
   const [error, setError] = useState('')
+  const [bannerDismissed, setBannerDismissed] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +111,31 @@ export function RewardsPanel() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const activeHistory = data?.history.filter((item) => historyStatus(item) === 'ACTIVE') ?? []
+  const latestActive = activeHistory[0] ?? null
+  const bannerKey = latestActive ? `${latestActive.id}:${latestActive.created_at}` : ''
+
+  useEffect(() => {
+    if (!bannerKey) {
+      setBannerDismissed(false)
+      return
+    }
+    try {
+      setBannerDismissed(window.localStorage.getItem(BANNER_KEY) === bannerKey)
+    } catch {
+      setBannerDismissed(false)
+    }
+  }, [bannerKey])
+
+  function dismissBanner() {
+    setBannerDismissed(true)
+    try {
+      if (bannerKey) window.localStorage.setItem(BANNER_KEY, bannerKey)
+    } catch {
+      // Storage can be unavailable in private browsing; dismissing still works.
+    }
+  }
 
   if (error) {
     return (
@@ -96,31 +152,99 @@ export function RewardsPanel() {
     return <p role="status">Loading your rewards…</p>
   }
 
+  const passActive = Boolean(data.active_pass_expires_at)
+  const creditsActive = data.credit_balance > 0
+  const bannerText = latestActive
+    ? latestActive.kind === 'PASS'
+      ? `${latestActive.pass_days ?? 0} free membership day${latestActive.pass_days === 1 ? '' : 's'}`
+      : latestActive.kind === 'CREDITS'
+        ? `${latestActive.credits_granted} free article credit${latestActive.credits_granted === 1 ? '' : 's'}`
+        : 'complimentary article access'
+    : ''
+
   return (
     <div className="rewards-panel">
+      {latestActive && !bannerDismissed && (
+        <div className="rewards-banner" role="status">
+          <Sparkles aria-hidden="true" size={16} />
+          <span>
+            <strong>New reward added: {bannerText}.</strong> It is already active on your account.
+          </span>
+          <button aria-label="Dismiss reward banner" onClick={dismissBanner} type="button">
+            <X aria-hidden="true" size={16} />
+          </button>
+        </div>
+      )}
+
+      <section aria-labelledby="how-rewards-work-title" className="rewards-how">
+        <h3 id="how-rewards-work-title">How rewards work</h3>
+        <ol className="rewards-steps">
+          <li>
+            <span aria-hidden="true">1</span>
+            <div>
+              <strong>You receive a reward or a code</strong>
+              <small>From the publication or as a gift code.</small>
+            </div>
+          </li>
+          <li>
+            <span aria-hidden="true">2</span>
+            <div>
+              <strong>It is added to your account right away</strong>
+              <small>No claiming step needed.</small>
+            </div>
+          </li>
+          <li>
+            <span aria-hidden="true">3</span>
+            <div>
+              <strong>Use it</strong>
+              <small>Read paid articles with your pass or credits.</small>
+            </div>
+          </li>
+        </ol>
+      </section>
+
       <p className="rewards-note">
         Rewards are complimentary gifts and are never counted as revenue.
       </p>
+
       <div className="rewards-cards">
         <div className="rewards-card">
-          <span className="eyebrow">Pass days granted</span>
+          <header>
+            <span className="eyebrow">Free membership days</span>
+            <span className={rewardStatusClass(passActive ? 'ACTIVE' : 'EXPIRED')}>
+              {passActive ? 'Active' : 'Not active'}
+            </span>
+          </header>
           <strong>{data.pass_days_granted}</strong>
           <p>
             {data.active_pass_expires_at
-              ? `Pass active until ${formatDate(data.active_pass_expires_at)}`
-              : 'No active pass right now.'}
+              ? `Active until ${formatDate(data.active_pass_expires_at)}`
+              : data.pass_days_granted > 0
+                ? 'Your free days have ended. New rewards appear here.'
+                : 'No free membership days yet.'}
           </p>
+          <Link className="rewards-card-link" to="/articles?access=paid">
+            Browse paid articles <ArrowRight aria-hidden="true" size={14} />
+          </Link>
         </div>
         <div className="rewards-card">
-          <span className="eyebrow">Article credits</span>
+          <header>
+            <span className="eyebrow">Free-article credits</span>
+            <span className={rewardStatusClass(creditsActive ? 'ACTIVE' : 'USED_UP')}>
+              {creditsActive ? 'Active' : 'Used up'}
+            </span>
+          </header>
           <strong>{data.credit_balance}</strong>
           <p>
-            {data.credit_balance > 0
-              ? data.credit_expires_at
-                ? `Use before ${formatDate(data.credit_expires_at)}`
-                : 'No expiry date.'
+            {creditsActive
+              ? `${data.credit_balance} credit${data.credit_balance === 1 ? '' : 's'} left${
+                  data.credit_expires_at ? `, expires ${formatDate(data.credit_expires_at)}` : ''
+                }`
               : 'Use a credit on any paid article.'}
           </p>
+          <Link className="rewards-card-link" to="/articles?access=paid">
+            Use on an article <ArrowRight aria-hidden="true" size={14} />
+          </Link>
         </div>
       </div>
 
@@ -131,23 +255,26 @@ export function RewardsPanel() {
         <p className="reader-empty-state">Rewards from the publication will appear here.</p>
       ) : (
         <ul className="rewards-history">
-          {data.history.map((item) => (
-            <li key={item.id}>
-              <Sparkles aria-hidden="true" size={14} />
-              <div>
-                <strong>
-                  {item.kind === 'PASS' && `Free pass · ${item.pass_days} day${item.pass_days === 1 ? '' : 's'}`}
-                  {item.kind === 'ARTICLES' && `Free articles · ${item.articles.join(', ') || 'Article access'}`}
-                  {item.kind === 'CREDITS' && `Article credits · ${item.credits_granted} granted`}
-                </strong>
-                <span>
-                  {formatDate(item.created_at)}
-                  {item.revoked_at ? ' · Revoked' : ''}
-                  {item.note ? ` · ${item.note}` : ''}
-                </span>
-              </div>
-            </li>
-          ))}
+          {data.history.map((item) => {
+            const status = historyStatus(item)
+            return (
+              <li key={item.id}>
+                <Sparkles aria-hidden="true" size={14} />
+                <div>
+                  <strong>
+                    {item.kind === 'PASS' && `Free pass · ${item.pass_days} day${item.pass_days === 1 ? '' : 's'}`}
+                    {item.kind === 'ARTICLES' && `Free articles · ${item.articles.join(', ') || 'Article access'}`}
+                    {item.kind === 'CREDITS' && `Article credits · ${item.credits_granted} granted`}
+                  </strong>
+                  <span>
+                    {formatDate(item.created_at)}
+                    {item.note ? ` · ${item.note}` : ''}
+                  </span>
+                </div>
+                <span className={rewardStatusClass(status)}>{rewardStatusLabel(status)}</span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
