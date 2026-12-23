@@ -393,3 +393,76 @@ dialog {
     min-width: 560px;
   }
 }
+
+/* Part 10: global polish — focus, tap targets, text fit and mobile spacing. */
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid rgba(109, 74, 166, 0.55);
+  outline-offset: 2px;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  -webkit-tap-highlight-color: rgba(109, 74, 166, 0.18);
+}
+
+@media (pointer: coarse) {
+  .button,
+  .studio-form-button,
+  .studio-primary-action,
+  .studio-secondary-action,
+  .studio-back-link,
+  .studio-shop-tab,
+  .studio-shop-contact-button,
+  .button-outline {
+    min-height: 44px;
+  }
+
+  select,
+  input:not([type='checkbox']):not([type='radio']),
+  textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+.studio-page-heading h1,
+.shop-page-header h1,
+.shop-page h1,
+.studio-form-section-heading h2,
+.studio-shop-card h2,
+.receipt-card h2 {
+  overflow-wrap: anywhere;
+}
+
+.studio-form-field-error,
+.shop-error,
+p,
+dd,
+li {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  .studio-page-heading,
+  .shop-page-header {
+    gap: 8px;
+  }
+
+  .studio-page-heading h1,
+  .shop-page-header h1 {
+    line-height: 1.15;
+  }
+
+  .studio-form-section,
+  .studio-shop-card,
+  .receipt-card {
+    padding: 14px;
+  }
+}
