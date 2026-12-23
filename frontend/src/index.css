@@ -173,15 +173,46 @@ html body #QALADESK-bubble:focus-visible {
    The vendor script sets inline styles, so these rules use !important.
    The launcher and panel stay light regardless of site theme or OS dark mode. */
 html body #QALADESK-bubble {
-  right: calc(18px + env(safe-area-inset-right, 0px)) !important;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-  z-index: 850 !important;
+  right: calc(20px + env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 45 !important;
+  width: 56px !important;
+  height: 56px !important;
   color-scheme: light !important;
   background: var(--color-plum) !important;
   color: var(--color-white) !important;
   border-radius: 50% !important;
   box-shadow: 0 8px 24px rgba(64, 32, 68, 0.32) !important;
   animation: none !important;
+  overflow: hidden !important;
+}
+
+/* Draw our own launcher icon: chat bubble when closed, x only while open. */
+html body #QALADESK-bubble > * {
+  display: none !important;
+}
+
+html body #QALADESK-bubble::before {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  background: currentColor;
+  content: '';
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html body.qaladesk-panel-open #QALADESK-bubble::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+
+/* Never show the vendor launcher label while the panel is open or on phones. */
+html body.qaladesk-panel-open #QALADESK-bubble .qaladesk-label,
+html body.qaladesk-panel-open #QALADESK-label,
+html body.qaladesk-panel-open #QALADESK-bubble::after {
+  display: none !important;
 }
 
 /* Never show a teaser bubble, red dot, or pulsing halo. */
@@ -193,7 +224,7 @@ html body #QALADESK-tip {
 }
 
 html body #QALADESK-iframe-container {
-  z-index: 840 !important;
+  z-index: 44 !important;
   max-width: calc(100vw - 16px) !important;
   max-height: calc(100dvh - 16px) !important;
   border-radius: 16px !important;
@@ -204,6 +235,18 @@ html body #QALADESK-iframe-container {
   box-shadow: 0 16px 40px rgba(36, 18, 40, 0.28) !important;
 }
 
+@media (min-width: 640px) {
+  html body #QALADESK-iframe-container {
+    right: 20px !important;
+    bottom: 20px !important;
+    width: min(380px, calc(100vw - 40px)) !important;
+    height: min(600px, calc(100dvh - 40px)) !important;
+    max-height: calc(100dvh - 40px) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 18px 44px rgba(36, 18, 40, 0.26) !important;
+  }
+}
+
 html body #QALADESK-iframe-container iframe {
   width: 100% !important;
   max-width: 100% !important;
@@ -211,32 +254,32 @@ html body #QALADESK-iframe-container iframe {
   color-scheme: light !important;
 }
 
-/* Close header that stays on top while the chat messages scroll. */
+/* Our own sticky top bar above the widget content. */
 .qaladesk-close-header {
   position: fixed;
-  z-index: 851;
+  z-index: 46;
   display: flex;
-  align-items: flex-start;
+  min-height: 56px;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   box-sizing: border-box;
-  padding: calc(6px + env(safe-area-inset-top, 0px)) 6px 6px 14px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px 16px;
   border-radius: 16px 16px 0 0;
-  background: transparent;
-  color: var(--color-plum);
+  background: linear-gradient(135deg, #402044 0%, #5b2a86 100%);
+  color: var(--color-white);
   pointer-events: none;
 }
 
 .qaladesk-close-title {
   align-self: center;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--color-white);
-  color: var(--color-plum);
+  overflow: hidden;
+  color: var(--color-white);
   font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 2px 10px rgba(36, 18, 40, 0.16);
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: auto;
 }
 
@@ -248,20 +291,20 @@ html body #QALADESK-iframe-container iframe {
   height: 44px;
   min-width: 44px;
   min-height: 44px;
+  flex: none;
   padding: 0;
-  border: 1px solid var(--color-line);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 50%;
-  background: var(--color-white);
-  color: var(--color-plum);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--color-white);
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 2px 10px rgba(36, 18, 40, 0.2);
   touch-action: manipulation;
 }
 
 .qaladesk-close-button:hover {
-  background: var(--color-lavender);
-  color: var(--color-plum);
+  background: rgba(255, 255, 255, 0.28);
+  color: var(--color-white);
 }
 
 .qaladesk-close-button:focus-visible {
@@ -294,8 +337,16 @@ html body #QALADESK-iframe-container iframe {
     right: 0;
     left: 0;
     width: 100vw;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 8px calc(14px + env(safe-area-inset-left, 0px));
+    min-height: 60px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px));
     border-radius: 0;
+  }
+
+  /* Hide the vendor launcher label on phones. */
+  html body #QALADESK-bubble .qaladesk-label,
+  html body #QALADESK-label,
+  html body #QALADESK-bubble::after {
+    display: none !important;
   }
 }
 

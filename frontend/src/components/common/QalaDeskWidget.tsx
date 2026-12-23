@@ -157,6 +157,13 @@ function QalaDeskWidget() {
     const open = publicLayoutActive && isPanelOpen(panel)
     setPanelOpen(open)
     setPanelRect(open ? readPanelRect(panel) : null)
+    // Keep the launcher icon and label in step with the real panel state.
+    document.body.classList.toggle('qaladesk-panel-open', open)
+    const bubble = document.getElementById('QALADESK-bubble')
+    if (bubble) {
+      bubble.setAttribute('aria-label', open ? 'Close chat' : 'Open chat')
+      bubble.setAttribute('data-open', open ? 'true' : 'false')
+    }
     updateWidgetVisibility()
   }, [])
 
@@ -311,14 +318,14 @@ function QalaDeskWidget() {
       data-sticky="true"
       style={headerStyle}
     >
-      <span className="qaladesk-close-title">Chat with us</span>
+      <span className="qaladesk-close-title">Chat with The Journal</span>
       <button
         aria-label="Close chat"
         className="qaladesk-close-button"
         onClick={handleClose}
         type="button"
       >
-        <X aria-hidden="true" size={22} />
+        <X aria-hidden="true" size={20} />
       </button>
     </div>
   )

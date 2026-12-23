@@ -87,6 +87,15 @@ it('shows a close button in the open panel header and closes the panel on click'
     'data-sticky',
     'true',
   )
+  expect(closeButton.closest('.qaladesk-close-header')).toHaveTextContent(
+    'Chat with The Journal',
+  )
+  expect(screen.queryByText('Chat with us')).toBeNull()
+  // Launcher icon matches the real open state.
+  expect(document.body).toHaveClass('qaladesk-panel-open')
+  const bubble = document.getElementById('QALADESK-bubble')!
+  expect(bubble).toHaveAttribute('aria-label', 'Close chat')
+  expect(bubble).toHaveAttribute('data-open', 'true')
 
   await user.click(closeButton)
   await waitFor(() => {
@@ -94,6 +103,8 @@ it('shows a close button in the open panel header and closes the panel on click'
   })
   expect(panel.classList.contains('open')).toBe(false)
   expect(document.getElementById('QALADESK-bubble')).toBeVisible()
+  expect(document.body).not.toHaveClass('qaladesk-panel-open')
+  expect(document.getElementById('QALADESK-bubble')).toHaveAttribute('aria-label', 'Open chat')
   expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
 })
 
