@@ -105,6 +105,21 @@ describe('Studio overview hero and getting started', () => {
     expect(screen.getByRole('link', { name: 'Write an article' })).toHaveAttribute('href', '/studio/articles/new')
     expect(screen.getByRole('link', { name: 'Add a product' })).toHaveAttribute('href', '/studio/products/new')
 
+    // One earnings figure on the overview, in the hero and in the Today group.
+    const earningsLinks = screen.getAllByRole('link', { name: /Today’s earnings/ })
+    expect(earningsLinks).toHaveLength(1)
+    expect(earningsLinks[0]).toHaveAttribute('href', '/studio/finance')
+    expect(earningsLinks[0]).toHaveTextContent('KES 1,500')
+    expect(screen.queryByText('Revenue today')).not.toBeInTheDocument()
+
+    // Grouped labelled rows with clear names and links.
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Audience' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Content' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Scheduled articles/ })).toHaveAttribute('href', '/studio/articles')
+    expect(screen.getByRole('link', { name: /Upcoming events/ })).toHaveAttribute('href', '/studio/events')
+    expect(screen.getByRole('link', { name: /Orders to prepare/ })).toHaveAttribute('href', '/studio/shop/orders')
+
     expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument()
     expect(screen.getByText('2 of 5 done')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))

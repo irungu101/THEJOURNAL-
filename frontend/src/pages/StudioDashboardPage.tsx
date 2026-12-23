@@ -1,11 +1,17 @@
 import {
   ArrowRight,
   BookOpen,
+  CalendarClock,
+  CalendarDays,
   Check,
   FileText,
   Gift,
+  Package,
   RefreshCw,
+  ShieldAlert,
+  UserPlus,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -107,7 +113,8 @@ function StudioDashboardPage() {
     }
   }
 
-  const ownerName = user?.displayName || user?.username || 'there'
+  const ownerName =
+    (user?.displayName || user?.username || 'there').trim().split(/\s+/)[0] || 'there'
   const summaryExtra = dashboard?.summaryExtra
   const revenueToday = summaryExtra?.revenueToday ?? '0'
   const ordersToPrepare = summaryExtra?.ordersToPrepare ?? 0
@@ -156,6 +163,12 @@ function StudioDashboardPage() {
           className={`studio-hero-image${bannerUrl ? '' : ' is-default'}`}
           loading="lazy"
           src={bannerUrl || DEFAULT_STUDIO_BANNER}
+        />
+        <img
+          alt=""
+          aria-hidden="true"
+          className="studio-hero-cutout"
+          src="/images/owner-studio-cutout.webp"
         />
         <div className="studio-hero-overlay" aria-hidden="true" />
         <div className="studio-hero-content">
@@ -236,85 +249,94 @@ function StudioDashboardPage() {
 
       {dashboard && (
         <>
-          <div className="studio-dashboard-metrics">
-            <Link className="studio-dashboard-metric" to="/studio/readers">
-              <span><Users aria-hidden="true" size={16} /> Registered readers</span>
-              <strong>{dashboard.summary.registeredReaders.toLocaleString()}</strong>
-              <small>Reader accounts on the publication</small>
-            </Link>
-            <Link className="studio-dashboard-metric" to="/studio/memberships">
-              <span><Users aria-hidden="true" size={16} /> Active memberships</span>
-              <strong>{dashboard.summary.activeMemberships.toLocaleString()}</strong>
-              <small>Within their current membership period</small>
-            </Link>
-            <Link className="studio-dashboard-metric" to="/studio/articles">
-              <span><BookOpen aria-hidden="true" size={16} /> Published articles</span>
-              <strong>{dashboard.summary.publishedArticles.toLocaleString()}</strong>
-              <small>Currently published</small>
-            </Link>
-            <Link className="studio-dashboard-metric" to="/studio/articles">
-              <span><FileText aria-hidden="true" size={16} /> Draft articles</span>
-              <strong>{dashboard.summary.draftArticles.toLocaleString()}</strong>
-              <small>Saved as drafts</small>
-            </Link>
-            <Link className="studio-dashboard-metric" to="/studio/promotions">
-              <span><Gift aria-hidden="true" size={16} /> Promotions</span>
-              <strong>{dashboard.summary.promotions.toLocaleString()}</strong>
-              <small>{dashboard.summary.eligiblePromotions} currently eligible</small>
-            </Link>
-            {dashboard.todayRevenue && (
-              <Link className="studio-dashboard-metric" to="/studio/finance">
-                <span><BookOpen aria-hidden="true" size={16} /> Today’s earnings</span>
-                <strong>
-                  {[...dashboard.todayRevenue.memberships, ...dashboard.todayRevenue.articlePurchases]
-                    .filter((line) => line.currency === 'KES')
-                    .reduce((sum, line) => sum + Number(line.amount), 0) > 0
-                    ? formatMembershipAmount(
-                        String(
-                          [...dashboard.todayRevenue.memberships, ...dashboard.todayRevenue.articlePurchases]
-                            .filter((line) => line.currency === 'KES')
-                            .reduce((sum, line) => sum + Number(line.amount), 0),
-                        ),
-                        'KES',
-                      )
-                    : 'KES 0'}
-                </strong>
-                <small>Confirmed payments today</small>
-              </Link>
-            )}
-            {dashboard.summaryExtra && (
-              <Link className="studio-dashboard-metric" to="/studio/community">
-                <span><Users aria-hidden="true" size={16} /> Needs attention</span>
-                <strong>
-                  {dashboard.summaryExtra.pendingPayments + dashboard.summaryExtra.openCommunityReports}
-                </strong>
-                <small>
-                  {dashboard.summaryExtra.pendingPayments} pending payments ·{' '}
-                  {dashboard.summaryExtra.openCommunityReports} open reports
-                </small>
-              </Link>
-            )}
-            {dashboard.summaryExtra && (
-              <Link className="studio-dashboard-metric" to="/studio/events">
-                <span><FileText aria-hidden="true" size={16} /> Scheduled</span>
-                <strong>{dashboard.summaryExtra.scheduledArticles}</strong>
-                <small>{dashboard.summaryExtra.upcomingEvents} upcoming events</small>
-              </Link>
-            )}
-            {dashboard.summaryExtra?.revenueToday !== undefined && (
-              <Link className="studio-dashboard-metric" to="/studio/finance">
-                <span><BookOpen aria-hidden="true" size={16} /> Revenue today</span>
-                <strong>{formatMembershipAmount(dashboard.summaryExtra.revenueToday, 'KES')}</strong>
-                <small>Nairobi day boundaries</small>
-              </Link>
-            )}
-            {dashboard.summaryExtra?.ordersToPrepare !== undefined && (
-              <Link className="studio-dashboard-metric" to="/studio/products">
-                <span><Gift aria-hidden="true" size={16} /> Orders to prepare</span>
-                <strong>{dashboard.summaryExtra.ordersToPrepare}</strong>
-                <small>Paid or ready for collection</small>
-              </Link>
-            )}
+          <div className="studio-dashboard-groups">
+            <section aria-labelledby="studio-group-today" className="studio-dashboard-group">
+              <h2 id="studio-group-today">Today</h2>
+              <div className="studio-dashboard-metrics">
+                <Link className="studio-dashboard-metric" to="/studio/finance">
+                  <span><Wallet aria-hidden="true" size={16} /> Today’s earnings</span>
+                  <strong>{formatMembershipAmount(String(revenueToday || '0'), 'KES')}</strong>
+                  <small>Confirmed payments since midnight, Nairobi time</small>
+                </Link>
+                {dashboard.summaryExtra?.ordersToPrepare !== undefined && (
+                  <Link className="studio-dashboard-metric" to="/studio/shop/orders">
+                    <span><Package aria-hidden="true" size={16} /> Orders to prepare</span>
+                    <strong>{dashboard.summaryExtra.ordersToPrepare}</strong>
+                    <small>Paid or ready for collection</small>
+                  </Link>
+                )}
+                {dashboard.summaryExtra && (
+                  <Link className="studio-dashboard-metric" to="/studio/community">
+                    <span><ShieldAlert aria-hidden="true" size={16} /> Needs attention</span>
+                    <strong>
+                      {dashboard.summaryExtra.pendingPayments + dashboard.summaryExtra.openCommunityReports}
+                    </strong>
+                    <small>
+                      {dashboard.summaryExtra.pendingPayments} pending payments ·{' '}
+                      {dashboard.summaryExtra.openCommunityReports} open reports
+                    </small>
+                  </Link>
+                )}
+              </div>
+            </section>
+
+            <section aria-labelledby="studio-group-audience" className="studio-dashboard-group">
+              <h2 id="studio-group-audience">Audience</h2>
+              <div className="studio-dashboard-metrics">
+                <Link className="studio-dashboard-metric" to="/studio/readers">
+                  <span><Users aria-hidden="true" size={16} /> Registered readers</span>
+                  <strong>{dashboard.summary.registeredReaders.toLocaleString()}</strong>
+                  <small>Reader accounts on the publication</small>
+                </Link>
+                <Link className="studio-dashboard-metric" to="/studio/memberships">
+                  <span><Gift aria-hidden="true" size={16} /> Active memberships</span>
+                  <strong>{dashboard.summary.activeMemberships.toLocaleString()}</strong>
+                  <small>Within their current membership period</small>
+                </Link>
+                {dashboard.summaryExtra?.newReadersThisMonth !== undefined && (
+                  <Link className="studio-dashboard-metric" to="/studio/readers">
+                    <span><UserPlus aria-hidden="true" size={16} /> New readers this month</span>
+                    <strong>{dashboard.summaryExtra.newReadersThisMonth}</strong>
+                    <small>Joined since the start of the month</small>
+                  </Link>
+                )}
+              </div>
+            </section>
+
+            <section aria-labelledby="studio-group-content" className="studio-dashboard-group">
+              <h2 id="studio-group-content">Content</h2>
+              <div className="studio-dashboard-metrics">
+                <Link className="studio-dashboard-metric" to="/studio/articles">
+                  <span><BookOpen aria-hidden="true" size={16} /> Published articles</span>
+                  <strong>{dashboard.summary.publishedArticles.toLocaleString()}</strong>
+                  <small>Currently published</small>
+                </Link>
+                <Link className="studio-dashboard-metric" to="/studio/articles">
+                  <span><FileText aria-hidden="true" size={16} /> Draft articles</span>
+                  <strong>{dashboard.summary.draftArticles.toLocaleString()}</strong>
+                  <small>Saved as drafts</small>
+                </Link>
+                {dashboard.summaryExtra && (
+                  <Link className="studio-dashboard-metric" to="/studio/articles">
+                    <span><CalendarClock aria-hidden="true" size={16} /> Scheduled articles</span>
+                    <strong>{dashboard.summaryExtra.scheduledArticles}</strong>
+                    <small>Set to publish later</small>
+                  </Link>
+                )}
+                {dashboard.summaryExtra && (
+                  <Link className="studio-dashboard-metric" to="/studio/events">
+                    <span><CalendarDays aria-hidden="true" size={16} /> Upcoming events</span>
+                    <strong>{dashboard.summaryExtra.upcomingEvents}</strong>
+                    <small>Not yet started</small>
+                  </Link>
+                )}
+                <Link className="studio-dashboard-metric" to="/studio/promotions">
+                  <span><Gift aria-hidden="true" size={16} /> Promotions</span>
+                  <strong>{dashboard.summary.promotions.toLocaleString()}</strong>
+                  <small>{dashboard.summary.eligiblePromotions} currently eligible</small>
+                </Link>
+              </div>
+            </section>
           </div>
 
           {dashboard.summaryExtra?.needsAttention && dashboard.summaryExtra.needsAttention.length > 0 && (
