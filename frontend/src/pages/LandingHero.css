@@ -1,0 +1,792 @@
+/* Editorial landing hero: gradient mesh, layered arch stack and glass cards. */
+.lp-hero {
+  --lp-arch-from: #e9dff1;
+  --lp-arch-to: #a985d8;
+  --lp-glass-bg: rgb(255 255 255 / 76%);
+  --lp-glass-border: rgb(255 255 255 / 66%);
+  --lp-giant: rgb(118 80 168 / 35%);
+  --lp-mesh-a: rgb(206 178 236 / 55%);
+  --lp-mesh-b: rgb(226 168 198 / 34%);
+  --lp-mesh-c: rgb(156 116 214 / 28%);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 640px;
+  padding: clamp(32px, 4vw, 56px) 0 0;
+  background: linear-gradient(170deg, #f6f0e8 0%, #f3ebf5 48%, var(--color-page) 100%);
+}
+
+[data-theme='dark'] .lp-hero {
+  --lp-glass-bg: rgb(29 25 36 / 82%);
+  --lp-glass-border: rgb(198 170 240 / 24%);
+  --lp-giant: rgb(198 170 240 / 26%);
+  --lp-mesh-a: rgb(126 92 180 / 36%);
+  --lp-mesh-b: rgb(150 84 138 / 24%);
+  --lp-mesh-c: rgb(86 56 140 / 34%);
+
+  background: linear-gradient(170deg, #1d1628 0%, #18131f 52%, var(--color-page) 100%);
+}
+
+.lp-mesh,
+.lp-grain,
+.lp-dots {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lp-mesh {
+  z-index: 0;
+  inset: -20% -10% 0;
+  background:
+    radial-gradient(38% 46% at 78% 22%, var(--lp-mesh-a) 0%, transparent 70%),
+    radial-gradient(32% 40% at 96% 62%, var(--lp-mesh-b) 0%, transparent 72%),
+    radial-gradient(42% 52% at 46% 4%, var(--lp-mesh-c) 0%, transparent 74%);
+  filter: blur(2px);
+}
+
+.lp-grain {
+  z-index: 1;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.05;
+}
+
+.lp-dots {
+  z-index: 1;
+  top: 0;
+  right: 0;
+  width: min(38vw, 360px);
+  height: min(30vw, 260px);
+  background-image: radial-gradient(rgb(118 80 168 / 26%) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+  mask-image: linear-gradient(210deg, #000 0%, transparent 72%);
+  -webkit-mask-image: linear-gradient(210deg, #000 0%, transparent 72%);
+}
+
+[data-theme='dark'] .lp-dots {
+  background-image: radial-gradient(rgb(198 170 240 / 22%) 1.5px, transparent 1.5px);
+}
+
+.lp-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  align-items: end;
+  gap: clamp(20px, 4vw, 52px);
+  min-height: 560px;
+}
+
+.lp-copy {
+  min-width: 0;
+  padding-bottom: clamp(40px, 5vw, 72px);
+}
+
+.lp-title {
+  max-width: 660px;
+  margin: 18px 0 18px;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: clamp(38px, 5.1vw, 68px);
+  font-weight: 500;
+  letter-spacing: -1.8px;
+  line-height: 1.04;
+}
+
+.lp-title-em {
+  position: relative;
+  display: inline-block;
+  color: var(--color-accent-text);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.lp-underline {
+  position: absolute;
+  right: 0;
+  bottom: -0.2em;
+  left: 0;
+  width: 100%;
+  height: 0.22em;
+  color: var(--color-accent-text);
+  overflow: visible;
+  transform-origin: left center;
+  animation: lp-draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 420ms both;
+}
+
+.lp-lede {
+  max-width: 510px;
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.lp-cta {
+  margin-top: 26px;
+}
+
+.lp-cta .button {
+  min-height: 48px;
+}
+
+.lp-cta-arrow {
+  transition: transform 180ms ease;
+}
+
+.lp-cta-primary:hover .lp-cta-arrow,
+.lp-cta-primary:focus-visible .lp-cta-arrow {
+  transform: translateX(4px);
+}
+
+.lp-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 26px 0 0;
+  padding: 0;
+  color: var(--color-ink-soft);
+  font-size: 13px;
+  list-style: none;
+}
+
+.lp-proof li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.lp-proof svg {
+  color: var(--color-accent-text);
+}
+
+/* Visual stack, bottom aligned inside the hero's clipped bottom edge. */
+.lp-stage {
+  position: relative;
+  display: flex;
+  align-self: end;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 500px;
+}
+
+.lp-stage-visual {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 500px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.lp-giant {
+  position: absolute;
+  z-index: 0;
+  right: -18%;
+  bottom: 4%;
+  color: transparent;
+  font-family: var(--font-display);
+  font-size: 16vw;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 0.86;
+  white-space: nowrap;
+  -webkit-text-stroke: 2px var(--lp-giant);
+  text-stroke: 2px var(--lp-giant);
+  user-select: none;
+  pointer-events: none;
+}
+
+.lp-arch {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 340px);
+  height: 84%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lp-arch-outer,
+.lp-arch-inner {
+  position: absolute;
+  display: block;
+  border-radius: 999px 999px 0 0;
+}
+
+.lp-arch-outer {
+  top: -12px;
+  right: 10px;
+  bottom: 0;
+  left: -6px;
+  border: 1.5px solid var(--color-purple);
+  opacity: 0.45;
+}
+
+[data-theme='dark'] .lp-arch-outer {
+  border-color: var(--color-accent-text);
+  opacity: 0.55;
+}
+
+.lp-arch-inner {
+  inset: 0;
+  background: linear-gradient(180deg, var(--lp-arch-from) 0%, var(--lp-arch-to) 100%);
+  box-shadow: 0 22px 50px rgb(88 48 132 / 22%);
+}
+
+.lp-figure {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100%, 330px);
+  margin: 0;
+}
+
+.lp-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 560px;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 18px 30px rgb(40 16 64 / 26%));
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgb(0 0 0 / 0%) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgb(0 0 0 / 0%) 100%);
+}
+
+.lp-figure img.is-fallback {
+  border-radius: 22px;
+  object-fit: cover;
+}
+
+.lp-ground-shadow {
+  position: absolute;
+  z-index: 2;
+  bottom: -18px;
+  left: 50%;
+  width: min(74%, 250px);
+  height: 34px;
+  background: radial-gradient(ellipse at center, rgb(50 20 80 / 26%) 0%, transparent 70%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lp-sparkle {
+  position: absolute;
+  z-index: 4;
+  color: var(--color-accent-text);
+  pointer-events: none;
+  animation: lp-twinkle 3.6s ease-in-out infinite;
+}
+
+.lp-sparkle-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lp-sparkle-1 {
+  top: 16%;
+  right: 6%;
+  width: 34px;
+  height: 34px;
+}
+
+.lp-sparkle-2 {
+  top: 40%;
+  left: 2%;
+  width: 22px;
+  height: 22px;
+  animation-delay: 1.1s;
+}
+
+.lp-sparkle-3 {
+  top: 6%;
+  left: 16%;
+  width: 18px;
+  height: 18px;
+  animation-delay: 2s;
+}
+
+.lp-ring {
+  position: absolute;
+  z-index: 4;
+  top: 32%;
+  left: 8%;
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--color-accent-text);
+  border-radius: 50%;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.lp-badge {
+  position: absolute;
+  z-index: 5;
+  top: 4%;
+  left: 2%;
+  width: 110px;
+  height: 110px;
+  color: var(--color-heading);
+  animation: lp-spin 24s linear infinite;
+  pointer-events: none;
+}
+
+.lp-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lp-badge-text {
+  fill: currentColor;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+/* Floating glass cards. */
+.lp-glass {
+  background: var(--lp-glass-bg);
+  border: 1px solid var(--lp-glass-border);
+  box-shadow: 0 18px 40px rgb(48 22 72 / 16%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.lp-essay-card {
+  position: absolute;
+  z-index: 6;
+  bottom: 9%;
+  left: -2%;
+  display: flex;
+  width: min(262px, 74%);
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border-radius: 16px;
+  animation: lp-bob 7s ease-in-out infinite;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.lp-essay-card:hover,
+.lp-essay-card:focus-visible {
+  border-color: var(--color-accent-text);
+}
+
+.lp-essay-thumb {
+  width: 74px;
+  height: 68px;
+  flex: 0 0 74px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--color-accent-soft);
+}
+
+.lp-essay-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lp-essay-kicker {
+  color: var(--color-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lp-essay-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.lp-essay-category {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lp-chip {
+  position: absolute;
+  z-index: 6;
+  top: 30%;
+  right: -4%;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 999px;
+  animation: lp-bob 8s ease-in-out 0.8s infinite;
+}
+
+.lp-avatars {
+  display: inline-flex;
+}
+
+.lp-avatar {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  margin-left: -7px;
+  place-items: center;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lp-avatar:first-child {
+  margin-left: 0;
+}
+
+.lp-chip-text {
+  color: var(--color-heading);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.lp-glass:focus-visible {
+  outline: 3px solid var(--color-purple);
+  outline-offset: 3px;
+}
+
+[data-theme='dark'] .lp-glass:focus-visible {
+  outline-color: var(--color-accent-text);
+}
+
+/* Topic marquee strip. */
+.lp-topics {
+  overflow: hidden;
+  background: var(--color-plum);
+  color: #f3ebff;
+}
+
+.lp-marquee {
+  overflow: hidden;
+  padding: 13px 0;
+}
+
+.lp-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: lp-marquee 34s linear infinite;
+}
+
+.lp-marquee:hover .lp-marquee-track,
+.lp-marquee:focus-within .lp-marquee-track {
+  animation-play-state: paused;
+}
+
+.lp-marquee-group {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-marquee-group li {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding-right: 18px;
+  color: #f3ebff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lp-topic-star {
+  width: 12px;
+  height: 12px;
+  color: #d9c1f5;
+}
+
+@keyframes lp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lp-draw {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes lp-twinkle {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scale(0.86) rotate(0deg);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08) rotate(14deg);
+  }
+}
+
+@keyframes lp-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lp-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes lp-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.lp-fade {
+  animation: lp-fade-up 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.lp-fade-1 {
+  animation-delay: 40ms;
+}
+
+.lp-fade-2 {
+  animation-delay: 140ms;
+}
+
+.lp-fade-3 {
+  animation-delay: 240ms;
+}
+
+.lp-fade-4 {
+  animation-delay: 340ms;
+}
+
+.lp-fade-5 {
+  animation-delay: 440ms;
+}
+
+@media (max-width: 960px) {
+  .lp-badge {
+    width: 88px;
+    height: 88px;
+  }
+
+  .lp-essay-card {
+    left: 0;
+  }
+
+  .lp-chip {
+    right: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-hero {
+    min-height: 0;
+    padding-top: 28px;
+  }
+
+  .lp-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .lp-copy {
+    padding-bottom: 12px;
+  }
+
+  .lp-title {
+    margin-top: 14px;
+    font-size: clamp(32px, 9.4vw, 46px);
+    letter-spacing: -1px;
+  }
+
+  .lp-cta {
+    margin-top: 22px;
+  }
+
+  .lp-cta .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  .lp-stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .lp-stage-visual {
+    min-height: 0;
+    height: 420px;
+    overflow: hidden;
+    align-items: flex-end;
+  }
+
+  .lp-giant {
+    top: 2%;
+    right: -4%;
+    bottom: auto;
+    font-size: clamp(52px, 19vw, 96px);
+  }
+
+  .lp-arch {
+    top: 58px;
+    bottom: auto;
+    width: min(74%, 250px);
+    height: 300px;
+  }
+
+  .lp-figure {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: min(60%, 214px);
+    margin: 0 auto;
+  }
+
+  .lp-figure img {
+    max-height: 330px;
+  }
+
+  .lp-ground-shadow {
+    bottom: 0;
+    width: 180px;
+  }
+
+  .lp-badge {
+    top: 4px;
+    left: 2%;
+    width: 74px;
+    height: 74px;
+  }
+
+  .lp-badge-text {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+
+  .lp-sparkle-1 {
+    top: 8%;
+    right: 6%;
+    width: 24px;
+    height: 24px;
+  }
+
+  .lp-sparkle-2 {
+    top: 34%;
+    left: 2%;
+    width: 16px;
+    height: 16px;
+  }
+
+  .lp-sparkle-3 {
+    top: 4%;
+    left: 34%;
+    width: 14px;
+    height: 14px;
+  }
+
+  .lp-ring {
+    top: 44%;
+    left: 4%;
+    width: 28px;
+    height: 28px;
+  }
+
+  /* On phones the Latest essay card sits below the figure, full width. */
+  .lp-essay-card {
+    position: static;
+    width: 100%;
+    max-width: none;
+    animation: none;
+  }
+
+  .lp-chip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-fade,
+  .lp-underline,
+  .lp-sparkle,
+  .lp-badge,
+  .lp-essay-card,
+  .lp-chip,
+  .lp-marquee-track {
+    animation: none;
+  }
+
+  .lp-marquee-track {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .lp-marquee-group[aria-hidden='true'] {
+    display: none;
+  }
+
+  .lp-marquee-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 8px;
+  }
+}
