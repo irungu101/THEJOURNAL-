@@ -95,6 +95,18 @@
   font-weight: 700;
 }
 
+.studio-dashboard-link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .studio-dashboard-icon-link {
   width: 2rem;
   height: 2rem;
@@ -386,8 +398,18 @@
 
 .studio-hero-button.is-primary {
   border-color: #fff;
-  background: var(--color-surface);
+  background: #fff;
   color: #2a1745;
+}
+
+[data-theme='dark'] .studio-hero-button.is-primary {
+  border-color: #efe6ff;
+  background: #efe6ff;
+  color: #2a1745;
+}
+
+.studio-hero-button:not(.is-primary):hover {
+  background: rgb(255 255 255 / 16%);
 }
 
 .studio-hero-button:focus-visible {

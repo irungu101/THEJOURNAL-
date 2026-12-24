@@ -498,6 +498,7 @@ function CommunityPage() {
   const [inboxSearch, setInboxSearch] = useState('')
   const [inboxUnreadOnly, setInboxUnreadOnly] = useState(false)
   const [selectedThread, setSelectedThread] = useState<CommunityInboxItem | null>(null)
+  const inboxMessagesRef = useRef<HTMLDivElement | null>(null)
   const [threadMessages, setThreadMessages] = useState<CommunityMessage[]>([])
   const [threadLoading, setThreadLoading] = useState(false)
   const [threadReply, setThreadReply] = useState('')
@@ -558,6 +559,23 @@ function CommunityPage() {
     if (status?.isManager) void loadInbox()
   }, [status?.isManager, loadInbox])
 
+  // Studio's "Open full page" passes ?inbox=1&channel=direct-<id>.
+  const inboxRequested = searchParams.get('inbox') === '1'
+  useEffect(() => {
+    if (!inboxRequested || !status?.isManager) return
+    setInboxOpen(true)
+    void loadInbox()
+  }, [inboxRequested, status?.isManager, loadInbox])
+
+  useEffect(() => {
+    if (!inboxRequested || !inboxOpen || !status?.isManager) return
+    if (!requestedSlug.startsWith('direct-')) return
+    if (selectedThread?.channelSlug === requestedSlug) return
+    const match = inboxThreads.find((thread) => thread.channelSlug === requestedSlug)
+    if (match) void openInboxThread(match)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inboxRequested, inboxOpen, status?.isManager, requestedSlug, inboxThreads, selectedThread?.channelSlug])
+
   // The inbox is a full-screen sheet: lock the page behind it and close on Escape.
   useEffect(() => {
     if (!inboxOpen) return
@@ -574,6 +592,12 @@ function CommunityPage() {
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [inboxOpen])
+
+  // Keep the newest message in view when a thread opens or a reply is added.
+  useEffect(() => {
+    const node = inboxMessagesRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [selectedThread?.channelSlug, threadLoading, threadMessages.length])
 
   async function openInboxThread(thread: CommunityInboxItem) {
     setSelectedThread(thread)
@@ -1036,7 +1060,9 @@ function CommunityPage() {
                 >
                   {channels.map((channel) => (
                     <option key={channel.id} value={channel.slug}>
-                      {channel.kind === 'direct' ? 'Message the creator' : channel.name}
+                      {channel.kind === 'direct'
+                        ? (status.isManager ? channel.name : 'Message the creator')
+                        : channel.name}
                       {channel.unreadCount > 0 ? ` (${channel.unreadCount})` : ''}
                     </option>
                   ))}
@@ -1265,6 +1291,7 @@ function CommunityPage() {
                         <div
                           aria-label="Conversation messages"
                           className="community-inbox-messages"
+                          ref={inboxMessagesRef}
                           role="log"
                         >
                           {threadLoading && (
@@ -1355,7 +1382,9 @@ function CommunityPage() {
                     ) : (
                       <span aria-hidden="true">{channel.emoji || '#'}</span>
                     )}{' '}
-                    {channel.kind === 'direct' ? 'Message the creator' : channel.name}
+                    {channel.kind === 'direct'
+                      ? (status.isManager ? channel.name : 'Message the creator')
+                      : channel.name}
                   </span>
                   {channel.unreadCount > 0 && (
                     <span className="community-unread">

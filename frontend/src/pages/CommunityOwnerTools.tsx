@@ -16,6 +16,7 @@ import type {
   CommunityThemeSettings,
   OwnerChannel,
 } from '../features/community/communityExtras'
+import './CommunityPage.css'
 
 const PRESET_PREVIEWS: Record<string, CommunityThemeSettings['theme']> = {
   LILAC: { accent: '#6D4AA6', background: '#F6F2FB', surface: '#FFFFFF', text: '#2D1B45' },

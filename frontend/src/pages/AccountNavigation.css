@@ -456,14 +456,13 @@
 
 .account-home-hero-copy h1 {
   margin: 0 0 0.4rem;
-  overflow: hidden;
   color: var(--color-heading);
   font-family: var(--font-display);
-  font-size: clamp(26px, 3.5vw, 34px);
+  font-size: clamp(24px, 6vw, 34px);
   font-weight: 500;
-  letter-spacing: -0.6px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  letter-spacing: -0.4px;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
 }
 
 .account-status-chip {

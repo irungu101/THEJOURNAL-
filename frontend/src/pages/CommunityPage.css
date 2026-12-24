@@ -1284,7 +1284,7 @@
 /* Post-launch: full-screen owner inbox workspace */
 .community-inbox-overlay {
   position: fixed;
-  z-index: 70;
+  z-index: 150;
   inset: 0;
   display: flex;
   background: rgb(20 12 28 / 55%);
@@ -1296,8 +1296,8 @@
   height: 100dvh;
   flex-direction: column;
   overflow: hidden;
-  background: var(--community-surface, var(--color-surface));
-  color: var(--community-text, var(--color-ink));
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
 .community-inbox-head {
@@ -1308,7 +1308,7 @@
   gap: 10px;
   padding: 12px clamp(14px, 3vw, 28px);
   border-bottom: 1px solid var(--color-line);
-  background: var(--community-surface, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .community-inbox-head-title {
@@ -1332,7 +1332,7 @@
 
 .community-inbox-head-title strong {
   display: block;
-  color: var(--community-text, var(--color-ink));
+  color: var(--color-heading);
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
@@ -1358,8 +1358,8 @@
   padding: 0 14px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: var(--community-surface, var(--color-surface));
-  color: var(--community-text, var(--color-ink));
+  background: var(--color-surface);
+  color: var(--color-ink);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -1384,7 +1384,7 @@
   gap: 10px;
   padding: 14px;
   border-right: 1px solid var(--color-line);
-  background: var(--community-surface, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .community-inbox-filters {
@@ -1415,7 +1415,7 @@
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-surface);
-  color: var(--community-text, var(--color-ink));
+  color: var(--color-heading);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -1424,8 +1424,8 @@
 }
 
 .community-inbox-filter.is-active {
-  border-color: var(--community-accent, var(--color-purple));
-  background: var(--community-accent, var(--color-purple));
+  border-color: var(--color-purple);
+  background: var(--color-purple);
   color: #fff;
 }
 
@@ -1456,12 +1456,12 @@
 
 .community-inbox-thread:hover,
 .community-inbox-thread:focus-visible {
-  border-color: var(--community-accent, var(--color-purple));
+  border-color: var(--color-purple);
 }
 
 .community-inbox-thread.is-unread {
-  border-color: color-mix(in srgb, var(--community-accent, var(--color-purple)) 45%, var(--color-line));
-  background: color-mix(in srgb, var(--community-accent, var(--color-purple)) 6%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-purple) 45%, var(--color-line));
+  background: color-mix(in srgb, var(--color-purple) 8%, var(--color-surface));
 }
 
 .community-inbox-thread-copy {
@@ -1536,7 +1536,7 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background: var(--community-surface, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .community-inbox-placeholder {
@@ -1573,14 +1573,14 @@
 
 .community-inbox-back {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--community-accent, var(--color-purple));
+  color: var(--color-accent-text);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -1600,7 +1600,7 @@
 
 .community-inbox-text-button {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   padding: 0 12px;
   border: 1px solid var(--color-line);
@@ -1626,7 +1626,7 @@
   padding: 16px clamp(14px, 3vw, 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--community-bg, var(--color-page));
+  background: var(--color-page);
 }
 
 .community-inbox-messages > div {
@@ -1643,13 +1643,13 @@
   padding: 9px 13px;
   border: 1px solid var(--color-line);
   border-radius: 16px 16px 16px 4px;
-  background: var(--community-surface, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .community-inbox-message.is-own {
   align-self: flex-end;
   border-radius: 16px 16px 4px 16px;
-  background: color-mix(in srgb, var(--community-accent, var(--color-purple)) 14%, var(--community-surface, var(--color-surface)));
+  background: color-mix(in srgb, var(--color-purple) 16%, var(--color-surface));
 }
 
 .community-inbox-message strong {
@@ -1677,7 +1677,7 @@
   gap: 10px;
   padding: 12px clamp(14px, 3vw, 24px) calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--color-line);
-  background: var(--community-surface, var(--color-surface));
+  background: var(--color-surface);
 }
 
 .community-inbox-composer textarea {
@@ -1739,6 +1739,46 @@
 
   .community-inbox-composer .button {
     padding-inline: 14px;
+  }
+}
+
+/* The header Manage button carries a label, so it must not keep the 44px icon-only width. */
+.community-header-button.community-icon-button {
+  width: auto;
+  height: auto;
+  padding: 0 14px;
+}
+
+@media (max-width: 480px) {
+  .community-chat-header {
+    gap: 0.5rem;
+  }
+
+  .community-header-actions {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+  }
+
+  .community-channel-switcher {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .community-channel-switcher select {
+    width: 100%;
+    max-width: none;
+  }
+
+  /* Keep Inbox and the menu button on one row: the Manage label becomes icon-only. */
+  .community-header-actions .community-icon-button {
+    width: 44px;
+    flex: 0 0 44px;
+    padding: 0;
+  }
+
+  .community-header-actions .community-icon-button span {
+    display: none;
   }
 }
 

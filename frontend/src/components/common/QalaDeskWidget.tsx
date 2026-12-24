@@ -250,7 +250,14 @@ function QalaDeskWidget() {
       })
     }
 
-    const handleResize = () => syncPanel()
+    // Layout can settle a frame or two after a resize (CSS media queries).
+    // Re-read the panel box so the fixed header follows the panel exactly.
+    const resizeTimers: number[] = []
+    const handleResize = () => {
+      syncPanel()
+      window.requestAnimationFrame(() => syncPanel())
+      resizeTimers.push(window.setTimeout(() => syncPanel(), 120))
+    }
     window.addEventListener('resize', handleResize)
     window.visualViewport?.addEventListener('resize', handleResize)
     syncPanel()
@@ -258,6 +265,7 @@ function QalaDeskWidget() {
     return () => {
       navigationObserver?.disconnect()
       widgetObserver?.disconnect()
+      resizeTimers.forEach((timer) => window.clearTimeout(timer))
       window.removeEventListener('resize', handleResize)
       window.visualViewport?.removeEventListener('resize', handleResize)
       publicLayoutActive = false
