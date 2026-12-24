@@ -59,6 +59,21 @@ function RevenueRows({
 const CHECKLIST_DISMISSED_KEY = 'studio.gettingStarted.dismissed'
 const DEFAULT_STUDIO_BANNER = '/images/owner-studio.jpg'
 
+function safeBannerUrl(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return DEFAULT_STUDIO_BANNER
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href
+    }
+  } catch {
+    // Fall back to the default photo for malformed links.
+  }
+  return DEFAULT_STUDIO_BANNER
+}
+
 function nairobiGreeting() {
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
@@ -158,14 +173,20 @@ function StudioDashboardPage() {
       className="studio-section-page studio-dashboard-page"
     >
       <div className="studio-dashboard-container">
-      <div className="studio-hero has-image">
-        <img
-          alt="Studio banner"
-          className={`studio-hero-image${bannerUrl ? '' : ' is-default'}`}
-          loading="lazy"
-          src={bannerUrl || DEFAULT_STUDIO_BANNER}
+      <div
+        className={`studio-hero has-image${bannerUrl ? '' : ' is-default'}`}
+        data-default-banner={bannerUrl ? 'false' : 'true'}
+      >
+        <div
+          aria-label="Studio banner"
+          className="studio-hero-photo"
+          role="img"
+          style={{
+            backgroundImage: `url("${safeBannerUrl(bannerUrl).replace(/["\\\n\r]/g, '')}")`,
+          }}
         />
-        <div className="studio-hero-overlay" aria-hidden="true" />
+        <div aria-hidden="true" className="studio-hero-tint" />
+        <div aria-hidden="true" className="studio-hero-overlay" />
         <div className="studio-hero-content">
           <p className="studio-hero-eyebrow">Studio overview</p>
           <h1 id="studio-page-title">

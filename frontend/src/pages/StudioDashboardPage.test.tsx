@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
@@ -126,7 +128,7 @@ describe('Studio overview hero and getting started', () => {
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument()
   })
 
-  it('falls back to the default studio photo when no custom banner is set', async () => {
+  it('falls back to the default studio photo as the full banner background with overlay layers', async () => {
     vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
       site_name: 'The Journal',
       tagline: 'Tagline',
@@ -144,9 +146,12 @@ describe('Studio overview hero and getting started', () => {
 
     renderDashboard()
 
-    const image = await screen.findByAltText('Studio banner')
-    expect(image).toHaveAttribute('src', '/images/owner-studio.jpg')
-    expect(image).toHaveClass('is-default')
+    const banner = await screen.findByRole('img', { name: 'Studio banner' })
+    expect(banner).toHaveClass('studio-hero-photo')
+    expect(banner.getAttribute('style')).toContain('/images/owner-studio.jpg')
+    expect(banner.closest('.studio-hero')).toHaveClass('is-default')
+    expect(document.querySelector('.studio-hero-overlay')).toHaveAttribute('aria-hidden', 'true')
+    expect(document.querySelector('.studio-hero-tint')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('resets a custom banner to the default from Settings', async () => {
@@ -191,7 +196,7 @@ describe('Studio overview hero and getting started', () => {
     )
   })
 
-  it('uses a banner image with alt text when one is set', async () => {
+  it('uses a custom banner image in place of the default photo with the same overlay', async () => {
     vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
       site_name: 'The Journal',
       tagline: 'Tagline',
@@ -209,8 +214,88 @@ describe('Studio overview hero and getting started', () => {
 
     renderDashboard()
 
-    const image = await screen.findByAltText('Studio banner')
-    expect(image).toHaveAttribute('src', 'https://example.test/banner.jpg')
-    expect(image).toHaveAttribute('loading', 'lazy')
+    const banner = await screen.findByRole('img', { name: 'Studio banner' })
+    expect(banner.getAttribute('style')).toContain('https://example.test/banner.jpg')
+    expect(banner.closest('.studio-hero')).toHaveAttribute('data-default-banner', 'false')
+    expect(document.querySelector('.studio-hero-overlay')).not.toBeNull()
+    expect(document.querySelector('.studio-hero-tint')).not.toBeNull()
+  })
+})
+
+describe('Studio banner contrast', () => {
+  const css = readFileSync(resolve(__dirname, 'StudioDashboard.css'), 'utf8')
+
+  function hexToRgb(hex: string) {
+    const value = hex.replace('#', '')
+    return [
+      parseInt(value.slice(0, 2), 16),
+      parseInt(value.slice(2, 4), 16),
+      parseInt(value.slice(4, 6), 16),
+    ]
+  }
+
+  function luminance([r, g, b]: number[]) {
+    const channel = (value: number) => {
+      const s = value / 255
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    }
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+  }
+
+  function contrast(foreground: string, background: number[]) {
+    const fg = luminance(hexToRgb(foreground))
+    const bg = luminance(background)
+    const lighter = Math.max(fg, bg)
+    const darker = Math.min(fg, bg)
+    return (lighter + 0.05) / (darker + 0.05)
+  }
+
+  // Worst case: the photo behind the overlay is pure white.
+  function overlayOnWhite(alpha: number, rgb = [22, 8, 40]) {
+    return rgb.map((channel) => alpha * channel + (1 - alpha) * 255)
+  }
+
+  function alphaAt(stops: Array<[number, number]>, percent: number) {
+    for (let i = 1; i < stops.length; i += 1) {
+      const [p0, a0] = stops[i - 1]
+      const [p1, a1] = stops[i]
+      if (percent <= p1) {
+        const ratio = (percent - p0) / (p1 - p0)
+        return a0 + (a1 - a0) * ratio
+      }
+    }
+    return stops[stops.length - 1][1]
+  }
+
+  const desktopStops: Array<[number, number]> = [[0, 0.92], [45, 0.84], [62, 0.66], [78, 0.28], [100, 0]]
+  const mobileStops: Array<[number, number]> = [
+    [0, 0.94], [45, 0.90], [75, 0.82], [90, 0.62], [97, 0.28], [100, 0.12],
+  ]
+
+  it('keeps every banner text colour at 4.5:1 on desktop and phone', () => {
+    const desktopAlpha = alphaAt(desktopStops, 58)
+    const mobileAlpha = alphaAt(mobileStops, 83)
+    for (const colour of ['#ffffff', '#f3ebff', '#f8f4ff']) {
+      expect(contrast(colour, overlayOnWhite(desktopAlpha))).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(colour, overlayOnWhite(mobileAlpha))).toBeGreaterThanOrEqual(4.5)
+    }
+    // Secondary button uses its own solid dark glass background.
+    expect(contrast('#ffffff', overlayOnWhite(0.78, [20, 7, 34]))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#2a1745', hexToRgb('#ffffff'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('ships the matching overlay stops and a theme-safe banner mask in CSS', () => {
+    expect(css).toMatch(/background-position:\s*70% 25%/)
+    expect(css).toMatch(/background-size:\s*cover/)
+    expect(css).toMatch(/min-height:\s*300px/)
+    expect(css).toMatch(/min-height:\s*240px/)
+    expect(css).toMatch(/rgb\(22 8 40 \/ 92%\) 0%/)
+    expect(css).toMatch(/rgb\(22 8 40 \/ 84%\) 45%/)
+    expect(css).toMatch(/rgb\(22 8 40 \/ 66%\) 62%/)
+    expect(css).toMatch(/rgb\(22 8 40 \/ 28%\) 78%/)
+    expect(css).toMatch(/rgb\(22 8 40 \/ 0%\) 100%/)
+    expect(css).toMatch(/prefers-reduced-motion/)
+    // Neither theme may hide the photo or overlay.
+    expect(css).not.toMatch(/\[data-theme='dark'\][^{]*\.studio-hero-(photo|overlay|tint)[^{]*\{[^}]*display:\s*none/)
   })
 })
