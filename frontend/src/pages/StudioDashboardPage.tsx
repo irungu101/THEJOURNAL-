@@ -157,6 +157,7 @@ function StudioDashboardPage() {
       aria-labelledby="studio-page-title"
       className="studio-section-page studio-dashboard-page"
     >
+      <div className="studio-dashboard-container">
       <div className="studio-hero has-image">
         <img
           alt="Studio banner"
@@ -185,41 +186,6 @@ function StudioDashboardPage() {
           </div>
         </div>
       </div>
-
-      {showChecklist && (
-        <section aria-labelledby="studio-getting-started-title" className="studio-getting-started">
-          <header className="studio-dashboard-panel-heading">
-            <div>
-              <span className="studio-eyebrow">
-                {checklistDone} of {checklistItems.length} done
-              </span>
-              <h2 id="studio-getting-started-title">Getting started</h2>
-            </div>
-            <button
-              className="studio-dashboard-link"
-              onClick={dismissChecklist}
-              type="button"
-            >
-              Dismiss
-            </button>
-          </header>
-          <ul className="studio-getting-started-list">
-            {checklistItems.map((item) => (
-              <li className={item.done ? 'is-done' : ''} key={item.to}>
-                <Link to={item.to}>
-                  <span aria-hidden="true" className="studio-getting-started-tick">
-                    {item.done ? <Check size={14} /> : null}
-                  </span>
-                  <span>{item.label}</span>
-                  <span className="studio-getting-started-state">
-                    {item.done ? 'Done' : 'Open'}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {dashboardQuery.isPending && (
         <div className="studio-dashboard-state" role="status">
@@ -332,6 +298,41 @@ function StudioDashboardPage() {
               </div>
             </section>
           </div>
+
+          {showChecklist && (
+            <section aria-labelledby="studio-getting-started-title" className="studio-getting-started">
+              <header className="studio-dashboard-panel-heading">
+                <div>
+                  <span className="studio-eyebrow">
+                    {checklistDone} of {checklistItems.length} done
+                  </span>
+                  <h2 id="studio-getting-started-title">Getting started</h2>
+                </div>
+                <button
+                  className="studio-dashboard-link"
+                  onClick={dismissChecklist}
+                  type="button"
+                >
+                  Dismiss
+                </button>
+              </header>
+              <ul className="studio-getting-started-list">
+                {checklistItems.map((item) => (
+                  <li className={item.done ? 'is-done' : ''} key={item.to}>
+                    <Link to={item.to}>
+                      <span aria-hidden="true" className="studio-getting-started-tick">
+                        {item.done ? <Check size={14} /> : null}
+                      </span>
+                      <span>{item.label}</span>
+                      <span className="studio-getting-started-state">
+                        {item.done ? 'Done' : 'Open'}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {dashboard.summaryExtra?.needsAttention && dashboard.summaryExtra.needsAttention.length > 0 && (
             <section aria-labelledby="studio-needs-attention-title" className="studio-dashboard-panel">
@@ -503,6 +504,7 @@ function StudioDashboardPage() {
           </div>
         </>
       )}
+      </div>
     </section>
   )
 }

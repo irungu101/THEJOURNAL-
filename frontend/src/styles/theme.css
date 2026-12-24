@@ -97,8 +97,8 @@ body {
 
 [data-theme='dark'] .landing-hero {
   background:
-    radial-gradient(circle at 12% 18%, rgb(118 80 168 / 24%) 0, transparent 46%),
-    linear-gradient(135deg, #1b1424 0%, #191420 48%, #141118 100%);
+    radial-gradient(ellipse 58% 62% at 86% 32%, rgb(118 80 168 / 32%) 0%, transparent 70%),
+    linear-gradient(180deg, #1b1424 0%, #17131e 54%, var(--color-page) 100%);
 }
 
 [data-theme='dark'] .auth-screen {
@@ -130,21 +130,13 @@ body {
   color: var(--color-danger);
 }
 
-[data-theme='dark'] .landing-hero-arch {
-  opacity: 0.5;
-}
-
 [data-theme='dark'] .landing-hero-visual::before {
   background: radial-gradient(
-    ellipse at 50% 60%,
-    rgb(118 80 168 / 26%) 0%,
-    rgb(118 80 168 / 12%) 44%,
-    transparent 72%
+    ellipse 56% 52% at 50% 56%,
+    rgb(150 110 210 / 30%) 0%,
+    rgb(126 92 180 / 14%) 42%,
+    rgb(126 92 180 / 0%) 72%
   );
-}
-
-[data-theme='dark'] .landing-hero-figure img {
-  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 45%));
 }
 
 [data-theme='dark'] .landing-membership-band {

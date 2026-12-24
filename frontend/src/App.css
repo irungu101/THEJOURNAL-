@@ -4356,34 +4356,19 @@
   overflow: hidden;
   padding: clamp(36px, 5vw, 68px) 0 0;
   background:
-    radial-gradient(ellipse 58% 84% at 86% 38%, rgb(206 178 236 / 62%) 0%, rgb(206 178 236 / 0%) 72%),
-    radial-gradient(circle at 10% 16%, rgb(255 255 255 / 62%) 0, transparent 46%),
-    linear-gradient(135deg, #f0e7f6 0%, #f5edf2 48%, #fbf7ef 100%);
-  border-bottom: 1px solid var(--color-line);
+    radial-gradient(ellipse 58% 62% at 86% 32%, rgb(206 178 236 / 38%) 0%, rgb(206 178 236 / 0%) 72%),
+    linear-gradient(180deg, #f1e8f6 0%, #f6eff4 54%, var(--color-page) 100%);
 }
 
 .landing-hero::before {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgb(118 80 168 / 12%) 1.5px, transparent 1.5px);
+  background-image: radial-gradient(rgb(118 80 168 / 10%) 1.5px, transparent 1.5px);
   background-size: 26px 26px;
   content: '';
-  mask-image: linear-gradient(115deg, rgb(0 0 0 / 45%), transparent 58%);
+  mask-image: linear-gradient(115deg, rgb(0 0 0 / 40%), transparent 54%);
   pointer-events: none;
   z-index: 0;
-}
-
-/* Soft fade at the base so the portrait melts into the next section. */
-.landing-hero::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 0;
-  height: clamp(56px, 9vw, 112px);
-  background: linear-gradient(to bottom, transparent 0%, var(--color-page) 100%);
-  content: '';
-  pointer-events: none;
 }
 
 .landing-hero-grid {
@@ -4463,33 +4448,18 @@
   min-height: 420px;
 }
 
-/* Warm glow behind the portrait so the figure sits inside one composition. */
+/* Soft lavender glow that fades into the page behind the portrait. */
 .landing-hero-visual::before {
   position: absolute;
-  inset: -6% -4% 0;
+  inset: -12% -14% 0;
   background: radial-gradient(
-    ellipse at 50% 60%,
-    rgb(255 255 255 / 70%) 0%,
-    rgb(202 175 232 / 30%) 44%,
-    transparent 74%
+    ellipse 56% 52% at 50% 56%,
+    rgb(176 140 220 / 34%) 0%,
+    rgb(196 168 230 / 16%) 42%,
+    rgb(196 168 230 / 0%) 72%
   );
   content: '';
   pointer-events: none;
-}
-
-.landing-hero-arch {
-  position: absolute;
-  right: 50%;
-  bottom: 0;
-  width: min(84%, 350px);
-  height: min(74%, 410px);
-  border-radius: 999px 999px 22px 22px;
-  background: linear-gradient(170deg, #dcc8f0 0%, #a67ece 52%, #6b4795 100%);
-  opacity: 0.86;
-  transform: translateX(50%);
-  box-shadow: 0 24px 60px rgb(64 32 68 / 14%);
-  mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
 }
 
 .landing-accent {
@@ -4530,16 +4500,17 @@
   max-height: 540px;
   object-fit: contain;
   object-position: bottom center;
-  filter: drop-shadow(0 18px 30px rgb(64 32 68 / 16%));
-  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+  filter: none;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 70%, rgb(0 0 0 / 0%) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 70%, rgb(0 0 0 / 0%) 100%);
 }
 
 .landing-hero-figure img.is-fallback {
-  border-radius: 46% 46% 0 0;
+  border-radius: 20px;
   object-fit: cover;
   filter: none;
-  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgb(0 0 0 / 0%) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgb(0 0 0 / 0%) 100%);
 }
 
 .landing-section {
@@ -4695,7 +4666,7 @@
   }
 
   .landing-hero-visual::before {
-    inset: -4% 8% 0;
+    inset: -8% 0 0;
   }
 
   .landing-hero-figure {
@@ -4704,15 +4675,6 @@
 
   .landing-hero-figure img {
     max-height: 380px;
-  }
-
-  .landing-hero-arch {
-    width: min(72%, 250px);
-    height: 78%;
-  }
-
-  .landing-hero::after {
-    height: 64px;
   }
 }
 
