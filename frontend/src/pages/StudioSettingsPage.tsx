@@ -7,6 +7,7 @@ import {
   FormSection,
   Input,
   Switch,
+  Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
@@ -132,6 +133,8 @@ function StudioSettingsPage() {
         announcement_enabled: settings.announcement_enabled,
         announcement_end_at: settings.announcement_end_at,
         studio_banner_url: settings.studio_banner_url,
+        creator_name: settings.creator_name ?? '',
+        creator_bio: settings.creator_bio ?? '',
         owner_notification_email: settings.owner_notification_email,
       })
       setSettings(updated)
@@ -266,6 +269,36 @@ function StudioSettingsPage() {
               enabled={publicSettings?.shopEnabled}
               label="Shop"
             />
+          </FormSection>
+
+          <FormSection
+            description="Shown near the bottom of the home page once both fields are filled. Leave both empty to hide the band."
+            title="Meet the writer"
+          >
+            <div className="studio-form-grid">
+              <FormField label="Writer name">
+                <Input
+                  maxLength={120}
+                  onChange={(event) => update('creator_name', event.target.value)}
+                  placeholder="Your name"
+                  type="text"
+                  value={settings.creator_name ?? ''}
+                />
+              </FormField>
+              <FormField
+                hint="One or two short sentences. Up to 600 characters."
+                label="Short bio"
+                wide
+              >
+                <Textarea
+                  maxLength={600}
+                  onChange={(event) => update('creator_bio', event.target.value)}
+                  placeholder="A short note about you and your writing."
+                  rows={3}
+                  value={settings.creator_bio ?? ''}
+                />
+              </FormField>
+            </div>
           </FormSection>
 
           <FormSection

@@ -13,6 +13,8 @@ class SiteSettings(models.Model):
     announcement_enabled = models.BooleanField(default=False)
     announcement_end_at = models.DateTimeField(null=True, blank=True)
     studio_banner_url = models.CharField(max_length=500, blank=True, default="")
+    creator_name = models.CharField(max_length=120, blank=True, default="")
+    creator_bio = models.CharField(max_length=600, blank=True, default="")
     owner_notification_email = models.EmailField(blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 

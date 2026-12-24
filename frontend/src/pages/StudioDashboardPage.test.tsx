@@ -222,6 +222,70 @@ describe('Studio overview hero and getting started', () => {
   })
 })
 
+describe('Studio settings Meet the writer fields', () => {
+  it('loads and saves the writer name and short bio with help text', async () => {
+    vi.spyOn(siteSettingsApi, 'getPublic').mockResolvedValue({
+      siteName: 'The Journal',
+      tagline: 'Tagline',
+      eventsEnabled: true,
+      shopEnabled: true,
+      googleEnabled: false,
+      announcement: { active: false, text: '', link: '' },
+    })
+    vi.spyOn(siteSettingsApi, 'getStudio').mockResolvedValue({
+      site_name: 'The Journal',
+      tagline: 'Tagline',
+      events_enabled: true,
+      shop_enabled: true,
+      announcement_text: '',
+      announcement_link: '',
+      announcement_enabled: false,
+      announcement_end_at: null,
+      studio_banner_url: '',
+      creator_name: 'Amina W.',
+      creator_bio: '',
+      owner_notification_email: '',
+      updated_at: '2025-01-01T00:00:00Z',
+    })
+    const updateStudio = vi.spyOn(siteSettingsApi, 'updateStudio').mockResolvedValue({
+      site_name: 'The Journal',
+      tagline: 'Tagline',
+      events_enabled: true,
+      shop_enabled: true,
+      announcement_text: '',
+      announcement_link: '',
+      announcement_enabled: false,
+      announcement_end_at: null,
+      studio_banner_url: '',
+      creator_name: 'Amina W.',
+      creator_bio: 'Writes about power and culture.',
+      owner_notification_email: '',
+      updated_at: '2025-01-01T00:00:00Z',
+    })
+
+    render(
+      <MemoryRouter>
+        <StudioSettingsPage />
+      </MemoryRouter>,
+    )
+    const nameInput = await screen.findByLabelText('Writer name')
+    expect(nameInput).toHaveValue('Amina W.')
+    expect(screen.getByText(/Up to 600 characters/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^Short bio/), {
+      target: { value: 'Writes about power and culture.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() =>
+      expect(updateStudio).toHaveBeenCalledWith(
+        expect.objectContaining({
+          creator_name: 'Amina W.',
+          creator_bio: 'Writes about power and culture.',
+        }),
+      ),
+    )
+  })
+})
+
 describe('Studio banner contrast', () => {
   const css = readFileSync(resolve(__dirname, 'StudioDashboard.css'), 'utf8')
 

@@ -446,6 +446,53 @@ describe('HomePage', () => {
     expect(document.querySelector('.landing-community')).toBeNull()
   })
 
+  it('hides the Meet the writer band when name or bio is empty and shows it when both are filled', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    const { rerender } = renderHomePage()
+    expect(document.querySelector('.lp-writer')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider
+          value={{ ...defaultSiteSettings, creatorName: 'Amina W.' }}
+        >
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(document.querySelector('.lp-writer')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider
+          value={{
+            ...defaultSiteSettings,
+            creatorName: 'Amina W.',
+            creatorBio: 'Writes about power, culture and the lives we share.',
+          }}
+        >
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    const band = document.querySelector('.lp-writer')
+    expect(band).not.toBeNull()
+    expect(screen.getByRole('heading', { name: 'Amina W.' })).toBeInTheDocument()
+    expect(band).toHaveTextContent('Writes about power, culture and the lives we share.')
+    expect(screen.getByRole('link', { name: 'About the writer' })).toHaveAttribute('href', '/about')
+    const portrait = screen.getByAltText('Portrait of Amina W.')
+    expect(portrait).toHaveAttribute('src', '/images/owner-studio-cutout.webp')
+    expect(portrait).toHaveAttribute('width', '592')
+    expect(portrait).toHaveAttribute('height', '1102')
+  })
+
   it('shows no shop or cart content when the shop is disabled', () => {
     mocks.useArticles.mockReturnValue({
       data: { results: [] },

@@ -25,6 +25,7 @@ import './LandingHero.css'
 
 const CUTOUT_SRC = '/images/owner-home-cutout.webp'
 const FALLBACK_SRC = '/images/owner-home.jpg'
+const STUDIO_CUTOUT_SRC = '/images/owner-studio-cutout.webp'
 
 function formatEventDate(value: string): string {
   const date = new Date(value)
@@ -67,6 +68,9 @@ function HomePage() {
   const communityEnabled = siteSettings.communityEnabled !== false
   const siteName = (siteSettings.siteName || 'The Journal').trim() || 'The Journal'
   const giantWord = siteName.toUpperCase()
+  const creatorName = (siteSettings.creatorName ?? '').trim()
+  const creatorBio = (siteSettings.creatorBio ?? '').trim()
+  const showWriter = Boolean(creatorName && creatorBio)
 
   const articlesQuery = useArticles({ pageSize: 12, ordering: '-published_at' })
   const articleCards = (articlesQuery.data?.results ?? []).map(toArticleCardData)
@@ -435,6 +439,36 @@ function HomePage() {
               >
                 {user ? 'Open the community' : 'Join the conversation'}
               </Link>
+            </div>
+          </Container>
+        </section>
+      )}
+
+      {showWriter && (
+        <section
+          aria-labelledby="writer-heading"
+          className="landing-section lp-writer"
+        >
+          <Container>
+            <div className="lp-writer-card">
+              <figure className="lp-writer-arch">
+                <img
+                  alt={`Portrait of ${creatorName}`}
+                  decoding="async"
+                  height={1102}
+                  loading="lazy"
+                  src={STUDIO_CUTOUT_SRC}
+                  width={592}
+                />
+              </figure>
+              <div className="lp-writer-copy">
+                <span className="eyebrow">Meet the writer</span>
+                <h2 id="writer-heading">{creatorName}</h2>
+                <p>{creatorBio}</p>
+                <Link className="button button-outline" to="/about">
+                  About the writer
+                </Link>
+              </div>
             </div>
           </Container>
         </section>
