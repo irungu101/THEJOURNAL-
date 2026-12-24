@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { MemoryRouter, Outlet, Route, Routes, Link } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import QalaDeskWidget from './QalaDeskWidget'
 
 const scriptId = 'qaladesk-widget-script'
+const indexCss = readFileSync(resolve(__dirname, '../../index.css'), 'utf8')
 const widgetIds = [
   'QALADESK-bubble',
   'QALADESK-pulse',
@@ -56,6 +59,11 @@ function addWidgetElements() {
     if (id === 'QALADESK-bubble') element.style.display = 'flex'
     document.body.appendChild(element)
   }
+  const container = document.getElementById('QALADESK-iframe-container')!
+  const iframe = document.createElement('iframe')
+  iframe.id = 'QALADESK-iframe'
+  iframe.src = 'https://www.qaladesk.com/widget/test'
+  container.appendChild(iframe)
 }
 
 function openPanel() {
@@ -65,14 +73,16 @@ function openPanel() {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   document.getElementById(scriptId)?.remove()
   for (const id of widgetIds) document.getElementById(id)?.remove()
   document.getElementById('mobile-navigation')?.remove()
   document.body.style.overflow = ''
+  document.body.classList.remove('qaladesk-panel-open')
 })
 
-it('renders only a close button, with no custom header, and closes the panel on click', async () => {
+it('shows our own "Chat with The Journal" top bar with a 44px close button and closes the panel', async () => {
   const user = userEvent.setup()
   render(<TestRoutes />)
   await waitFor(() => {
@@ -81,14 +91,11 @@ it('renders only a close button, with no custom header, and closes the panel on 
   addWidgetElements()
   const panel = openPanel()
 
+  expect(await screen.findByText('Chat with The Journal')).toBeInTheDocument()
+  expect(document.querySelector('.qaladesk-close-header')).not.toBeNull()
   const closeButton = await screen.findByRole('button', { name: 'Close chat' })
   expect(closeButton).toBeVisible()
-  expect(closeButton.closest('.qaladesk-close-anchor')).not.toBeNull()
-  // The vendor iframe keeps its own header, so our branding header is gone.
-  expect(screen.queryByText('Chat with The Journal')).toBeNull()
-  expect(screen.queryByText('Editorial support · Online')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Expand chat' })).toBeNull()
-  expect(document.querySelector('.qaladesk-close-header')).toBeNull()
+  expect(closeButton).toHaveClass('qaladesk-close-button')
   // Launcher icon matches the real open state.
   expect(document.body).toHaveClass('qaladesk-panel-open')
   const bubble = document.getElementById('QALADESK-bubble')!
@@ -114,8 +121,7 @@ it('closes the open panel on Escape and never renders a teaser, dot, or halo', a
   addWidgetElements()
   const panel = openPanel()
 
-  const closeButton = await screen.findByRole('button', { name: 'Close chat' })
-  expect(closeButton).toBeVisible()
+  await screen.findByRole('button', { name: 'Close chat' })
 
   // Teaser, dot, and pulse elements stay hidden.
   for (const id of ['QALADESK-pulse', 'QALADESK-pulse2', 'QALADESK-dot', 'QALADESK-tip']) {
@@ -127,6 +133,86 @@ it('closes the open panel on Escape and never renders a teaser, dot, or halo', a
     expect(panel.style.display).toBe('none')
   })
   expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
+})
+
+it('shows the fallback card when the widget area stays empty, and Retry remounts the iframe', async () => {
+  render(<TestRoutes />)
+  await waitFor(() => {
+    expect(document.getElementById(scriptId)).not.toBeNull()
+  })
+  addWidgetElements()
+  openPanel()
+  await screen.findByRole('button', { name: 'Close chat' })
+
+  const panel = document.getElementById('QALADESK-iframe-container')!
+  const oldIframe = document.getElementById('QALADESK-iframe')!
+  expect(screen.queryByText('Chat is taking a moment to load')).toBeNull()
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 4100))
+  })
+
+  expect(await screen.findByText('Chat is taking a moment to load')).toBeInTheDocument()
+  const retry = screen.getByRole('button', { name: 'Retry' })
+
+  fireEvent.click(retry)
+
+  await waitFor(() => {
+    expect(screen.queryByText('Chat is taking a moment to load')).toBeNull()
+  })
+  expect(oldIframe.isConnected).toBe(false)
+  const replacement = document.getElementById('QALADESK-iframe')
+  expect(replacement).not.toBeNull()
+  expect(replacement).not.toBe(oldIframe)
+  expect(replacement).toHaveAttribute('src', 'https://www.qaladesk.com/widget/test')
+  expect(panel.querySelector('#QALADESK-iframe')).not.toBeNull()
+})
+
+it('shows the contact email link in the fallback only when a public email exists', async () => {
+  render(
+    <MemoryRouter>
+      <QalaDeskWidget contactEmail="hello@example.test" />
+    </MemoryRouter>,
+  )
+  await waitFor(() => {
+    expect(document.getElementById(scriptId)).not.toBeNull()
+  })
+  addWidgetElements()
+  openPanel()
+  await screen.findByRole('button', { name: 'Close chat' })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 4100))
+  })
+  const link = await screen.findByRole('link', { name: 'Send us an email instead' })
+  expect(link).toHaveAttribute('href', 'mailto:hello@example.test')
+})
+
+describe('chat panel styles', () => {
+  it('gives the panel a non-transparent background, a min-height and a light colour scheme', () => {
+    const panelRule = indexCss.match(/html body #QALADESK-iframe-container \{([^}]*)\}/)
+    expect(panelRule?.[1]).toMatch(/background:\s*#ffffff/)
+    expect(panelRule?.[1]).toMatch(/color-scheme:\s*light/)
+    expect(indexCss).toMatch(/min-height:\s*420px/)
+    expect(indexCss).toMatch(/height:\s*100dvh/)
+    expect(indexCss).toMatch(/html body #QALADESK-iframe-container iframe \{[^}]*height:\s*100%/)
+  })
+
+  it('never hides the panel or iframe when the launcher label is hidden', () => {
+    const labelRules = indexCss.match(
+      /[^{}]*qaladesk-label[^{}]*\{[^}]*display:\s*none[^}]*\}/g,
+    )
+    expect(labelRules && labelRules.length).toBeGreaterThan(0)
+    for (const rule of labelRules ?? []) {
+      expect(rule).not.toContain('QALADESK-iframe-container')
+      expect(rule).not.toContain('QALADESK-iframe')
+    }
+  })
+
+  it('uses a 44px close button and respects reduced motion', () => {
+    expect(indexCss).toMatch(/\.qaladesk-close-button \{[^}]*width:\s*44px/)
+    expect(indexCss).toMatch(/\.qaladesk-close-button \{[^}]*height:\s*44px/)
+    expect(indexCss).toMatch(/prefers-reduced-motion/)
+  })
 })
 
 describe('QalaDeskWidget', () => {
