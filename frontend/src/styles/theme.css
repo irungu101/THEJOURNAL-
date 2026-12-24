@@ -1,0 +1,234 @@
+/* Shared light/dark theme tokens for The Journal.
+   Light is always the default. Dark mode is opt-in through [data-theme='dark']. */
+:root {
+  --color-page: var(--color-ivory);
+  --color-surface: #ffffff;
+  --color-surface-soft: #f6f2fa;
+  --color-heading: var(--color-plum);
+  --color-accent-text: var(--color-purple);
+  --color-accent-soft: var(--color-lavender);
+  --color-danger: #842d35;
+  --color-danger-soft: #fbefef;
+  --color-success: #21633d;
+  --color-success-soft: #e6f0e8;
+  --color-warning-soft: #fff4df;
+  --color-warning-text: #7a5b1e;
+  --color-shadow: 0 18px 48px rgb(48 22 72 / 10%);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #141118;
+  --color-surface: #1d1924;
+  --color-surface-soft: #262030;
+  --color-heading: #f2e9ff;
+  --color-accent-text: #c6aaf0;
+  --color-accent-soft: #2e2238;
+  --color-ink: #ece7f0;
+  --color-ink-soft: #c9c1d3;
+  --color-muted: #a79fb2;
+  --color-line: #382f43;
+  --color-lavender-hover: #3a2b47;
+  --color-danger: #ff9aa5;
+  --color-danger-soft: #3a2026;
+  --color-success: #8fd6a8;
+  --color-success-soft: #1f3328;
+  --color-warning-soft: #3a2f1c;
+  --color-warning-text: #f0cf8a;
+  --color-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+}
+
+html,
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* Theme toggle button. Works on light and dark surfaces. */
+.theme-toggle {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.theme-toggle:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 2px;
+}
+
+.theme-toggle.has-label {
+  padding: 0 14px;
+}
+
+/* Dark mode adjustments for decorative gradients and translucent chrome. */
+[data-theme='dark'] .site-header {
+  background: #211a29;
+  border-top-color: #6f4ea0;
+}
+
+[data-theme='dark'] .site-header[data-scrolled='true'] {
+  box-shadow: 0 9px 24px rgb(0 0 0 / 45%);
+}
+
+[data-theme='dark'] .studio-topbar {
+  background: rgb(29 25 36 / 88%);
+}
+
+[data-theme='dark'] .studio-sidebar {
+  background: var(--color-surface);
+}
+
+[data-theme='dark'] .landing-hero {
+  background:
+    radial-gradient(circle at 12% 18%, rgb(118 80 168 / 24%) 0, transparent 46%),
+    linear-gradient(135deg, #1b1424 0%, #191420 48%, #141118 100%);
+}
+
+[data-theme='dark'] .auth-screen {
+  background:
+    radial-gradient(circle at top left, rgb(118 80 168 / 20%), transparent 55%),
+    var(--color-page);
+}
+
+[data-theme='dark'] .auth-card {
+  box-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+}
+
+[data-theme='dark'] .auth-error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+[data-theme='dark'] .auth-return-note {
+  background: var(--color-surface-soft);
+  color: var(--color-ink-soft);
+}
+
+[data-theme='dark'] .auth-availability.is-available {
+  color: var(--color-success);
+}
+
+[data-theme='dark'] .auth-availability.is-unavailable,
+[data-theme='dark'] .auth-availability.is-error {
+  color: var(--color-danger);
+}
+
+[data-theme='dark'] .landing-hero-arch {
+  opacity: 0.5;
+}
+
+[data-theme='dark'] .landing-hero-visual::before {
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgb(118 80 168 / 26%) 0%,
+    rgb(118 80 168 / 12%) 44%,
+    transparent 72%
+  );
+}
+
+[data-theme='dark'] .landing-hero-figure img {
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 45%));
+}
+
+[data-theme='dark'] .landing-membership-band {
+  border: 1px solid #3a2b4d;
+}
+
+[data-theme='dark'] .community-skeleton span {
+  background: linear-gradient(90deg, #2a2333 25%, #332b3e 50%, #2a2333 75%);
+}
+
+[data-theme='dark'] .route-loading span {
+  background: linear-gradient(90deg, #2a2333 25%, #332b3e 50%, #2a2333 75%);
+}
+
+[data-theme='dark'] .studio-dashboard-metric:hover {
+  border-color: #5b4472;
+}
+
+[data-theme='dark'] img.article-card-image,
+[data-theme='dark'] .featured-article-image img {
+  filter: brightness(0.92);
+}
+
+[data-theme='dark'] ::selection {
+  background: #4a3566;
+  color: #f2e9ff;
+}
+
+[data-theme='dark'] input,
+[data-theme='dark'] select,
+[data-theme='dark'] textarea {
+  color-scheme: dark;
+}
+
+/* Auth screen theme toggle placement */
+.auth-screen {
+  position: relative;
+}
+
+.auth-theme-toggle {
+  position: absolute;
+  top: 16px;
+  right: max(16px, calc((100vw - 1200px) / 2));
+  z-index: 2;
+}
+
+/* Studio chrome: theme toggle and top bar actions */
+.studio-topbar {
+  flex-wrap: wrap;
+}
+
+.studio-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.studio-mobile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-nav-theme-toggle {
+  align-self: flex-start;
+  margin: 10px 0 4px;
+}
+
+/* Below the desktop breakpoint the toggle lives in the mobile menu. */
+@media (max-width: 1024px) {
+  .header-theme-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .auth-screen {
+    padding-top: 76px;
+  }
+
+  .auth-theme-toggle {
+    top: 14px;
+    right: 14px;
+  }
+}

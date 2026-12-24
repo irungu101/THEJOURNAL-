@@ -519,7 +519,7 @@ class CommunityOwnerInboxView(APIView):
                     "channel_slug": channel.slug,
                     "member_id": member.id if member else None,
                     "member_username": (member.username or member.display_name or "Reader") if member else "Reader",
-                    "member_name": (member.username or member.display_name or "Reader") if member else "Reader",
+                    "member_name": (member.display_name or member.username or "Reader") if member else "Reader",
                     "last_message": (
                         "message removed"
                         if last_message and last_message.deleted_at
@@ -537,6 +537,7 @@ class CommunityOwnerInboxView(APIView):
                 item
                 for item in data
                 if search in item["member_name"].lower()
+                or search in item["member_username"].lower()
                 or search in (item["last_message"] or "").lower()
             ]
         resolved_by_slug = {

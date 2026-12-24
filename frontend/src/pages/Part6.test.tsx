@@ -219,4 +219,24 @@ describe('Community inbox (Part 6)', () => {
     expect(await screen.findByRole('button', { name: /Message the creator/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Inbox/i })).not.toBeInTheDocument()
   })
+
+  it('opens the inbox as a full-screen dialog, shows a back button in a thread and closes on Escape', async () => {
+    mocks.status.mockReturnValue({
+      data: { ...memberStatus, isManager: true },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+    renderPage(owner)
+    fireEvent.click(await screen.findByRole('button', { name: /Inbox/i }))
+    expect(await screen.findByRole('dialog', { name: 'Inbox' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /@amina/i }))
+    expect(await screen.findByRole('button', { name: 'Back to conversations' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }))
+    expect(await screen.findByLabelText('Search conversations')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Inbox' })).not.toBeInTheDocument(),
+    )
+  })
 })

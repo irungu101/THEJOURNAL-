@@ -8,7 +8,7 @@
   gap: 0.35rem;
   margin: 1.5rem 0 1rem;
   padding-bottom: 0.7rem;
-  border-bottom: 1px solid #e2dbe4;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .studio-membership-tabs button {
@@ -26,8 +26,8 @@
 
 .studio-membership-tabs button:hover,
 .studio-membership-tabs button.is-selected {
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
 }
 
 .studio-membership-note,
@@ -37,31 +37,31 @@
   margin: 1rem 0;
   padding: 0.8rem 1rem;
   border-left: 3px solid var(--color-purple);
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 0.8rem;
   line-height: 1.6;
 }
 
 .studio-membership-notice {
   border-left-color: #3a7650;
-  background: #edf5ef;
-  color: #295e39;
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 .studio-membership-error,
 .studio-membership-inline-error {
-  border-left-color: #a32727;
-  background: #fbefef;
-  color: #8c3232;
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .studio-membership-panel {
   margin-top: 1rem;
   padding: 1.25rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-membership-panel-heading,
@@ -75,7 +75,7 @@
 .studio-membership-panel-heading h2,
 .studio-plan-form-heading h3 {
   margin: 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.55rem;
   font-weight: 500;
@@ -98,10 +98,10 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #dcd4df;
+  border: 1px solid var(--color-line);
   border-radius: 0.45rem;
-  background: #fff;
-  color: var(--color-plum);
+  background: var(--color-surface);
+  color: var(--color-heading);
   cursor: pointer;
   font: inherit;
   font-size: 0.76rem;
@@ -110,20 +110,20 @@
 }
 
 .studio-membership-primary {
-  border-color: var(--color-plum);
+  border-color: var(--color-heading);
   background: var(--color-plum);
   color: #fff;
 }
 
 .studio-membership-primary:hover {
-  border-color: var(--color-purple);
+  border-color: var(--color-accent-text);
   background: var(--color-purple);
 }
 
 .studio-membership-secondary:hover,
 .studio-membership-icon-button:hover {
-  border-color: var(--color-purple);
-  background: #f8f4fa;
+  border-color: var(--color-accent-text);
+  background: var(--color-surface-soft);
 }
 
 .studio-membership-primary:disabled,
@@ -148,9 +148,9 @@
   gap: 0.55rem;
   margin-top: 1rem;
   padding: 1.5rem;
-  border: 1px solid #eee8f0;
+  border: 1px solid var(--color-line);
   border-radius: 0.65rem;
-  background: #fdfcfd;
+  background: var(--color-surface-soft);
   text-align: center;
 }
 
@@ -161,7 +161,7 @@
 
 .studio-membership-empty h3 {
   margin: 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 500;
@@ -178,9 +178,9 @@
 .studio-plan-form {
   margin-top: 1.3rem;
   padding: 1.1rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.65rem;
-  background: #fbf9fc;
+  background: var(--color-surface-soft);
 }
 
 .studio-plan-form-heading {
@@ -214,9 +214,9 @@
   width: 100%;
   min-height: 2.65rem;
   padding: 0.6rem 0.7rem;
-  border: 1px solid #dcd4df;
+  border: 1px solid var(--color-line);
   border-radius: 0.45rem;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-size: 0.82rem;
@@ -261,7 +261,7 @@
 }
 
 .studio-membership-checkbox input {
-  accent-color: var(--color-plum);
+  accent-color: var(--color-heading);
 }
 
 .studio-membership-form-actions,
@@ -285,9 +285,9 @@
   min-width: 0;
   flex-direction: column;
   padding: 1rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.65rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .studio-plan-card-heading {
@@ -299,7 +299,7 @@
 
 .studio-plan-card h3 {
   margin: 0.55rem 0 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.4rem;
   font-weight: 500;
@@ -316,7 +316,7 @@
   justify-items: end;
   gap: 0.12rem;
   margin: 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-plan-price strong {
@@ -386,7 +386,7 @@
 }
 
 .studio-payment-mismatch {
-  color: #7a2626 !important;
+  color: var(--color-danger) !important;
   font-weight: 500;
 }
 
@@ -423,9 +423,9 @@
     display: grid;
     gap: 0.45rem;
     padding: 0.85rem;
-    border: 1px solid #e8e1e9;
+    border: 1px solid var(--color-line);
     border-radius: 0.65rem;
-    background: var(--color-white);
+    background: var(--color-surface);
   }
 
   .studio-payment-table td {
@@ -463,7 +463,7 @@
 
 .studio-data-table-wrap {
   overflow-x: auto;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.55rem;
 }
 
@@ -477,13 +477,13 @@
 .studio-data-table th,
 .studio-data-table td {
   padding: 0.72rem 0.7rem;
-  border-bottom: 1px solid #eee9ef;
+  border-bottom: 1px solid var(--color-line);
   vertical-align: top;
 }
 
 .studio-data-table th {
-  background: #f8f5f9;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 0.67rem;
   font-weight: 700;
   white-space: nowrap;
@@ -521,8 +521,8 @@
   display: inline-flex;
   padding: 0.2rem 0.48rem;
   border-radius: 99px;
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 0.63rem;
   font-weight: 700;
   text-transform: capitalize;
@@ -531,13 +531,13 @@
 
 .studio-membership-status.is-active,
 .studio-membership-status.is-successful {
-  background: #e6f0e8;
-  color: #295e39;
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 .studio-membership-status.is-pending {
-  background: #fff2d6;
-  color: #76500d;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 
 .studio-membership-status.is-cancelled,
@@ -545,8 +545,8 @@
 .studio-membership-status.is-failed,
 .studio-membership-status.is-refunded,
 .studio-membership-status.is-inactive {
-  background: #efedef;
-  color: #625e63;
+  background: var(--color-surface-soft);
+  color: var(--color-muted);
 }
 
 .studio-membership-pagination {
@@ -625,14 +625,14 @@
   gap: 0.85rem;
   margin: 0;
   padding: 1.1rem;
-  border: 1px solid #e6dfe8;
+  border: 1px solid var(--color-line);
   border-radius: 0.8rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-settings-form legend {
   padding: 0 0.4rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-weight: 700;
 }
 
@@ -650,7 +650,7 @@
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--color-line);
   border-radius: 8px;
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-weight: 400;
@@ -670,7 +670,7 @@
   height: 22px;
   flex: 0 0 auto;
   margin-top: 2px;
-  accent-color: var(--color-purple);
+  accent-color: var(--color-accent-text);
 }
 
 .studio-toggle-row span {
@@ -686,7 +686,7 @@
 }
 
 .studio-form-error {
-  color: #a32727;
+  color: var(--color-danger);
 }
 
 .studio-form-success {

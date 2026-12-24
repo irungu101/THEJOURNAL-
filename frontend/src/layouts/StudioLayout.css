@@ -3,13 +3,13 @@
   display: grid;
   place-items: center;
   padding: 2rem;
-  color: var(--color-plum);
-  background: var(--color-ivory);
+  color: var(--color-heading);
+  background: var(--color-page);
 }
 
 .studio-shell {
   min-height: 100dvh;
-  background: var(--color-ivory);
+  background: var(--color-page);
   color: var(--color-ink);
 }
 
@@ -21,8 +21,8 @@
   width: 264px;
   flex-direction: column;
   padding: 1.65rem 1rem 1rem;
-  border-right: 1px solid #e8e1e9;
-  background: var(--color-white);
+  border-right: 1px solid var(--color-line);
+  background: var(--color-surface);
 }
 
 .studio-brand {
@@ -30,7 +30,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.2rem 0.65rem 1.5rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-brand-mark,
@@ -85,13 +85,13 @@
 }
 
 .studio-nav-link:hover {
-  background: #f7f3f8;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
 }
 
 .studio-nav-link.is-active {
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-weight: 700;
 }
 
@@ -105,7 +105,7 @@
 .studio-sidebar-footer {
   margin-top: auto;
   padding-top: 1rem;
-  border-top: 1px solid #eee9ef;
+  border-top: 1px solid var(--color-line);
 }
 
 .studio-public-link,
@@ -113,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   font-size: 0.79rem;
   font-weight: 600;
 }
@@ -125,7 +125,7 @@
 .studio-public-link:hover,
 .studio-topbar-public-link:hover,
 .studio-back-link:hover {
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-account {
@@ -133,7 +133,7 @@
   align-items: center;
   gap: 0.65rem;
   padding: 0.85rem 0.55rem 0.4rem;
-  border-top: 1px solid #eee9ef;
+  border-top: 1px solid var(--color-line);
 }
 
 .studio-account-avatar {
@@ -143,8 +143,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
-  background: var(--color-lavender);
-  color: var(--color-plum);
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
   font-size: 0.85rem;
   font-weight: 700;
 }
@@ -184,12 +184,12 @@
 }
 
 .studio-logout:hover {
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-logout-error {
   margin: 0.5rem;
-  color: #a32727;
+  color: var(--color-danger);
   font-size: 0.73rem;
 }
 
@@ -207,12 +207,12 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.85rem clamp(1.5rem, 5vw, 4rem);
-  border-bottom: 1px solid #e8e1e9;
+  border-bottom: 1px solid var(--color-line);
   background: rgb(255 255 255 / 82%);
 }
 
 .studio-workspace-label {
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -240,7 +240,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem clamp(1.5rem, 5vw, 4rem);
-  border-top: 1px solid #e8e1e9;
+  border-top: 1px solid var(--color-line);
   color: var(--color-muted);
   font-size: 0.7rem;
 }
@@ -257,11 +257,11 @@
 
 .studio-page-heading {
   padding-bottom: 2.3rem;
-  border-bottom: 1px solid #e2dbe4;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .studio-eyebrow {
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   font-size: 0.69rem;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -270,7 +270,7 @@
 
 .studio-page-heading h1 {
   margin: 0.55rem 0 0.7rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: clamp(2.3rem, 5vw, 3.6rem);
   font-weight: 500;
@@ -291,23 +291,23 @@
   gap: 1.1rem;
   margin-top: 2.5rem;
   padding: 1.5rem;
-  border: 1px solid #e6dfe8;
+  border: 1px solid var(--color-line);
   border-radius: 0.85rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-placeholder-mark {
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 50%;
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 1.2rem;
 }
 
 .studio-placeholder h2 {
   margin: 0.1rem 0 0.4rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 500;
@@ -326,7 +326,7 @@
   align-items: center;
   gap: 0.45rem;
   margin-top: 1rem;
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -341,8 +341,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.65rem 1rem;
-    border-bottom: 1px solid #e8e1e9;
-    background: var(--color-white);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface);
   }
 
   .studio-mobile-header .studio-brand {
@@ -365,10 +365,10 @@
     width: 2.6rem;
     height: 2.6rem;
     place-items: center;
-    border: 1px solid #e6dfe8;
+    border: 1px solid var(--color-line);
     border-radius: 0.55rem;
-    background: var(--color-white);
-    color: var(--color-plum);
+    background: var(--color-surface);
+    color: var(--color-heading);
     cursor: pointer;
   }
 
@@ -490,8 +490,8 @@
     gap: 0.4rem;
     overflow-x: auto;
     padding: 0.5rem 1rem;
-    background: var(--color-white);
-    border-bottom: 1px solid #e8e1e9;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
     scroll-snap-type: x proximity;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;

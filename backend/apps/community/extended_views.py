@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
 from django.db import models
@@ -49,6 +50,16 @@ def log_action(actor, action, *, target_user=None, target_message_id=None, reaso
     )
 
 
+HEX_COLOUR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+APPEARANCE_DEFAULTS = {
+    "background_color": "",
+    "background_image_url": "",
+    "overlay_opacity": 55,
+    "background_position": "CENTER",
+    "message_style": "BUBBLE",
+}
+
+
 def settings_payload(settings):
     preset = THEME_PRESETS.get(settings.theme_preset, THEME_PRESETS["LILAC"])
     accent = settings.custom_accent or preset["accent"]
@@ -64,7 +75,23 @@ def settings_payload(settings):
             "surface": preset["surface"],
             "text": preset["text"],
         },
+        "appearance": {
+            "background_color": settings.chat_background_color,
+            "background_image_url": settings.chat_background_image_url,
+            "overlay_opacity": settings.chat_overlay_opacity,
+            "background_position": settings.chat_background_position,
+            "message_style": settings.message_style,
+        },
     }
+
+
+def is_safe_https_url(value):
+    if not value:
+        return True
+    if len(value) > 500 or any(char in value for char in " \t\r\n"):
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme == "https" and bool(parsed.netloc)
 
 
 class CommunitySettingsView(APIView):
@@ -99,7 +126,57 @@ class CommunitySettingsView(APIView):
         if preset_key not in THEME_PRESETS:
             return Response({"detail": "Choose one of the available themes."}, status=400)
         settings.theme_preset = preset_key
+
+        appearance = data.get("appearance")
+        if appearance is not None and not isinstance(appearance, dict):
+            return Response({"detail": "Appearance settings are not valid."}, status=400)
+        appearance = appearance or {}
+        if data.get("reset_appearance"):
+            appearance = dict(APPEARANCE_DEFAULTS)
+
+        if "background_color" in appearance:
+            colour = str(appearance["background_color"] or "").strip()
+            if colour and not HEX_COLOUR_RE.match(colour):
+                return Response(
+                    {"detail": "Choose a background colour like #F6F2FB."}, status=400
+                )
+            settings.chat_background_color = colour.upper()
+        if "background_image_url" in appearance:
+            image_url = str(appearance["background_image_url"] or "").strip()
+            if not is_safe_https_url(image_url):
+                return Response(
+                    {"detail": "Use a secure https:// image link or upload a photo."},
+                    status=400,
+                )
+            settings.chat_background_image_url = image_url
+        if "overlay_opacity" in appearance:
+            try:
+                opacity = int(appearance["overlay_opacity"])
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "Overlay strength must be a number from 0 to 100."}, status=400
+                )
+            if opacity < 0 or opacity > 100:
+                return Response(
+                    {"detail": "Overlay strength must be a number from 0 to 100."}, status=400
+                )
+            settings.chat_overlay_opacity = opacity
+        if "background_position" in appearance:
+            position = str(appearance["background_position"] or "").upper()
+            if position not in ("TOP", "CENTER", "BOTTOM"):
+                return Response(
+                    {"detail": "Choose top, center or bottom for the image position."},
+                    status=400,
+                )
+            settings.chat_background_position = position
+        if "message_style" in appearance:
+            style = str(appearance["message_style"] or "").upper()
+            if style not in ("BUBBLE", "MINIMAL"):
+                return Response({"detail": "Choose bubble or minimal messages."}, status=400)
+            settings.message_style = style
+
         settings.save()
+        log_action(request.user, "appearance_updated", detail=f"Community appearance ({settings.theme_preset})")
         return Response(settings_payload(settings))
 
 

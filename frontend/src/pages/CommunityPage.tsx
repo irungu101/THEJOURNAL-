@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   ChevronDown,
   Inbox,
@@ -26,7 +27,12 @@ import { REACTION_EMOJIS, communityApi } from '../features/community/communityAp
 import type { CommunityChannel, CommunityInboxItem, CommunityMessage } from '../features/community/communityApi'
 import { communityQueryKeys, useCommunityChannels, useCommunityStatus } from '../features/community/communityQueries'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { communityExtras } from '../features/community/communityExtras'
+import {
+  backgroundPositionCss,
+  communityExtras,
+  overlayColor,
+  resolveAppearance,
+} from '../features/community/communityExtras'
 import type { CommunityThemeSettings } from '../features/community/communityExtras'
 import CommunityManageSheet from './CommunityManageSheet'
 import './CommunityPage.css'
@@ -492,6 +498,7 @@ function CommunityPage() {
   const [inboxSearch, setInboxSearch] = useState('')
   const [inboxUnreadOnly, setInboxUnreadOnly] = useState(false)
   const [selectedThread, setSelectedThread] = useState<CommunityInboxItem | null>(null)
+  const inboxMessagesRef = useRef<HTMLDivElement | null>(null)
   const [threadMessages, setThreadMessages] = useState<CommunityMessage[]>([])
   const [threadLoading, setThreadLoading] = useState(false)
   const [threadReply, setThreadReply] = useState('')
@@ -551,6 +558,46 @@ function CommunityPage() {
   useEffect(() => {
     if (status?.isManager) void loadInbox()
   }, [status?.isManager, loadInbox])
+
+  // Studio's "Open full page" passes ?inbox=1&channel=direct-<id>.
+  const inboxRequested = searchParams.get('inbox') === '1'
+  useEffect(() => {
+    if (!inboxRequested || !status?.isManager) return
+    setInboxOpen(true)
+    void loadInbox()
+  }, [inboxRequested, status?.isManager, loadInbox])
+
+  useEffect(() => {
+    if (!inboxRequested || !inboxOpen || !status?.isManager) return
+    if (!requestedSlug.startsWith('direct-')) return
+    if (selectedThread?.channelSlug === requestedSlug) return
+    const match = inboxThreads.find((thread) => thread.channelSlug === requestedSlug)
+    if (match) void openInboxThread(match)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inboxRequested, inboxOpen, status?.isManager, requestedSlug, inboxThreads, selectedThread?.channelSlug])
+
+  // The inbox is a full-screen sheet: lock the page behind it and close on Escape.
+  useEffect(() => {
+    if (!inboxOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setInboxOpen(false)
+      setSelectedThread(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [inboxOpen])
+
+  // Keep the newest message in view when a thread opens or a reply is added.
+  useEffect(() => {
+    const node = inboxMessagesRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [selectedThread?.channelSlug, threadLoading, threadMessages.length])
 
   async function openInboxThread(thread: CommunityInboxItem) {
     setSelectedThread(thread)
@@ -908,10 +955,23 @@ function CommunityPage() {
     }
   }
 
+  const appearance = resolveAppearance(themeSettings?.appearance)
+  const chatBackground =
+    appearance.background_color || themeSettings?.theme.background || '#f6f2fb'
+  const chatOverlay = overlayColor(chatBackground, appearance.overlay_opacity)
+  const messagesBackdrop = appearance.background_image_url
+    ? ({
+        backgroundImage: `linear-gradient(${chatOverlay}, ${chatOverlay}), url("${appearance.background_image_url}")`,
+        backgroundPosition: backgroundPositionCss(appearance.background_position),
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: 'cover',
+      } as CSSProperties)
+    : ({ backgroundColor: chatBackground } as CSSProperties)
+
   const pageStyle = themeSettings
     ? ({
         '--community-accent': themeSettings.theme.accent,
-        '--community-bg': themeSettings.theme.background,
+        '--community-bg': chatBackground,
         '--community-surface': themeSettings.theme.surface,
         '--community-text': themeSettings.theme.text,
         '--community-keyboard-offset': `${keyboardOffset}px`,
@@ -1000,7 +1060,9 @@ function CommunityPage() {
                 >
                   {channels.map((channel) => (
                     <option key={channel.id} value={channel.slug}>
-                      {channel.kind === 'direct' ? 'Message the creator' : channel.name}
+                      {channel.kind === 'direct'
+                        ? (status.isManager ? channel.name : 'Message the creator')
+                        : channel.name}
                       {channel.unreadCount > 0 ? ` (${channel.unreadCount})` : ''}
                     </option>
                   ))}
@@ -1043,181 +1105,261 @@ function CommunityPage() {
           </header>
 
           {inboxOpen && status.isManager && (
-            <aside aria-label="Inbox" className="community-inbox">
-              <header className="community-inbox-head">
-                <div>
-                  <strong>{selectedThread ? `@${selectedThread.memberUsername || selectedThread.memberName}` : 'Inbox'}</strong>
-                  {selectedThread && <span>{selectedThread.memberName}</span>}
-                </div>
-                <div className="community-inbox-head-actions">
-                  {selectedThread && (
+            <div className="community-inbox-overlay" role="presentation">
+              <section
+                aria-label="Inbox"
+                aria-modal="true"
+                className="community-inbox-shell"
+                role="dialog"
+              >
+                <header className="community-inbox-head">
+                  <div className="community-inbox-head-title">
+                    <span aria-hidden="true" className="community-inbox-mark">
+                      <Inbox size={18} />
+                    </span>
+                    <div>
+                      <strong>
+                        {selectedThread
+                          ? `@${selectedThread.memberUsername || selectedThread.memberName}`
+                          : 'Inbox'}
+                      </strong>
+                      <span>
+                        {selectedThread
+                          ? selectedThread.memberName
+                          : `${inboxThreads.length} conversation${inboxThreads.length === 1 ? '' : 's'}`}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="community-inbox-head-actions">
+                    {selectedThread && (
+                      <button
+                        className="community-inbox-text-button community-inbox-all"
+                        onClick={() => setSelectedThread(null)}
+                        type="button"
+                      >
+                        All conversations
+                      </button>
+                    )}
                     <button
-                      className="community-inbox-text-button"
-                      onClick={() => setSelectedThread(null)}
+                      aria-label="Close inbox"
+                      className="community-inbox-close"
+                      onClick={() => {
+                        setInboxOpen(false)
+                        setSelectedThread(null)
+                      }}
                       type="button"
                     >
-                      All conversations
+                      <X aria-hidden="true" size={18} />
+                      <span>Close</span>
                     </button>
-                  )}
-                  <button
-                    aria-label="Close inbox"
-                    className="community-icon-button"
-                    onClick={() => {
-                      setInboxOpen(false)
-                      setSelectedThread(null)
-                    }}
-                    type="button"
+                  </div>
+                </header>
+
+                {inboxError && (
+                  <p className="community-inbox-error" role="alert">{inboxError}</p>
+                )}
+
+                <div className="community-inbox-body">
+                  <div
+                    className={`community-inbox-list-pane${selectedThread ? ' is-hidden-mobile' : ''}`}
                   >
-                    <X aria-hidden="true" size={16} />
-                  </button>
-                </div>
-              </header>
-
-              {inboxError && <p className="community-inbox-error" role="alert">{inboxError}</p>}
-
-              {!selectedThread ? (
-                <div className="community-inbox-list">
-                  <div className="community-inbox-filters">
-                    <Input
-                      aria-label="Search conversations"
-                      onChange={(event) => setInboxSearch(event.target.value)}
-                      placeholder="Search by username or message"
-                      type="search"
-                      value={inboxSearch}
-                    />
-                    <button
-                      aria-pressed={inboxUnreadOnly}
-                      className={`community-inbox-filter${inboxUnreadOnly ? ' is-active' : ''}`}
-                      onClick={() => setInboxUnreadOnly((value) => !value)}
-                      type="button"
-                    >
-                      Unread
-                    </button>
-                  </div>
-                  {inboxLoading && inboxThreads.length === 0 && (
-                    <p className="community-inbox-empty" role="status">Loading conversations…</p>
-                  )}
-                  {!inboxLoading &&
-                    (() => {
-                      const query = inboxSearch.trim().replace(/^@/, '').toLowerCase()
-                      const visible = inboxThreads.filter((thread) => {
-                        if (inboxUnreadOnly && thread.unreadCount === 0) return false
-                        if (!query) return true
-                        return [thread.memberUsername, thread.memberName, thread.lastMessage]
-                          .filter(Boolean)
-                          .some((value) => value.toLowerCase().includes(query))
-                      })
-                      if (visible.length === 0) {
-                        return (
-                          <p className="community-inbox-empty">
-                            {inboxUnreadOnly ? 'No unread conversations.' : 'No private messages yet.'}
-                          </p>
-                        )
-                      }
-                      return visible.map((thread) => (
-                        <button
-                          className={`community-inbox-thread${thread.unreadCount > 0 ? ' is-unread' : ''}`}
-                          key={thread.channelSlug}
-                          onClick={() => void openInboxThread(thread)}
-                          type="button"
-                        >
-                          <span aria-hidden="true" className="community-avatar">
-                            {memberInitials(thread.memberUsername || thread.memberName)}
-                          </span>
-                          <span className="community-inbox-thread-copy">
-                            <span className="community-inbox-thread-top">
-                              <strong>@{thread.memberUsername || thread.memberName}</strong>
-                              {thread.lastMessageAt && (
-                                <time dateTime={thread.lastMessageAt}>{nairobiDate(thread.lastMessageAt)}</time>
+                    <div className="community-inbox-filters">
+                      <Input
+                        aria-label="Search conversations"
+                        onChange={(event) => setInboxSearch(event.target.value)}
+                        placeholder="Search by username or message"
+                        type="search"
+                        value={inboxSearch}
+                      />
+                      <button
+                        aria-pressed={inboxUnreadOnly}
+                        className={`community-inbox-filter${inboxUnreadOnly ? ' is-active' : ''}`}
+                        onClick={() => setInboxUnreadOnly((value) => !value)}
+                        type="button"
+                      >
+                        Unread
+                      </button>
+                    </div>
+                    <div className="community-inbox-thread-list">
+                      {inboxLoading && inboxThreads.length === 0 && (
+                        <p className="community-inbox-empty" role="status">
+                          Loading conversations…
+                        </p>
+                      )}
+                      {!inboxLoading &&
+                        (() => {
+                          const query = inboxSearch.trim().replace(/^@/, '').toLowerCase()
+                          const visible = inboxThreads.filter((thread) => {
+                            if (inboxUnreadOnly && thread.unreadCount === 0) return false
+                            if (!query) return true
+                            return [thread.memberUsername, thread.memberName, thread.lastMessage]
+                              .filter(Boolean)
+                              .some((value) => value.toLowerCase().includes(query))
+                          })
+                          if (visible.length === 0) {
+                            return (
+                              <p className="community-inbox-empty">
+                                {inboxUnreadOnly ? 'No unread conversations.' : 'No private messages yet.'}
+                              </p>
+                            )
+                          }
+                          return visible.map((thread) => (
+                            <button
+                              aria-current={
+                                selectedThread?.channelSlug === thread.channelSlug ? 'true' : undefined
+                              }
+                              className={`community-inbox-thread${thread.unreadCount > 0 ? ' is-unread' : ''}`}
+                              key={thread.channelSlug}
+                              onClick={() => void openInboxThread(thread)}
+                              type="button"
+                            >
+                              <span aria-hidden="true" className="community-avatar">
+                                {memberInitials(thread.memberUsername || thread.memberName)}
+                              </span>
+                              <span className="community-inbox-thread-copy">
+                                <span className="community-inbox-thread-top">
+                                  <strong>@{thread.memberUsername || thread.memberName}</strong>
+                                  {thread.lastMessageAt && (
+                                    <time dateTime={thread.lastMessageAt}>
+                                      {nairobiDate(thread.lastMessageAt)}
+                                    </time>
+                                  )}
+                                </span>
+                                <span className="community-inbox-preview">
+                                  {thread.lastMessage || 'No messages yet'}
+                                </span>
+                                {thread.resolved && (
+                                  <span className="community-inbox-resolved">Resolved</span>
+                                )}
+                              </span>
+                              {thread.unreadCount > 0 && (
+                                <span
+                                  aria-label={`${thread.unreadCount} unread`}
+                                  className="community-inbox-dot"
+                                />
                               )}
-                            </span>
-                            <span className="community-inbox-preview">{thread.lastMessage || 'No messages yet'}</span>
-                            {thread.resolved && <span className="community-inbox-resolved">Resolved</span>}
-                          </span>
-                          {thread.unreadCount > 0 && (
-                            <span className="community-inbox-dot" aria-label={`${thread.unreadCount} unread`} />
-                          )}
-                        </button>
-                      ))
-                    })()}
-                </div>
-              ) : (
-                <div className="community-inbox-thread-view">
-                  <div className="community-inbox-thread-actions">
-                    <button
-                      className="community-inbox-text-button"
-                      onClick={() => void markThreadUnread(selectedThread)}
-                      type="button"
-                    >
-                      Mark unread
-                    </button>
-                    <button
-                      className="community-inbox-text-button"
-                      onClick={() => void toggleThreadResolved(selectedThread)}
-                      type="button"
-                    >
-                      {selectedThread.resolved ? 'Reopen' : 'Mark resolved'}
-                    </button>
-                    <button
-                      className="community-inbox-text-button"
-                      onClick={() => mentionThreadInGeneral(selectedThread)}
-                      type="button"
-                    >
-                      Mention in General
-                    </button>
+                            </button>
+                          ))
+                        })()}
+                    </div>
                   </div>
-                  <div aria-label="Conversation messages" className="community-inbox-messages" role="log">
-                    {threadLoading && (
-                      <p className="community-inbox-empty" role="status">Loading conversation…</p>
-                    )}
-                    {!threadLoading && threadMessages.length === 0 && (
-                      <p className="community-inbox-empty">No messages in this conversation yet.</p>
-                    )}
-                    {threadMessages.map((message, index) => {
-                      const previous = threadMessages[index - 1]
-                      const separator =
-                        !previous || nairobiDayKey(previous.created_at) !== nairobiDayKey(message.created_at)
-                      const author =
-                        message.author?.username || message.author?.display_name || 'Member'
-                      return (
-                        <div key={message.id}>
-                          {separator && (
-                            <div className="community-day-separator">
-                              <span>{dayLabel(message.created_at)}</span>
-                            </div>
-                          )}
-                          <div className={`community-inbox-message${message.is_own ? ' is-own' : ''}`}>
-                            {!message.is_own && <strong>@{author}</strong>}
-                            <p>{message.deleted_at ? 'message removed' : message.body}</p>
-                            <time dateTime={message.created_at}>{nairobiTime(message.created_at)}</time>
+
+                  <div
+                    className={`community-inbox-thread-pane${selectedThread ? '' : ' is-hidden-mobile'}`}
+                  >
+                    {!selectedThread ? (
+                      <div className="community-inbox-placeholder">
+                        <Inbox aria-hidden="true" size={26} />
+                        <p>Choose a conversation to read and reply.</p>
+                      </div>
+                    ) : (
+                      <div className="community-inbox-thread-view">
+                        <div className="community-inbox-thread-bar">
+                          <button
+                            aria-label="Back to conversations"
+                            className="community-inbox-back"
+                            onClick={() => setSelectedThread(null)}
+                            type="button"
+                          >
+                            <ArrowLeft aria-hidden="true" size={16} />
+                            <span>Conversations</span>
+                          </button>
+                          <div className="community-inbox-thread-actions">
+                            <button
+                              className="community-inbox-text-button"
+                              onClick={() => void markThreadUnread(selectedThread)}
+                              type="button"
+                            >
+                              Mark unread
+                            </button>
+                            <button
+                              className="community-inbox-text-button"
+                              onClick={() => void toggleThreadResolved(selectedThread)}
+                              type="button"
+                            >
+                              {selectedThread.resolved ? 'Reopen' : 'Mark resolved'}
+                            </button>
+                            <button
+                              className="community-inbox-text-button"
+                              onClick={() => mentionThreadInGeneral(selectedThread)}
+                              type="button"
+                            >
+                              Mention in General
+                            </button>
                           </div>
                         </div>
-                      )
-                    })}
+                        <div
+                          aria-label="Conversation messages"
+                          className="community-inbox-messages"
+                          ref={inboxMessagesRef}
+                          role="log"
+                        >
+                          {threadLoading && (
+                            <p className="community-inbox-empty" role="status">
+                              Loading conversation…
+                            </p>
+                          )}
+                          {!threadLoading && threadMessages.length === 0 && (
+                            <p className="community-inbox-empty">
+                              No messages in this conversation yet.
+                            </p>
+                          )}
+                          {threadMessages.map((message, index) => {
+                            const previous = threadMessages[index - 1]
+                            const separator =
+                              !previous ||
+                              nairobiDayKey(previous.created_at) !== nairobiDayKey(message.created_at)
+                            const author =
+                              message.author?.username || message.author?.display_name || 'Member'
+                            return (
+                              <div key={message.id}>
+                                {separator && (
+                                  <div className="community-day-separator">
+                                    <span>{dayLabel(message.created_at)}</span>
+                                  </div>
+                                )}
+                                <div
+                                  className={`community-inbox-message${message.is_own ? ' is-own' : ''}`}
+                                >
+                                  {!message.is_own && <strong>@{author}</strong>}
+                                  <p>{message.deleted_at ? 'message removed' : message.body}</p>
+                                  <time dateTime={message.created_at}>
+                                    {nairobiTime(message.created_at)}
+                                  </time>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <form
+                          className="community-inbox-composer"
+                          onSubmit={(event) => void sendInboxReply(event)}
+                        >
+                          <label className="sr-only" htmlFor="community-inbox-reply">
+                            Reply to {selectedThread.memberUsername || selectedThread.memberName}
+                          </label>
+                          <textarea
+                            id="community-inbox-reply"
+                            maxLength={1000}
+                            onChange={(event) => setThreadReply(event.target.value)}
+                            placeholder="Write a reply…"
+                            rows={2}
+                            value={threadReply}
+                          />
+                          <button
+                            className="button button-primary"
+                            disabled={threadSending || !threadReply.trim()}
+                            type="submit"
+                          >
+                            {threadSending ? 'Sending…' : 'Send reply'}
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
-                  <form className="community-inbox-composer" onSubmit={(event) => void sendInboxReply(event)}>
-                    <label className="sr-only" htmlFor="community-inbox-reply">
-                      Reply to {selectedThread.memberUsername || selectedThread.memberName}
-                    </label>
-                    <textarea
-                      id="community-inbox-reply"
-                      maxLength={1000}
-                      onChange={(event) => setThreadReply(event.target.value)}
-                      placeholder="Write a reply…"
-                      rows={2}
-                      value={threadReply}
-                    />
-                    <button
-                      className="button button-primary"
-                      disabled={threadSending || !threadReply.trim()}
-                      type="submit"
-                    >
-                      {threadSending ? 'Sending…' : 'Send reply'}
-                    </button>
-                  </form>
                 </div>
-              )}
-            </aside>
+              </section>
+            </div>
           )}
 
           <div className="community-chat-body">
@@ -1240,7 +1382,9 @@ function CommunityPage() {
                     ) : (
                       <span aria-hidden="true">{channel.emoji || '#'}</span>
                     )}{' '}
-                    {channel.kind === 'direct' ? 'Message the creator' : channel.name}
+                    {channel.kind === 'direct'
+                      ? (status.isManager ? channel.name : 'Message the creator')
+                      : channel.name}
                   </span>
                   {channel.unreadCount > 0 && (
                     <span className="community-unread">
@@ -1288,7 +1432,14 @@ function CommunityPage() {
                 </aside>
               )}
 
-              <div aria-label="Messages" className="community-messages" onScroll={handleScroll} ref={listRef} role="log">
+              <div
+                aria-label="Messages"
+                className={`community-messages${appearance.message_style === 'MINIMAL' ? ' is-minimal' : ''}`}
+                onScroll={handleScroll}
+                ref={listRef}
+                role="log"
+                style={messagesBackdrop}
+              >
                 {loading && (
                   <div className="community-skeleton" role="status">
                     <span />

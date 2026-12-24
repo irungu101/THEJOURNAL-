@@ -203,6 +203,19 @@ class CommunitySettings(models.Model):
     emoji = models.CharField(max_length=8, blank=True, default="\U0001F4AC")
     theme_preset = models.CharField(max_length=20, choices=ThemePreset.choices, default=ThemePreset.LILAC)
     custom_accent = models.CharField(max_length=7, blank=True, default="")
+    chat_background_color = models.CharField(max_length=7, blank=True, default="")
+    chat_background_image_url = models.CharField(max_length=500, blank=True, default="")
+    chat_overlay_opacity = models.PositiveSmallIntegerField(default=55)
+    chat_background_position = models.CharField(
+        max_length=10,
+        choices=(('TOP', 'Top'), ('CENTER', 'Center'), ('BOTTOM', 'Bottom')),
+        default='CENTER',
+    )
+    message_style = models.CharField(
+        max_length=10,
+        choices=(('BUBBLE', 'Bubble'), ('MINIMAL', 'Minimal')),
+        default='BUBBLE',
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

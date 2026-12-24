@@ -1,4 +1,12 @@
-import { getJson, patchJson, postJson } from '../auth/apiClient'
+import { getJson, patchJson, postForm, postJson } from '../auth/apiClient'
+
+export interface CommunityAppearance {
+  background_color: string
+  background_image_url: string
+  overlay_opacity: number
+  background_position: 'TOP' | 'CENTER' | 'BOTTOM'
+  message_style: 'BUBBLE' | 'MINIMAL'
+}
 
 export interface CommunityThemeSettings {
   name: string
@@ -7,6 +15,52 @@ export interface CommunityThemeSettings {
   emoji: string
   theme_preset: string
   theme: { accent: string; background: string; surface: string; text: string }
+  appearance?: Partial<CommunityAppearance> | null
+}
+
+export const DEFAULT_APPEARANCE: CommunityAppearance = {
+  background_color: '',
+  background_image_url: '',
+  overlay_opacity: 55,
+  background_position: 'CENTER',
+  message_style: 'BUBBLE',
+}
+
+export function resolveAppearance(appearance?: Partial<CommunityAppearance> | null): CommunityAppearance {
+  const opacity = Number(appearance?.overlay_opacity)
+  return {
+    background_color: appearance?.background_color || '',
+    background_image_url: appearance?.background_image_url || '',
+    overlay_opacity: Number.isFinite(opacity) ? Math.min(100, Math.max(0, opacity)) : 55,
+    background_position:
+      appearance?.background_position === 'TOP' || appearance?.background_position === 'BOTTOM'
+        ? appearance.background_position
+        : 'CENTER',
+    message_style: appearance?.message_style === 'MINIMAL' ? 'MINIMAL' : 'BUBBLE',
+  }
+}
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace('#', '')
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0.7
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(clean.slice(offset, offset + 2), 16) / 255
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+}
+
+/** A readable scrim that matches the active light or dark chat theme. */
+export function overlayColor(background: string, opacityPercent: number): string {
+  const alpha = Math.min(100, Math.max(0, opacityPercent)) / 100
+  const light = hexLuminance(background) > 0.45
+  return light ? `rgba(248, 245, 240, ${alpha})` : `rgba(14, 9, 20, ${alpha})`
+}
+
+export function backgroundPositionCss(position: CommunityAppearance['background_position']): string {
+  if (position === 'TOP') return 'center top'
+  if (position === 'BOTTOM') return 'center bottom'
+  return 'center center'
 }
 
 export interface CommunityAuditRow {
@@ -43,8 +97,14 @@ export const communityExtras = {
   getSettings(): Promise<CommunityThemeSettings> {
     return getJson<CommunityThemeSettings>('/community/settings/')
   },
-  async updateSettings(payload: Partial<Record<string, string>>): Promise<CommunityThemeSettings> {
+  async updateSettings(payload: Record<string, unknown>): Promise<CommunityThemeSettings> {
     return patchJson<CommunityThemeSettings>('/community/settings/', payload)
+  },
+  async uploadBackgroundImage(file: File): Promise<{ url: string }> {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('kind', 'community')
+    return postForm<{ url: string }>('/studio/uploads/image/', formData)
   },
   searchMembers(query: string): Promise<{ results: Array<{ id: number; username?: string; display_name: string }> }> {
     return getJson<{ results: Array<{ id: number; username?: string; display_name: string }> }>(

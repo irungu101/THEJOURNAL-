@@ -11,7 +11,7 @@
   place-items: center;
   border: 0;
   background: transparent;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   cursor: pointer;
 }
 
@@ -45,11 +45,11 @@
   width: min(360px, calc(100vw - 24px));
   max-height: 70vh;
   padding: 12px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 14px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: 0 18px 40px rgba(45, 27, 69, 0.16);
-  color: var(--color-ink, #2d1b45);
+  color: var(--color-ink, var(--color-heading));
 }
 
 .notification-panel-body {
@@ -81,7 +81,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-purple, #6d4aa6);
+  color: var(--color-accent-text);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
@@ -90,7 +90,7 @@
 .notification-mark-all {
   border: 0;
   background: transparent;
-  color: var(--color-purple, #6d4aa6);
+  color: var(--color-accent-text);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
@@ -107,13 +107,13 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   cursor: pointer;
 }
 
 .notification-panel-note {
   margin: 8px 0;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 13px;
 }
 
@@ -132,7 +132,7 @@
 }
 
 .notification-list li.is-unread {
-  background: #f4effb;
+  background: var(--color-surface-soft);
   font-weight: 600;
 }
 
@@ -159,8 +159,8 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
-  color: var(--color-purple, #6d4aa6);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
 }
 
 .notification-item-copy {
@@ -175,7 +175,7 @@
 }
 
 .notification-item-copy time {
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 11px;
   font-weight: 500;
 }
@@ -194,8 +194,8 @@
   min-height: 40px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-line, #e6def2);
-  color: var(--color-purple, #6d4aa6);
+  border-top: 1px solid var(--color-line, var(--color-line));
+  color: var(--color-accent-text);
   font-size: 13px;
   font-weight: 600;
   text-align: center;
@@ -219,14 +219,14 @@
 
 .notifications-header h1 {
   margin: 6px 0;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
   font-weight: 500;
 }
 
 .notifications-header p {
   margin: 0;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
 }
 
 .notifications-list {
@@ -244,14 +244,14 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .notifications-list li.is-unread {
   border-color: #b79be0;
-  background: #f8f4fd;
+  background: var(--color-surface-soft);
 }
 
 .notifications-list p {
@@ -259,7 +259,7 @@
 }
 
 .notifications-list time {
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 12px;
 }
 
@@ -268,9 +268,9 @@
   justify-items: start;
   gap: 10px;
   padding: 28px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 16px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .notifications-empty h2 {
@@ -280,7 +280,7 @@
 }
 
 .notifications-error {
-  color: #842d35;
+  color: var(--color-danger);
 }
 
 @media (max-width: 639px) {

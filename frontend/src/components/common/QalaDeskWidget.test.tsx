@@ -108,6 +108,32 @@ it('shows a close button in the open panel header and closes the panel on click'
   expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
 })
 
+it('expands to a full workspace and minimizes without closing the conversation', async () => {
+  const user = userEvent.setup()
+  render(<TestRoutes />)
+  await waitFor(() => {
+    expect(document.getElementById(scriptId)).not.toBeNull()
+  })
+  addWidgetElements()
+  const panel = openPanel()
+
+  const expandButton = await screen.findByRole('button', { name: 'Expand chat' })
+  expect(expandButton).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByText('Editorial support · Online')).toBeVisible()
+
+  await user.click(expandButton)
+  expect(document.body).toHaveClass('qaladesk-expanded')
+  expect(screen.getByRole('button', { name: 'Minimize chat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Minimize chat' }))
+  expect(document.body).not.toHaveClass('qaladesk-expanded')
+  expect(panel.classList.contains('open')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Close chat' })).toBeVisible()
+})
+
 it('closes the open panel on Escape and never renders a teaser, dot, or halo', async () => {
   render(<TestRoutes />)
   await waitFor(() => {

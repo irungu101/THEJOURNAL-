@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import ThemeToggle from '../common/ThemeToggle'
 import './AuthLayout.css'
 
 export interface AuthFooterLink {
@@ -24,6 +25,9 @@ export function AuthLayout({
 }) {
   return (
     <section className="auth-screen" aria-labelledby={titleId}>
+      <div className="auth-theme-toggle">
+        <ThemeToggle showLabel />
+      </div>
       <div className="auth-card">
         <header className="auth-card-head">
           <span className="eyebrow auth-eyebrow">{eyebrow}</span>
