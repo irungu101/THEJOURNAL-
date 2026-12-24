@@ -16,11 +16,13 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { communityApi } from '../features/community/communityApi'
+import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import ThemeToggle from '../components/common/ThemeToggle'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
@@ -30,6 +32,21 @@ interface StudioNavigationItem {
   label: string
   path: string
   icon: LucideIcon
+}
+
+const DEFAULT_STUDIO_BACKDROP = '/images/owner-studio.jpg'
+
+function safeBackdropUrl(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return DEFAULT_STUDIO_BACKDROP
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href
+  } catch {
+    // Fall back to the default image for malformed URLs.
+  }
+  return DEFAULT_STUDIO_BACKDROP
 }
 
 const navigation: StudioNavigationItem[] = [
@@ -70,11 +87,26 @@ function StudioLayout() {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [communityUnread, setCommunityUnread] = useState(0)
+  const [studioBackdrop, setStudioBackdrop] = useState(DEFAULT_STUDIO_BACKDROP)
   const stripRef = useRef<HTMLElement>(null)
   const stripItemsRef = useRef<Map<string, HTMLAnchorElement>>(new Map())
   const canManageCommunity = Boolean(
     user && (user.isPublicationManager || user.isPlatformOwner || user.isPrimaryOwner),
   )
+
+  // Use the Studio banner image as the backdrop of the whole Studio area.
+  useEffect(() => {
+    let active = true
+    siteSettingsApi
+      .getStudio()
+      .then((value) => {
+        if (active) setStudioBackdrop(safeBackdropUrl(value.studio_banner_url || ''))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Combined unread badge for the Community sidebar link: channel and inbox unread messages.
   useEffect(() => {
@@ -144,8 +176,12 @@ function StudioLayout() {
     }
   }
 
+  const shellStyle = {
+    '--studio-backdrop-image': `url("${studioBackdrop.replace(/["\\\n\r]/g, '')}")`,
+  } as CSSProperties
+
   return (
-    <div className="studio-shell">
+    <div className="studio-shell" style={shellStyle}>
       <header className="studio-mobile-header">
         <Link aria-label="Creator Studio overview" className="studio-brand" to="/studio">
           <span className="studio-brand-mark" aria-hidden="true">C</span>

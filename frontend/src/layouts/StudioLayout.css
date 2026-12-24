@@ -8,9 +8,48 @@
 }
 
 .studio-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100dvh;
   background: var(--color-page);
   color: var(--color-ink);
+}
+
+/* Fixed Studio backdrop image: covers the viewport, never stretches or repeats. */
+.studio-shell::before {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background-image: var(--studio-backdrop-image, url('/images/owner-studio.jpg'));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  content: '';
+  pointer-events: none;
+}
+
+/* Theme-aware wash over the image so every label stays readable. */
+.studio-shell::after {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(248 245 240 / 90%) 0%,
+    rgb(248 245 240 / 86%) 55%,
+    rgb(248 245 240 / 92%) 100%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+[data-theme='dark'] .studio-shell::after {
+  background: linear-gradient(
+    180deg,
+    rgb(20 17 24 / 90%) 0%,
+    rgb(20 17 24 / 86%) 55%,
+    rgb(20 17 24 / 92%) 100%
+  );
 }
 
 .studio-sidebar {
@@ -194,6 +233,8 @@
 }
 
 .studio-main-column {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
   margin-left: 264px;
   display: flex;
@@ -208,7 +249,8 @@
   gap: 1rem;
   padding: 0.85rem clamp(1.5rem, 5vw, 4rem);
   border-bottom: 1px solid var(--color-line);
-  background: rgb(255 255 255 / 82%);
+  background: rgb(255 255 255 / 90%);
+  backdrop-filter: blur(10px);
 }
 
 .studio-workspace-label {

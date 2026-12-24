@@ -72,7 +72,7 @@ afterEach(() => {
   document.body.style.overflow = ''
 })
 
-it('shows a close button in the open panel header and closes the panel on click', async () => {
+it('renders only a close button, with no custom header, and closes the panel on click', async () => {
   const user = userEvent.setup()
   render(<TestRoutes />)
   await waitFor(() => {
@@ -83,14 +83,12 @@ it('shows a close button in the open panel header and closes the panel on click'
 
   const closeButton = await screen.findByRole('button', { name: 'Close chat' })
   expect(closeButton).toBeVisible()
-  expect(closeButton.closest('.qaladesk-close-header')).toHaveAttribute(
-    'data-sticky',
-    'true',
-  )
-  expect(closeButton.closest('.qaladesk-close-header')).toHaveTextContent(
-    'Chat with The Journal',
-  )
-  expect(screen.queryByText('Chat with us')).toBeNull()
+  expect(closeButton.closest('.qaladesk-close-anchor')).not.toBeNull()
+  // The vendor iframe keeps its own header, so our branding header is gone.
+  expect(screen.queryByText('Chat with The Journal')).toBeNull()
+  expect(screen.queryByText('Editorial support · Online')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Expand chat' })).toBeNull()
+  expect(document.querySelector('.qaladesk-close-header')).toBeNull()
   // Launcher icon matches the real open state.
   expect(document.body).toHaveClass('qaladesk-panel-open')
   const bubble = document.getElementById('QALADESK-bubble')!
@@ -106,32 +104,6 @@ it('shows a close button in the open panel header and closes the panel on click'
   expect(document.body).not.toHaveClass('qaladesk-panel-open')
   expect(document.getElementById('QALADESK-bubble')).toHaveAttribute('aria-label', 'Open chat')
   expect(screen.queryByRole('button', { name: 'Close chat' })).toBeNull()
-})
-
-it('expands to a full workspace and minimizes without closing the conversation', async () => {
-  const user = userEvent.setup()
-  render(<TestRoutes />)
-  await waitFor(() => {
-    expect(document.getElementById(scriptId)).not.toBeNull()
-  })
-  addWidgetElements()
-  const panel = openPanel()
-
-  const expandButton = await screen.findByRole('button', { name: 'Expand chat' })
-  expect(expandButton).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText('Editorial support · Online')).toBeVisible()
-
-  await user.click(expandButton)
-  expect(document.body).toHaveClass('qaladesk-expanded')
-  expect(screen.getByRole('button', { name: 'Minimize chat' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-
-  await user.click(screen.getByRole('button', { name: 'Minimize chat' }))
-  expect(document.body).not.toHaveClass('qaladesk-expanded')
-  expect(panel.classList.contains('open')).toBe(true)
-  expect(screen.queryByRole('button', { name: 'Close chat' })).toBeVisible()
 })
 
 it('closes the open panel on Escape and never renders a teaser, dot, or halo', async () => {

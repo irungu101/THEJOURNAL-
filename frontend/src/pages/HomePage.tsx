@@ -120,7 +120,6 @@ function HomePage() {
             </div>
 
             <div className="landing-hero-visual">
-              <div aria-hidden="true" className="landing-hero-arch" />
               <Sparkles aria-hidden="true" className="landing-accent landing-accent-star" size={26} />
               <span aria-hidden="true" className="landing-accent landing-accent-ring" />
               <figure className="landing-hero-figure">
