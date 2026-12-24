@@ -14,8 +14,8 @@
   margin: 1.25rem 0;
   padding: 0.85rem 1rem;
   border-left: 3px solid var(--color-purple);
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 0.8rem;
   line-height: 1.6;
 }
@@ -27,9 +27,9 @@
   align-items: end;
   margin: 1.4rem 0 0.8rem;
   padding: 1rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-promotion-filters > label:not(.studio-promotion-search) {
@@ -48,9 +48,9 @@
   width: 100%;
   min-height: 2.7rem;
   padding: 0.65rem 0.75rem;
-  border: 1px solid #dcd4df;
+  border: 1px solid var(--color-line);
   border-radius: 0.45rem;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-size: 0.84rem;
@@ -79,23 +79,23 @@
   grid-template-columns: 7rem minmax(0, 1fr);
   gap: 1rem;
   padding: 1rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-promotion-thumbnail {
   width: 7rem;
   height: 7rem;
   border-radius: 0.5rem;
-  background: #f0eaf3;
+  background: var(--color-surface-soft);
   object-fit: cover;
 }
 
 .studio-promotion-no-image {
   display: grid;
   place-items: center;
-  color: var(--color-purple);
+  color: var(--color-accent-text);
 }
 
 .studio-promotion-card-content {
@@ -110,7 +110,7 @@
 }
 
 .studio-promotion-type {
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   font-size: 0.63rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -119,7 +119,7 @@
 
 .studio-promotion-card-title h2 {
   margin: 0.25rem 0 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 500;
@@ -129,22 +129,22 @@
   flex: 0 0 auto;
   padding: 0.28rem 0.55rem;
   border-radius: 99px;
-  background: #f0eaf3;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .studio-promotion-status.is-published {
-  background: #e6f0e8;
-  color: #295e39;
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 .studio-promotion-status.is-inactive,
 .studio-promotion-status.is-archived {
-  background: #efedef;
-  color: #625e63;
+  background: var(--color-surface-soft);
+  color: var(--color-muted);
 }
 
 .studio-promotion-description {
@@ -178,8 +178,8 @@
 .studio-promotion-placement-list span {
   padding: 0.22rem 0.45rem;
   border-radius: 99px;
-  background: #f7f3f8;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
 }
 
 .studio-promotion-actions {
@@ -213,18 +213,18 @@
 }
 
 .studio-promotion-secondary {
-  border-color: #dcd4df;
-  background: #fff;
-  color: var(--color-plum);
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-heading);
 }
 
 .studio-promotion-secondary:hover {
-  border-color: var(--color-purple);
-  background: #f8f4fa;
+  border-color: var(--color-accent-text);
+  background: var(--color-surface-soft);
 }
 
 .studio-promotion-secondary.is-destructive {
-  color: #8c3232;
+  color: var(--color-danger);
 }
 
 .studio-promotion-primary:disabled,
@@ -241,16 +241,16 @@
   gap: 0.75rem;
   margin-top: 1rem;
   padding: 2rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-ink-soft);
   text-align: center;
 }
 
 .studio-promotion-state h2 {
   margin: 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.55rem;
   font-weight: 500;
@@ -272,15 +272,15 @@
 }
 
 .studio-promotion-error {
-  border: 1px solid #e9c7c7;
-  background: #fff7f7;
-  color: #812c2c;
+  border: 1px solid var(--color-line);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .studio-promotion-success {
-  border: 1px solid #c9decf;
-  background: #f2faf3;
-  color: #295e39;
+  border: 1px solid var(--color-line);
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 .studio-promotion-pagination {
@@ -296,9 +296,9 @@
 .studio-promotion-form-panel {
   margin-top: 1.4rem;
   padding: 1.2rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-promotion-form-heading {
@@ -310,7 +310,7 @@
 
 .studio-promotion-form-heading h2 {
   margin: 0.25rem 0 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 500;
@@ -321,10 +321,10 @@
   width: 2.25rem;
   height: 2.25rem;
   place-items: center;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 50%;
-  background: white;
-  color: var(--color-plum);
+  background: var(--color-surface);
+  color: var(--color-heading);
   cursor: pointer;
 }
 
@@ -356,7 +356,7 @@
 }
 
 .studio-promotion-field b {
-  color: #8c3232;
+  color: var(--color-danger);
 }
 
 .studio-promotion-field textarea {
@@ -369,13 +369,13 @@
   gap: 0.7rem;
   min-width: 0;
   padding: 0.8rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.55rem;
 }
 
 .studio-promotion-fieldset legend {
   padding: 0 0.3rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -399,7 +399,7 @@
 .studio-promotion-placements input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--color-purple);
+  accent-color: var(--color-accent-text);
 }
 
 .studio-promotion-price-fields,
@@ -418,7 +418,7 @@
 }
 
 .studio-promotion-field-error {
-  color: #8c3232 !important;
+  color: var(--color-danger) !important;
 }
 
 .studio-promotion-spin {

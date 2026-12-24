@@ -17,7 +17,7 @@
   padding: 34px 32px 28px;
   border: 1px solid var(--color-line);
   border-radius: 20px;
-  background: var(--color-white);
+  background: var(--color-surface);
   box-shadow: 0 18px 48px rgb(48 22 72 / 10%);
   text-align: center;
 }
@@ -35,7 +35,7 @@
 .auth-card h1 {
   margin: 0;
   max-width: 100%;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: clamp(30px, 4vw, 36px);
   font-weight: 500;
@@ -99,14 +99,14 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-plum);
+  color: var(--color-heading);
   cursor: pointer;
   transform: translateY(-50%);
 }
 
 .auth-password-toggle:hover,
 .auth-password-toggle:focus-visible {
-  background: var(--color-lavender);
+  background: var(--color-accent-soft);
 }
 
 .auth-divider {
@@ -137,17 +137,17 @@
 }
 
 .auth-notice {
-  background: var(--color-lavender);
-  color: var(--color-plum);
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
 }
 
 .auth-error {
-  background: #fff3f3;
-  color: #842d35;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .auth-return-note {
-  background: #faf7fd;
+  background: var(--color-surface-soft);
   color: var(--color-ink-soft);
 }
 
@@ -162,7 +162,7 @@
 
 .auth-secondary-links a,
 .auth-footer-links a {
-  color: var(--color-purple-hover);
+  color: var(--color-accent-text);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -199,14 +199,14 @@
   display: flex;
   align-items: center;
   min-height: 46px;
-  border: 1px solid #cfc6d1;
+  border: 1px solid var(--color-line);
   border-radius: 10px;
-  background: var(--color-white);
+  background: var(--color-surface);
   overflow: hidden;
 }
 
 .auth-username-input:focus-within {
-  border-color: var(--color-purple);
+  border-color: var(--color-accent-text);
   box-shadow: 0 0 0 3px rgb(112 66 160 / 14%);
 }
 
@@ -245,12 +245,12 @@
 }
 
 .auth-availability.is-available {
-  color: #21633d;
+  color: var(--color-success);
 }
 
 .auth-availability.is-unavailable,
 .auth-availability.is-error {
-  color: #842d35;
+  color: var(--color-danger);
 }
 
 .auth-availability.is-checking {

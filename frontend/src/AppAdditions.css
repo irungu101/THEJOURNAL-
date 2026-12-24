@@ -74,7 +74,7 @@
 }
 
 .studio-complimentary {
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 16px;
   padding: 1.25rem;
@@ -87,7 +87,7 @@
   gap: 0.4rem;
   margin: 0 0 0.35rem;
   font-size: 1.1rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-complimentary > p {
@@ -132,7 +132,7 @@
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--color-line);
   border-radius: 8px;
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-ink);
 }
 
@@ -149,7 +149,7 @@
 }
 
 .studio-chat-stats div {
-  background: var(--color-ivory);
+  background: var(--color-page);
   border-radius: 12px;
   padding: 0.75rem 0.9rem;
   display: flex;
@@ -159,7 +159,7 @@
 
 .studio-chat-stats strong {
   font-size: 1.4rem;
-  color: var(--color-plum);
+  color: var(--color-heading);
 }
 
 .studio-chat-stats span {
@@ -193,7 +193,7 @@
 .demo-checklist-list li {
   display: flex;
   gap: 0.75rem;
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 14px;
   padding: 1rem 1.1rem;
@@ -201,7 +201,7 @@
 
 .demo-checklist-list svg {
   flex: 0 0 auto;
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   margin-top: 0.15rem;
 }
 
@@ -228,8 +228,8 @@
 
 .membership-community-teaser {
   margin-top: 1.5rem;
-  background: var(--color-lavender);
-  color: var(--color-plum);
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
   border-radius: 16px;
   padding: 1.5rem;
 }
@@ -310,11 +310,11 @@
   height: 20px;
   flex: 0 0 auto;
   margin-top: 1px;
-  accent-color: var(--color-purple);
+  accent-color: var(--color-accent-text);
 }
 
 .checkout-terms-check a {
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;

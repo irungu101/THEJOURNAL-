@@ -164,12 +164,6 @@ function StudioDashboardPage() {
           loading="lazy"
           src={bannerUrl || DEFAULT_STUDIO_BANNER}
         />
-        <img
-          alt=""
-          aria-hidden="true"
-          className="studio-hero-cutout"
-          src="/images/owner-studio-cutout.webp"
-        />
         <div className="studio-hero-overlay" aria-hidden="true" />
         <div className="studio-hero-content">
           <p className="studio-hero-eyebrow">Studio overview</p>

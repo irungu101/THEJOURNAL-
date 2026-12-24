@@ -7,10 +7,10 @@
   gap: 0.3rem;
   margin: 1.2rem 0;
   padding: 0.85rem 1rem;
-  border: 1px solid #e8dcb9;
+  border: 1px solid var(--color-line);
   border-radius: 0.55rem;
-  background: #fffaf0;
-  color: #755414;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
   font-size: 0.72rem;
   line-height: 1.55;
 }
@@ -21,7 +21,7 @@
 
 .studio-community-notice-success {
   margin: 0.8rem 0;
-  color: #295e39;
+  color: var(--color-success);
   font-size: 0.75rem;
 }
 
@@ -53,9 +53,9 @@
 .studio-community-controls input,
 .studio-community-controls select {
   min-height: 2.45rem;
-  border: 1px solid #dcd3df;
+  border: 1px solid var(--color-line);
   border-radius: 0.45rem;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
 }
@@ -96,9 +96,9 @@
 
 .studio-community-card {
   padding: 1rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.65rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .studio-community-card > header,
@@ -128,7 +128,7 @@
 }
 
 .studio-community-card a {
-  color: var(--color-purple);
+  color: var(--color-accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -146,7 +146,7 @@
   align-items: center;
   margin-top: 0.75rem;
   padding-top: 0.7rem;
-  border-top: 1px solid #eee9ef;
+  border-top: 1px solid var(--color-line);
 }
 
 @media (max-width: 540px) {
@@ -160,9 +160,9 @@
 .studio-hub {
   margin: 0 0 1.5rem;
   padding: 1.15rem;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.85rem;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .studio-hub-heading {
@@ -176,7 +176,7 @@
 
 .studio-hub-heading h2 {
   margin: 0;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 500;
@@ -201,17 +201,17 @@
   align-items: center;
   gap: 0.65rem;
   padding: 0.8rem 0.85rem;
-  border: 1px solid #e4dbe8;
+  border: 1px solid var(--color-line);
   border-radius: 0.7rem;
-  background: #faf7fc;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   cursor: pointer;
   text-align: left;
 }
 
 .studio-hub-card.is-active {
-  border-color: var(--color-purple);
-  background: #f1e9fb;
+  border-color: var(--color-accent-text);
+  background: var(--color-surface-soft);
   box-shadow: 0 0 0 2px rgba(109, 74, 166, 0.18);
 }
 
@@ -253,9 +253,9 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border: 1px solid #e8e1e9;
+  border: 1px solid var(--color-line);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .studio-hub-list {
@@ -282,7 +282,7 @@
 
 .studio-hub-item:hover,
 .studio-hub-item.is-active {
-  background: #f1e9fb;
+  background: var(--color-surface-soft);
 }
 
 .studio-hub-item > span:first-child {
@@ -324,14 +324,14 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0.85rem;
-  border-bottom: 1px solid #eee9ef;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .studio-hub-thread-head strong {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-size: 0.88rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -343,10 +343,10 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0 0.7rem;
-  border: 1px solid #e4dbe8;
+  border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: #fff;
-  color: var(--color-plum);
+  background: var(--color-surface);
+  color: var(--color-heading);
   cursor: pointer;
   font-weight: 600;
 }
@@ -365,12 +365,12 @@
   max-width: 88%;
   padding: 0.55rem 0.7rem;
   border-radius: 0.7rem;
-  background: #f5f1f8;
+  background: var(--color-surface-soft);
 }
 
 .studio-hub-message.is-own {
   justify-self: end;
-  background: #ece0fb;
+  background: var(--color-surface-soft);
 }
 
 .studio-hub-message header {
@@ -382,7 +382,7 @@
 }
 
 .studio-hub-message strong {
-  color: var(--color-plum);
+  color: var(--color-heading);
   font-size: 0.72rem;
 }
 
@@ -423,10 +423,10 @@
 .studio-hub-mentions button {
   min-height: 32px;
   padding: 0 0.65rem;
-  border: 1px solid #d9c9ec;
+  border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: #f7f1ff;
-  color: var(--color-plum);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   cursor: pointer;
   font-size: 0.75rem;
 }
@@ -436,7 +436,7 @@
   align-items: flex-end;
   gap: 0.5rem;
   padding: 0.65rem 0.85rem;
-  border-top: 1px solid #eee9ef;
+  border-top: 1px solid var(--color-line);
 }
 
 .studio-hub-composer textarea {
@@ -444,7 +444,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #dcd3df;
+  border: 1px solid var(--color-line);
   border-radius: 0.55rem;
   color: var(--color-ink);
   font: inherit;

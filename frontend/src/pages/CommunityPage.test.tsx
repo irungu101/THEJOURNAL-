@@ -280,6 +280,30 @@ describe('CommunityPage', () => {
     expect(screen.getByRole('button', { name: 'Community menu' })).toBeInTheDocument()
   })
 
+  it('applies the saved community background image and minimal message style', async () => {
+    const extras = await import('../features/community/communityExtras')
+    vi.mocked(extras.communityExtras.getSettings).mockResolvedValueOnce({
+      name: 'The Community',
+      tagline: 'A quiet corner for readers',
+      welcome_message: '',
+      emoji: '💬',
+      theme_preset: 'LILAC',
+      theme: { accent: '#6D4AA6', background: '#F6F2FB', surface: '#FFFFFF', text: '#2D1B45' },
+      appearance: {
+        background_color: '#102030',
+        background_image_url: 'https://cdn.example.test/room.jpg',
+        overlay_opacity: 70,
+        background_position: 'TOP',
+        message_style: 'MINIMAL',
+      },
+    })
+    renderPage(reader)
+    const log = await screen.findByRole('log', { name: 'Messages' })
+    expect(log).toHaveClass('is-minimal')
+    expect(log.style.backgroundImage).toContain('cdn.example.test/room.jpg')
+    expect(log.style.backgroundPosition).toBe('center top')
+  })
+
   it('shows the owner welcome message once and hides it after dismiss', async () => {
     const extras = await import('../features/community/communityExtras')
     vi.mocked(extras.communityExtras.getSettings).mockResolvedValueOnce({

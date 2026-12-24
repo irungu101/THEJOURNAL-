@@ -21,6 +21,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { communityApi } from '../features/community/communityApi'
+import ThemeToggle from '../components/common/ThemeToggle'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
 import './StudioLayout.css'
@@ -150,7 +151,9 @@ function StudioLayout() {
           <span className="studio-brand-mark" aria-hidden="true">C</span>
           <span>Creator Studio</span>
         </Link>
-        <button
+        <div className="studio-mobile-actions">
+          <ThemeToggle />
+          <button
           aria-controls="studio-navigation"
           aria-expanded={isNavigationOpen}
           aria-label={isNavigationOpen ? 'Close navigation' : 'Open navigation'}
@@ -158,8 +161,9 @@ function StudioLayout() {
           onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
           type="button"
         >
-          {isNavigationOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+            {isNavigationOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
       </header>
 
       <aside
@@ -264,7 +268,10 @@ function StudioLayout() {
             <span className="studio-workspace-label">PRIVATE WORKSPACE</span>
             <p>For your publication, away from the public site.</p>
           </div>
-          <Link className="studio-topbar-public-link" onMouseEnter={() => prefetchRoute('/')} onTouchStart={() => prefetchRoute('/')} to="/">View site ↗</Link>
+          <div className="studio-topbar-actions">
+            <ThemeToggle />
+            <Link className="studio-topbar-public-link" onMouseEnter={() => prefetchRoute('/')} onTouchStart={() => prefetchRoute('/')} to="/">View site ↗</Link>
+          </div>
         </header>
         <main className="studio-content">
           <Outlet />

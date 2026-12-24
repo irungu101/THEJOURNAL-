@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Maximize2, Minimize2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
@@ -140,6 +140,7 @@ function QalaDeskWidget() {
   const { pathname } = useLocation()
   const [panelOpen, setPanelOpen] = useState(false)
   const [panelRect, setPanelRect] = useState<PanelRect | null>(null)
+  const [expanded, setExpanded] = useState(false)
   const isPrivateWorkflow = [
     '/account',
     '/article-payment/return',
@@ -155,6 +156,7 @@ function QalaDeskWidget() {
   const syncPanel = useCallback(() => {
     const panel = findPanel()
     const open = publicLayoutActive && isPanelOpen(panel)
+    if (!open) setExpanded(false)
     setPanelOpen(open)
     setPanelRect(open ? readPanelRect(panel) : null)
     // Keep the launcher icon and label in step with the real panel state.
@@ -297,20 +299,28 @@ function QalaDeskWidget() {
     closeVendorPanel()
     setPanelOpen(false)
     setPanelRect(null)
+    setExpanded(false)
   }, [])
+
+  // Keep the full-workspace state on the body so CSS can widen the vendor panel.
+  useEffect(() => {
+    document.body.classList.toggle('qaladesk-expanded', panelOpen && expanded)
+    return () => document.body.classList.remove('qaladesk-expanded')
+  }, [expanded, panelOpen])
 
   if (!panelOpen) return null
 
   const isFullWidth = panelRect && panelRect.width >= window.innerWidth - 2
-  const headerStyle = panelRect
-    ? isFullWidth
+  const headerStyle =
+    expanded || isFullWidth
       ? { top: 0, left: 0, width: '100vw' }
-      : {
-          top: panelRect.top,
-          left: panelRect.left,
-          width: panelRect.width,
-        }
-    : undefined
+      : panelRect
+        ? {
+            top: panelRect.top,
+            left: panelRect.left,
+            width: panelRect.width,
+          }
+        : undefined
 
   return (
     <div
@@ -318,15 +328,36 @@ function QalaDeskWidget() {
       data-sticky="true"
       style={headerStyle}
     >
-      <span className="qaladesk-close-title">Chat with The Journal</span>
-      <button
-        aria-label="Close chat"
-        className="qaladesk-close-button"
-        onClick={handleClose}
-        type="button"
-      >
-        <X aria-hidden="true" size={20} />
-      </button>
+      <div className="qaladesk-header-brand">
+        <span aria-hidden="true" className="qaladesk-header-mark">J</span>
+        <span className="qaladesk-header-copy">
+          <span className="qaladesk-close-title">Chat with The Journal</span>
+          <span className="qaladesk-header-status">Editorial support · Online</span>
+        </span>
+      </div>
+      <div className="qaladesk-header-actions">
+        <button
+          aria-label={expanded ? 'Minimize chat' : 'Expand chat'}
+          aria-pressed={expanded}
+          className="qaladesk-header-button qaladesk-expand-button"
+          onClick={() => setExpanded((value) => !value)}
+          type="button"
+        >
+          {expanded ? (
+            <Minimize2 aria-hidden="true" size={18} />
+          ) : (
+            <Maximize2 aria-hidden="true" size={18} />
+          )}
+        </button>
+        <button
+          aria-label="Close chat"
+          className="qaladesk-close-button"
+          onClick={handleClose}
+          type="button"
+        >
+          <X aria-hidden="true" size={20} />
+        </button>
+      </div>
     </div>
   )
 }

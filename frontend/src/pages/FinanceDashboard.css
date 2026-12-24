@@ -14,7 +14,7 @@
 .finance-dashboard-head h2 {
   flex: 1 1 100%;
   margin: 0;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
   font-weight: 500;
 }
@@ -40,10 +40,10 @@
 .finance-tx-filters select {
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 8px;
   font: inherit;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .finance-cards {
@@ -54,50 +54,50 @@
 
 .finance-card {
   padding: 14px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 14px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .finance-card strong {
   display: block;
   margin-top: 4px;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
   font-size: 22px;
   font-weight: 500;
 }
 
 .finance-card.is-hero {
-  background: #f6f2fb;
-  border-color: #c7b3e6;
+  background: var(--color-surface-soft);
+  border-color: var(--color-line);
 }
 
 .finance-card.is-pending strong {
   font-size: 17px;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
 }
 
 .finance-note {
   margin: 0;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 12px;
   line-height: 1.5;
 }
 
 .finance-error {
-  color: #842d35;
+  color: var(--color-danger);
 }
 
 .finance-zero {
   padding: 16px;
-  border: 1px dashed var(--color-line, #e6def2);
+  border: 1px dashed var(--color-line, var(--color-line));
   border-radius: 12px;
 }
 
 .finance-zero p {
   margin: 4px 0 0;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 13px;
 }
 
@@ -109,14 +109,14 @@
 
 .finance-panel {
   padding: 16px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 14px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .finance-panel h3 {
   margin: 0 0 8px;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
   font-weight: 500;
 }
@@ -183,7 +183,7 @@
 }
 
 .finance-rank small {
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
 }
 
 .finance-ops {
@@ -197,16 +197,16 @@
   gap: 2px;
   padding: 10px;
   border-radius: 10px;
-  background: #faf8fe;
+  background: var(--color-surface-soft);
 }
 
 .finance-ops span {
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 12px;
 }
 
 .finance-ops strong {
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-size: 18px;
 }
 

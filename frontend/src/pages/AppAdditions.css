@@ -4,19 +4,19 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 8px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 10px;
-  background: #fff;
+  background: var(--color-surface);
   margin-bottom: 6px;
 }
 
 .community-mentions button {
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 999px;
-  background: #f6f2fb;
-  color: var(--color-plum, #2d1b45);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   cursor: pointer;
   font-size: 13px;
 }
@@ -29,9 +29,9 @@
 
 .community-poll {
   padding: 12px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .community-poll header {
@@ -45,8 +45,8 @@
   margin-left: auto;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #efe8f8;
-  color: var(--color-purple, #6d4aa6);
+  background: var(--color-surface-soft);
+  color: var(--color-accent-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -59,10 +59,10 @@
 .community-poll-vote {
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 8px;
-  background: #faf8fe;
-  color: var(--color-plum, #2d1b45);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
   text-align: left;
   cursor: pointer;
 }
@@ -72,7 +72,7 @@
   overflow: hidden;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #f3eefb;
+  background: var(--color-surface-soft);
   font-size: 13px;
 }
 
@@ -90,7 +90,7 @@
 
 .community-poll-meta {
   margin: 6px 0 0;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 12px;
 }
 
@@ -101,7 +101,7 @@
   gap: 4px;
   border: 0;
   background: transparent;
-  color: var(--color-purple, #6d4aa6);
+  color: var(--color-accent-text);
   cursor: pointer;
   font-weight: 600;
 }
@@ -121,7 +121,7 @@
 .community-poll-form input {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 8px;
   font: inherit;
 }
@@ -133,22 +133,22 @@
 
 .community-poll-error,
 .community-owner-error {
-  color: #842d35;
+  color: var(--color-danger);
   font-size: 13px;
 }
 
 .community-owner-tools {
   margin: 24px 0;
   padding: 20px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 16px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .community-owner-tools h2,
 .community-owner-tools h3 {
   margin: 0 0 8px;
-  color: var(--color-plum, #2d1b45);
+  color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
   font-weight: 500;
 }
@@ -159,7 +159,7 @@
 
 .community-owner-note {
   margin: 0 0 12px;
-  color: var(--color-muted, #736788);
+  color: var(--color-muted, var(--color-muted));
   font-size: 13px;
 }
 
@@ -186,7 +186,7 @@
 .community-settings-form textarea {
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 8px;
   font: inherit;
 }
@@ -200,16 +200,16 @@
 .community-preset {
   min-height: 40px;
   padding: 6px 12px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 999px;
-  background: #fff;
-  color: var(--color-plum, #2d1b45);
+  background: var(--color-surface);
+  color: var(--color-heading);
   cursor: pointer;
 }
 
 .community-preset.is-active {
   background: var(--color-purple, #6d4aa6);
-  border-color: var(--color-purple, #6d4aa6);
+  border-color: var(--color-accent-text);
   color: #fff;
 }
 
@@ -224,7 +224,7 @@
   gap: 8px;
   padding: 18px;
   border-radius: 16px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
 }
 
 .community-preview-emoji {
@@ -267,7 +267,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 10px;
   font-size: 13px;
 }
@@ -290,7 +290,7 @@
 .community-channel-new input {
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid var(--color-line, #e6def2);
+  border: 1px solid var(--color-line, var(--color-line));
   border-radius: 8px;
 }
 

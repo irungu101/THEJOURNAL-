@@ -19,6 +19,7 @@ import { useSiteSettings } from '../../features/site/SiteSettingsContext'
 import { membershipApi } from '../../features/memberships/membershipApi'
 import { useCart } from '../../features/cart/CartContext'
 import { NotificationBell } from './NotificationBell'
+import ThemeToggle from './ThemeToggle'
 import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
@@ -276,6 +277,7 @@ function SiteHeader() {
         </nav>
 
         <div className="header-actions">
+          <ThemeToggle className="header-theme-toggle" />
           <NotificationBell />
           {siteSettings.shopEnabled && isShopRoute && (
             <Link
@@ -502,6 +504,7 @@ function SiteHeader() {
             {item.label}
           </NavLink>
         ))}
+        <ThemeToggle className="mobile-nav-theme-toggle" showLabel />
         {isLoading || (!user && authError) ? (
           <span aria-hidden="true" className="mobile-nav-placeholder" />
         ) : user ? (
