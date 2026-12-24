@@ -5,6 +5,9 @@ export interface PublicSiteSettings {
   tagline: string
   eventsEnabled: boolean
   shopEnabled: boolean
+  communityEnabled?: boolean
+  creatorName?: string
+  creatorBio?: string
   googleEnabled: boolean
   announcement: {
     active: boolean
@@ -23,6 +26,8 @@ export interface StudioSiteSettings {
   announcement_enabled: boolean
   announcement_end_at: string | null
   studio_banner_url: string
+  creator_name?: string
+  creator_bio?: string
   owner_notification_email: string
   updated_at: string
 }
@@ -32,6 +37,9 @@ export const defaultSiteSettings: PublicSiteSettings = {
   tagline: 'A space for the in-between',
   eventsEnabled: true,
   shopEnabled: true,
+  communityEnabled: true,
+  creatorName: '',
+  creatorBio: '',
   googleEnabled: false,
   announcement: { active: false, text: '', link: '' },
 }

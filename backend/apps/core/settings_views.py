@@ -15,6 +15,8 @@ def public_settings_payload(settings_obj):
         "tagline": settings_obj.tagline,
         "eventsEnabled": settings_obj.events_enabled,
         "shopEnabled": settings_obj.shop_enabled,
+        "creatorName": settings_obj.creator_name,
+        "creatorBio": settings_obj.creator_bio,
         "googleEnabled": bool(
             settings.GOOGLE_OAUTH_CLIENT_ID
             and settings.GOOGLE_OAUTH_CLIENT_SECRET
@@ -53,6 +55,8 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "announcement_enabled",
             "announcement_end_at",
             "studio_banner_url",
+            "creator_name",
+            "creator_bio",
             "owner_notification_email",
             "updated_at",
         )
@@ -82,6 +86,18 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             or value.startswith("http://")
         ):
             raise serializers.ValidationError("Use a full https:// image link or upload a photo.")
+        return value
+
+    def validate_creator_name(self, value):
+        value = (value or "").strip()
+        if len(value) > 120:
+            raise serializers.ValidationError("Keep the writer name under 120 characters.")
+        return value
+
+    def validate_creator_bio(self, value):
+        value = (value or "").strip()
+        if len(value) > 600:
+            raise serializers.ValidationError("Keep the short bio under 600 characters.")
         return value
 
     def validate_site_name(self, value):

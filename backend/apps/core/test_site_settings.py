@@ -130,10 +130,21 @@ class SiteSettingsTests(TestCase):
         data = response.json()
         self.assertEqual(
             set(data.keys()),
-            {"siteName", "tagline", "eventsEnabled", "shopEnabled", "googleEnabled", "announcement"},
+            {
+                "siteName",
+                "tagline",
+                "eventsEnabled",
+                "shopEnabled",
+                "creatorName",
+                "creatorBio",
+                "googleEnabled",
+                "announcement",
+            },
         )
         self.assertTrue(data["eventsEnabled"])
         self.assertTrue(data["shopEnabled"])
+        self.assertEqual(data["creatorName"], "")
+        self.assertEqual(data["creatorBio"], "")
         self.assertFalse(data["announcement"]["active"])
 
         settings_obj = SiteSettings.load()
@@ -150,6 +161,20 @@ class SiteSettingsTests(TestCase):
         data = self.client.get(url).json()
         self.assertFalse(data["announcement"]["active"])
         self.assertEqual(data["announcement"]["text"], "")
+
+    def test_meet_the_writer_fields_are_public_when_filled(self):
+        url = "/api/v1/site/settings/"
+        response = self.patch(
+            "/api/v1/studio/settings/",
+            {"creator_name": "Amina W.", "creator_bio": "Writes about power and culture."},
+            user=self.owner,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = self.client.get(url).json()
+        self.assertEqual(data["creatorName"], "Amina W.")
+        self.assertEqual(data["creatorBio"], "Writes about power and culture.")
+        SiteSettings.load().refresh_from_db()
+        self.assertEqual(SiteSettings.load().creator_name, "Amina W.")
 
     def test_studio_settings_are_owner_only(self):
         url = "/api/v1/studio/settings/"

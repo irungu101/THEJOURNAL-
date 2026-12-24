@@ -19,51 +19,84 @@
   padding-inline: 32px;
 }
 
-/* Hero band: photo + readable overlay, contained by the page grid. */
+/* Hero band: full-bleed photo background with a deep-purple readability overlay. */
 .studio-hero {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-end;
   overflow: hidden;
-  min-height: clamp(230px, 26vw, 340px);
+  min-height: 300px;
+  aspect-ratio: 16 / 7;
   margin: 0;
   border-radius: 20px;
   background-color: #2a1745;
-  background-image: linear-gradient(125deg, #3a1f63 0%, #6d4aa6 55%, #b79ae0 100%);
-  box-shadow: 0 16px 40px rgb(48 22 72 / 18%);
+  box-shadow: 0 18px 44px rgb(48 22 72 / 20%);
   color: #fff;
 }
 
-.studio-hero-image {
+.studio-hero-photo {
   position: absolute;
+  z-index: 0;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 28%;
+  background-position: 70% 25%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  transform-origin: center;
+  animation: studio-banner-zoom 1.2s ease-out both;
 }
 
+/* Faint overall deep-purple multiply tint calms the busy backdrop lettering. */
+.studio-hero-tint {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgb(36 14 64 / 34%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* Strong on the left where the text sits, clear on the right for her face. */
 .studio-hero-overlay {
   position: absolute;
+  z-index: 2;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(16, 7, 32, 0.94) 0%, rgba(16, 7, 32, 0.78) 46%, rgba(16, 7, 32, 0.34) 84%, rgba(16, 7, 32, 0.26) 100%),
-    linear-gradient(0deg, rgba(16, 7, 32, 0.58) 0%, transparent 48%);
+  background: linear-gradient(
+    90deg,
+    rgb(22 8 40 / 92%) 0%,
+    rgb(22 8 40 / 84%) 45%,
+    rgb(22 8 40 / 66%) 62%,
+    rgb(22 8 40 / 28%) 78%,
+    rgb(22 8 40 / 0%) 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes studio-banner-zoom {
+  from {
+    transform: scale(1.04);
+  }
+
+  to {
+    transform: scale(1);
+  }
 }
 
 .studio-hero-content {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 100%;
-  padding: clamp(20px, 3vw, 36px) clamp(20px, 4vw, 40px);
+  width: 58%;
+  max-width: 100%;
+  padding: clamp(22px, 3vw, 38px) clamp(22px, 4vw, 44px);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 45%);
 }
 
 .studio-hero-eyebrow {
   margin: 0;
-  color: #efe6ff;
+  color: #f3ebff;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -82,7 +115,7 @@
 
 .studio-hero-summary {
   margin: 0;
-  color: #f7f1ff;
+  color: #f8f4ff;
   font-size: 0.95rem;
   line-height: 1.5;
 }
@@ -100,12 +133,14 @@
   align-items: center;
   justify-content: center;
   padding: 0 1.15rem;
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgb(255 255 255 / 75%);
   border-radius: 999px;
+  background: rgb(20 7 34 / 78%);
   color: #fff;
   font-size: 0.88rem;
   font-weight: 650;
   text-decoration: none;
+  text-shadow: none;
 }
 
 .studio-hero-button.is-primary {
@@ -121,7 +156,7 @@
 }
 
 .studio-hero-button:not(.is-primary):hover {
-  background: rgb(255 255 255 / 16%);
+  background: rgb(20 7 34 / 92%);
 }
 
 .studio-hero-button:focus-visible {
@@ -511,6 +546,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .studio-hero-photo {
+    animation: none;
+  }
+}
+
 @media (max-width: 600px) {
   .studio-content:has(.studio-dashboard-page) {
     padding: 16px 0 32px;
@@ -526,14 +567,31 @@
   }
 
   .studio-hero {
-    min-height: 220px;
+    min-height: 240px;
+    aspect-ratio: auto;
     border-radius: 16px;
   }
 
+  .studio-hero-photo {
+    background-position: 70% 32%;
+  }
+
+  .studio-hero-content {
+    width: 100%;
+    padding: 20px;
+  }
+
+  /* On phones the overlay runs top to bottom: text on top, her face at the bottom. */
   .studio-hero-overlay {
-    background:
-      linear-gradient(180deg, rgba(16, 7, 32, 0.3) 0%, rgba(16, 7, 32, 0.78) 62%, rgba(16, 7, 32, 0.92) 100%),
-      linear-gradient(90deg, rgba(16, 7, 32, 0.7) 0%, transparent 100%);
+    background: linear-gradient(
+      180deg,
+      rgb(22 8 40 / 94%) 0%,
+      rgb(22 8 40 / 90%) 45%,
+      rgb(22 8 40 / 82%) 75%,
+      rgb(22 8 40 / 62%) 90%,
+      rgb(22 8 40 / 28%) 97%,
+      rgb(22 8 40 / 12%) 100%
+    );
   }
 
   .studio-dashboard-panel,

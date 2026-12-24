@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
@@ -11,6 +13,7 @@ import HomePage from './HomePage'
 
 const mocks = vi.hoisted(() => ({
   useArticles: vi.fn(),
+  useCategories: vi.fn(),
   usePublicEvents: vi.fn(),
   usePublicMembershipPlans: vi.fn(),
   refetch: vi.fn(),
@@ -18,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../features/articles/articleQueries', () => ({
   useArticles: mocks.useArticles,
+  useCategories: mocks.useCategories,
 }))
 
 vi.mock('../features/events/eventQueries', () => ({
@@ -86,9 +90,11 @@ function renderHomePage(
 describe('HomePage', () => {
   beforeEach(() => {
     mocks.useArticles.mockReset()
+    mocks.useCategories.mockReset()
     mocks.usePublicEvents.mockReset()
     mocks.usePublicMembershipPlans.mockReset()
     mocks.refetch.mockReset()
+    mocks.useCategories.mockReturnValue({ data: [] })
     mocks.usePublicEvents.mockReturnValue({ data: { results: [] }, isError: false })
     mocks.usePublicMembershipPlans.mockReturnValue({ data: [], isError: false })
   })
@@ -329,5 +335,199 @@ describe('HomePage', () => {
     expect(screen.getByText(/No stories have been published yet/)).toBeInTheDocument()
     expect(screen.queryByTestId('featured-article')).not.toBeInTheDocument()
     expect(screen.queryByTestId('article-card')).not.toBeInTheDocument()
+    expect(screen.queryByText('Latest essay')).not.toBeInTheDocument()
+  })
+
+  it('marks the arch, giant word and badge as decorative', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    renderHomePage()
+
+    const giant = screen.getByText('THE JOURNAL')
+    expect(giant).toHaveAttribute('aria-hidden', 'true')
+    const arch = document.querySelector('.lp-arch')
+    expect(arch).toHaveAttribute('aria-hidden', 'true')
+    const badge = document.querySelector('.lp-badge')
+    expect(badge).toHaveAttribute('aria-hidden', 'true')
+    expect(badge?.querySelector('textPath')?.textContent).toContain('READ')
+    expect(document.querySelector('.lp-underline')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('shows the real newest published article in the Latest essay card', () => {
+    mocks.useArticles.mockReturnValue({
+      data: {
+        results: [
+          apiArticle(9, 'newest-essay', 'The Newest Essay', true),
+          apiArticle(8, 'older-essay', 'An Older Essay'),
+        ],
+      },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    renderHomePage()
+
+    const card = screen.getByRole('link', { name: /Latest essay.*The Newest Essay/i })
+    expect(card).toHaveAttribute('href', '/articles/newest-essay')
+    expect(card).toHaveTextContent('Culture')
+    expect(card.querySelector('img.lp-essay-thumb')).toHaveAttribute('alt', '')
+  })
+
+  it('builds the topic strip from real categories and hides it under three', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    mocks.useCategories.mockReturnValue({
+      data: [
+        { id: 1, name: 'Culture', slug: 'culture', description: '' },
+        { id: 2, name: 'Politics', slug: 'politics', description: '' },
+      ],
+    })
+    const { rerender } = renderHomePage()
+    expect(document.querySelector('.lp-topics')).toBeNull()
+
+    mocks.useCategories.mockReturnValue({
+      data: [
+        { id: 1, name: 'Culture', slug: 'culture', description: '' },
+        { id: 2, name: 'Politics', slug: 'politics', description: '' },
+        { id: 3, name: 'Ideas', slug: 'ideas', description: '' },
+      ],
+    })
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider value={defaultSiteSettings}>
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    const strip = document.querySelector('.lp-topics')
+    expect(strip).not.toBeNull()
+    expect(strip).toHaveTextContent('Culture')
+    expect(strip).toHaveTextContent('Politics')
+    expect(strip).toHaveTextContent('Ideas')
+  })
+
+  it('shows the community chip and teaser only when the community is enabled', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    const { rerender } = renderHomePage()
+    expect(document.querySelector('.lp-chip')).toHaveTextContent('Members-only community')
+    expect(document.querySelector('.landing-community')).not.toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider
+          value={{ ...defaultSiteSettings, communityEnabled: false }}
+        >
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(document.querySelector('.lp-chip')).toBeNull()
+    expect(document.querySelector('.landing-community')).toBeNull()
+  })
+
+  it('hides the Meet the writer band when name or bio is empty and shows it when both are filled', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    const { rerender } = renderHomePage()
+    expect(document.querySelector('.lp-writer')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider
+          value={{ ...defaultSiteSettings, creatorName: 'Amina W.' }}
+        >
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(document.querySelector('.lp-writer')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SiteSettingsContext.Provider
+          value={{
+            ...defaultSiteSettings,
+            creatorName: 'Amina W.',
+            creatorBio: 'Writes about power, culture and the lives we share.',
+          }}
+        >
+          <HomePage />
+        </SiteSettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    const band = document.querySelector('.lp-writer')
+    expect(band).not.toBeNull()
+    expect(screen.getByRole('heading', { name: 'Amina W.' })).toBeInTheDocument()
+    expect(band).toHaveTextContent('Writes about power, culture and the lives we share.')
+    expect(screen.getByRole('link', { name: 'About the writer' })).toHaveAttribute('href', '/about')
+    const portrait = screen.getByAltText('Portrait of Amina W.')
+    expect(portrait).toHaveAttribute('src', '/images/owner-studio-cutout.webp')
+    expect(portrait).toHaveAttribute('width', '592')
+    expect(portrait).toHaveAttribute('height', '1102')
+  })
+
+  it('shows no shop or cart content when the shop is disabled', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    renderHomePage(undefined, { ...defaultSiteSettings, shopEnabled: false })
+    expect(screen.queryByText('Shop')).toBeNull()
+    expect(document.querySelector('a[href="/products"]')).toBeNull()
+    expect(document.querySelector('a[href="/cart"]')).toBeNull()
+  })
+})
+
+describe('Landing hero motion rules', () => {
+  const css = readFileSync(resolve(__dirname, 'LandingHero.css'), 'utf8')
+
+  it('turns every animation off for reduced motion, including the marquee', () => {
+    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/)
+    expect(reduced).not.toBeNull()
+    expect(reduced?.[0]).toContain('.lp-marquee-track')
+    expect(reduced?.[0]).toMatch(/animation:\s*none/)
+    expect(reduced?.[0]).toContain('.lp-fade')
+    expect(reduced?.[0]).toContain('.lp-badge')
+    expect(reduced?.[0]).toContain('.lp-essay-card')
+  })
+
+  it('pauses the marquee on hover and focus and uses the brand tokens', () => {
+    expect(css).toMatch(/\.lp-marquee:hover \.lp-marquee-track[^{]*\{[^}]*animation-play-state:\s*paused/)
+    expect(css).toMatch(/\.lp-marquee:focus-within \.lp-marquee-track/)
+    expect(css).toContain('feTurbulence')
+    expect(css).toMatch(/text-stroke|text-stroke:/)
+    expect(css).toContain('var(--color-accent-text)')
+    expect(css).toContain('[data-theme=\'dark\']')
   })
 })

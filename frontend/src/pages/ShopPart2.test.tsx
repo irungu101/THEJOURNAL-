@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../features/articles/articleQueries', () => ({
   useArticles: mocks.useArticles,
+  useCategories: () => ({ data: [] }),
 }))
 vi.mock('../features/promotions/promotionQueries', () => ({
   usePublicPromotions: mocks.usePublicPromotions,
