@@ -20,6 +20,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
+import { communityApi } from '../features/community/communityApi'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
 import './StudioLayout.css'
@@ -67,8 +68,40 @@ function StudioLayout() {
   const location = useLocation()
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const [communityUnread, setCommunityUnread] = useState(0)
   const stripRef = useRef<HTMLElement>(null)
   const stripItemsRef = useRef<Map<string, HTMLAnchorElement>>(new Map())
+  const canManageCommunity = Boolean(
+    user && (user.isPublicationManager || user.isPlatformOwner || user.isPrimaryOwner),
+  )
+
+  // Combined unread badge for the Community sidebar link: channel and inbox unread messages.
+  useEffect(() => {
+    if (!canManageCommunity) return
+    let cancelled = false
+    async function loadUnread() {
+      if (document.hidden) return
+      try {
+        const [inbox, channels] = await Promise.all([
+          communityApi.getOwnerInbox(),
+          communityApi.getChannels(),
+        ])
+        if (cancelled) return
+        const total =
+          inbox.reduce((sum, item) => sum + item.unreadCount, 0) +
+          channels.reduce((sum, channel) => sum + channel.unreadCount, 0)
+        setCommunityUnread(total)
+      } catch {
+        // A failed badge refresh stays quiet; the next poll retries.
+      }
+    }
+    void loadUnread()
+    const timer = window.setInterval(() => void loadUnread(), 15000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [canManageCommunity])
 
   useEffect(() => {
     return installIdlePrefetch([
@@ -157,6 +190,14 @@ function StudioLayout() {
             >
               <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
               <span>{label}</span>
+              {path === '/studio/community' && communityUnread > 0 && (
+                <span
+                  aria-label={`${communityUnread} unread community messages`}
+                  className="studio-nav-badge"
+                >
+                  {communityUnread > 99 ? '99+' : communityUnread}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

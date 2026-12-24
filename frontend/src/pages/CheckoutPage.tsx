@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -8,6 +8,7 @@ import {
   FormSection,
   Input,
   RadioCards,
+  Select,
   Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
@@ -37,6 +38,8 @@ function CheckoutPage() {
   const [address, setAddress] = useState('')
   const [city, setCity] = useState('')
   const [region, setRegion] = useState('')
+  const [pickupPointId, setPickupPointId] = useState<number | null>(null)
+  const [deliveryAreaId, setDeliveryAreaId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -49,6 +52,17 @@ function CheckoutPage() {
         if (!active) return
         setSettings(value)
         if (!value.delivery_enabled) setMethod('COLLECTION')
+        const points = value.pickup_points ?? []
+        const firstEligible = points.find((point) =>
+          items.every(
+            (item) =>
+              point.product_ids.length === 0 ||
+              point.product_ids.includes(item.productId),
+          ),
+        )
+        if (firstEligible) setPickupPointId(firstEligible.id)
+        const areas = value.delivery_areas ?? []
+        if (areas.length > 0) setDeliveryAreaId(areas[0].id)
       })
       .catch(() => {
         if (active) setSettings(null)
@@ -56,11 +70,33 @@ function CheckoutPage() {
     return () => {
       active = false
     }
+    // Only load once; the cart does not change while checkout is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const pickupPoints = useMemo(
+    () => (settings?.pickup_points ?? []).filter((point) => point.is_active),
+    [settings],
+  )
+  const deliveryAreas = useMemo(
+    () => (settings?.delivery_areas ?? []).filter((area) => area.is_active),
+    [settings],
+  )
+  const pointAllowed = (productIds: number[]) =>
+    items.every(
+      (item) => productIds.length === 0 || productIds.includes(item.productId),
+    )
+  const selectedPoint = pickupPoints.find((point) => point.id === pickupPointId)
+  const selectedArea = deliveryAreas.find((area) => area.id === deliveryAreaId)
+  const selectedPointBlocked = Boolean(
+    selectedPoint && !pointAllowed(selectedPoint.product_ids),
+  )
 
   const deliveryFee =
     method === 'DELIVERY' && settings?.delivery_enabled
-      ? Number(settings.delivery_fee) || 0
+      ? deliveryAreas.length > 0
+        ? Number(selectedArea?.fee) || 0
+        : Number(settings.delivery_fee) || 0
       : 0
   const total = subtotal + deliveryFee
   const deliveryAvailable = Boolean(settings?.delivery_enabled)
@@ -80,6 +116,16 @@ function CheckoutPage() {
     }
     if (method === 'DELIVERY' && !deliveryAvailable) {
       errors.method = 'Delivery is not available. Choose pick up instead.'
+    }
+    if (method === 'COLLECTION' && pickupPoints.length > 0) {
+      if (!selectedPoint) errors.pickupPoint = 'Choose a pickup point.'
+      else if (selectedPointBlocked) {
+        errors.pickupPoint =
+          'This pickup point does not have every item in your cart. Choose another point.'
+      }
+    }
+    if (method === 'DELIVERY' && deliveryAreas.length > 0 && !selectedArea) {
+      errors.deliveryArea = 'Choose a delivery area.'
     }
     if (items.length === 0) errors.items = 'Your cart is empty.'
     setFieldErrors(errors)
@@ -103,6 +149,12 @@ function CheckoutPage() {
           address: address.trim(),
           city: city.trim(),
           region: region.trim(),
+          ...(method === 'COLLECTION' && selectedPoint
+            ? { pickup_point_id: selectedPoint.id }
+            : {}),
+          ...(method === 'DELIVERY' && selectedArea
+            ? { delivery_area_id: selectedArea.id }
+            : {}),
         },
         fulfilment_method: method,
       })
@@ -140,6 +192,11 @@ function CheckoutPage() {
       </main>
     )
   }
+
+  const deliveryLabel =
+    deliveryAreas.length > 0 && selectedArea
+      ? `Delivery · ${formatKes(selectedArea.fee)}`
+      : `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`
 
   return (
     <main className="shop-page checkout-page">
@@ -207,14 +264,16 @@ function CheckoutPage() {
                   value: 'COLLECTION',
                   label: 'Pick up',
                   description:
-                    settings?.collection_address ||
-                    'Collection point details are shown after payment.',
+                    pickupPoints.length > 0
+                      ? 'Choose a pickup point below.'
+                      : settings?.collection_address ||
+                        'Collection point details are shown after payment.',
                 },
                 ...(deliveryAvailable
                   ? [
                       {
                         value: 'DELIVERY' as Fulfilment,
-                        label: `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`,
+                        label: deliveryLabel,
                         description: 'We will contact you to arrange delivery.',
                       },
                     ]
@@ -222,43 +281,128 @@ function CheckoutPage() {
               ]}
               value={method}
             />
-            {method === 'COLLECTION' && settings?.collection_hours && (
-              <p className="cart-summary-note">
-                Pick up hours: {settings.collection_hours}
-              </p>
+
+            {method === 'COLLECTION' && pickupPoints.length > 0 && (
+              <fieldset className="shop-pickup-fieldset">
+                <legend>Choose a pickup point</legend>
+                {fieldErrors.pickupPoint && (
+                  <p className="shop-error" role="alert">
+                    {fieldErrors.pickupPoint}
+                  </p>
+                )}
+                <ul className="studio-shop-pickup-point-list">
+                  {pickupPoints.map((point) => {
+                    const allowed = pointAllowed(point.product_ids)
+                    const selected = point.id === pickupPointId
+                    return (
+                      <li key={point.id}>
+                        <label
+                          className={`studio-shop-pickup-option${selected ? ' is-selected' : ''}${allowed ? '' : ' is-blocked'}`}
+                        >
+                          <input
+                            checked={selected}
+                            disabled={!allowed}
+                            name="pickup_point"
+                            onChange={() => setPickupPointId(point.id)}
+                            type="radio"
+                            value={point.id}
+                          />
+                          <span>
+                            <strong>{point.name}</strong>
+                            <small>{point.address}</small>
+                            {point.hours && <small>Hours: {point.hours}</small>}
+                            {point.notes && <small>{point.notes}</small>}
+                            {!allowed && (
+                              <small>Not all items in your cart are available here.</small>
+                            )}
+                          </span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </fieldset>
             )}
+
+            {method === 'COLLECTION' &&
+              pickupPoints.length === 0 &&
+              settings?.collection_hours && (
+                <p className="cart-summary-note">
+                  Pick up hours: {settings.collection_hours}
+                </p>
+              )}
+
+            {method === 'DELIVERY' && deliveryAvailable && (
+              <div className="checkout-fields">
+                {deliveryAreas.length > 0 && (
+                  <FormField
+                    error={fieldErrors.deliveryArea}
+                    hint="The delivery fee depends on your area."
+                    label="Delivery area"
+                    required
+                  >
+                    <Select
+                      aria-label="Delivery area"
+                      onChange={(event) =>
+                        setDeliveryAreaId(event.target.value ? Number(event.target.value) : null)
+                      }
+                      value={deliveryAreaId ?? ''}
+                    >
+                      <option value="">Choose a delivery area</option>
+                      {deliveryAreas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {area.name} · {formatKes(area.fee)}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                )}
+                <FormField label="Delivery address">
+                  <Input
+                    autoComplete="street-address"
+                    onChange={(event) => setAddress(event.target.value)}
+                    type="text"
+                    value={address}
+                  />
+                </FormField>
+                <FormField label="Town or area">
+                  <Input
+                    autoComplete="address-level2"
+                    onChange={(event) => setCity(event.target.value)}
+                    type="text"
+                    value={city}
+                  />
+                </FormField>
+                <FormField hint="Optional." label="Region or county">
+                  <Input
+                    autoComplete="address-level1"
+                    onChange={(event) => setRegion(event.target.value)}
+                    type="text"
+                    value={region}
+                  />
+                </FormField>
+              </div>
+            )}
+
             <div className="checkout-fields">
-              <FormField hint="Optional." label="Address or delivery address">
-                <Input
-                  autoComplete="street-address"
-                  onChange={(event) => setAddress(event.target.value)}
-                  type="text"
-                  value={address}
-                />
-              </FormField>
-              <FormField hint="Optional." label="Town or area">
-                <Input
-                  autoComplete="address-level2"
-                  onChange={(event) => setCity(event.target.value)}
-                  type="text"
-                  value={city}
-                />
-              </FormField>
-              <FormField hint="Optional." label="Region or county">
-                <Input
-                  autoComplete="address-level1"
-                  onChange={(event) => setRegion(event.target.value)}
-                  type="text"
-                  value={region}
-                />
-              </FormField>
-              <FormField hint="Optional." label="Delivery notes or order note">
-                <Textarea
-                  onChange={(event) => setNote(event.target.value)}
-                  rows={3}
-                  value={note}
-                />
-              </FormField>
+              {method === 'COLLECTION' && (
+                <FormField hint="Optional." label="Order note">
+                  <Textarea
+                    onChange={(event) => setNote(event.target.value)}
+                    rows={2}
+                    value={note}
+                  />
+                </FormField>
+              )}
+              {method === 'DELIVERY' && (
+                <FormField hint="Optional." label="Delivery notes or order note">
+                  <Textarea
+                    onChange={(event) => setNote(event.target.value)}
+                    rows={3}
+                    value={note}
+                  />
+                </FormField>
+              )}
             </div>
           </FormSection>
 
@@ -307,10 +451,18 @@ function CheckoutPage() {
             <span>Total</span>
             <strong>{formatKes(total)}</strong>
           </p>
-          {settings?.collection_hours && method === 'COLLECTION' && (
+          {settings?.collection_hours && method === 'COLLECTION' && pickupPoints.length === 0 && (
             <p className="cart-summary-note">
               Collection hours: {settings.collection_hours}
             </p>
+          )}
+          {method === 'COLLECTION' && selectedPoint && (
+            <p className="cart-summary-note">
+              Pick up at {selectedPoint.name} · {selectedPoint.address}
+            </p>
+          )}
+          {method === 'DELIVERY' && selectedArea && (
+            <p className="cart-summary-note">Delivery to {selectedArea.name}</p>
           )}
         </aside>
       </div>

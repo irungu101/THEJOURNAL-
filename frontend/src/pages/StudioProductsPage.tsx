@@ -31,7 +31,9 @@ import type {
   ProductStatus,
   ProductType,
 } from '../features/products/productTypes'
+import { StudioShopTabs } from '../features/cart/StudioShopTabs'
 import './StudioProducts.css'
+import './StudioShop.css'
 
 const pageSize = 12
 
@@ -65,6 +67,7 @@ function StudioProductsPage() {
   const [page, setPage] = useState(1)
   const [actionError, setActionError] = useState('')
   const [pendingProductId, setPendingProductId] = useState<number | null>(null)
+  const [stockDrafts, setStockDrafts] = useState<Record<number, string>>({})
   const updateProduct = useUpdateProduct()
 
   const filters = useMemo(
@@ -137,6 +140,8 @@ function StudioProductsPage() {
           Create product
         </Link>
       </header>
+
+      <StudioShopTabs />
 
       <div
         aria-label="Product filters"
@@ -337,6 +342,52 @@ function StudioProductsPage() {
                       aria-label={`${product.name} actions`}
                       className="studio-product-actions"
                     >
+                      {product.productType !== 'DIGITAL' && (
+                        <span className="studio-shop-quick-stock">
+                          <label htmlFor={`stock-${product.id}`}>Stock</label>
+                          <input
+                            aria-label={`Stock for ${product.name}`}
+                            id={`stock-${product.id}`}
+                            inputMode="numeric"
+                            onChange={(event) =>
+                              setStockDrafts((current) => ({
+                                ...current,
+                                [product.id]: event.target.value,
+                              }))
+                            }
+                            placeholder="—"
+                            type="number"
+                            value={
+                              stockDrafts[product.id] ??
+                              (product.stockQuantity === null ||
+                              product.stockQuantity === undefined
+                                ? ''
+                                : String(product.stockQuantity))
+                            }
+                          />
+                          <button
+                            className="studio-secondary-action"
+                            disabled={
+                              isPending ||
+                              stockDrafts[product.id] === undefined ||
+                              !/^\d+$/.test(stockDrafts[product.id] ?? '')
+                            }
+                            onClick={() => {
+                              const next = Number(stockDrafts[product.id])
+                              void applyChange(product, { stockQuantity: next }).then(() => {
+                                setStockDrafts((current) => {
+                                  const copy = { ...current }
+                                  delete copy[product.id]
+                                  return copy
+                                })
+                              })
+                            }}
+                            type="button"
+                          >
+                            Save stock
+                          </button>
+                        </span>
+                      )}
                       <Link
                         className="studio-secondary-action"
                         to={`/studio/products/${product.id}/edit`}

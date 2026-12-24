@@ -2,6 +2,7 @@ import { ArrowLeft, CheckCircle2, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
+import { ShopStatusTracker } from '../features/cart/ShopStatusTracker'
 import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings, ShopOrder } from '../features/cart/shopApi'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -145,6 +146,8 @@ function OrderReceiptPage() {
         </p>
       )}
 
+      {order.status !== 'CANCELLED' && <ShopStatusTracker order={order} />}
+
       <section className="receipt-card">
         <h2>Items</h2>
         <ul className="receipt-items">
@@ -196,14 +199,18 @@ function OrderReceiptPage() {
           )}
           {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
           <p>Show this code or your order number at pickup.</p>
-          {settings?.collection_address && (
+          <p>
+            <strong>Pickup point:</strong> {order.pickup_point_name || 'Pickup point'}
+          </p>
+          {(order.pickup_point_address || settings?.collection_address) && (
             <p>
-              <strong>Address:</strong> {settings.collection_address}
+              <strong>Address:</strong>{' '}
+              {order.pickup_point_address || settings?.collection_address}
             </p>
           )}
-          {settings?.collection_hours && (
+          {(order.pickup_point_hours || settings?.collection_hours) && (
             <p>
-              <strong>Hours:</strong> {settings.collection_hours}
+              <strong>Hours:</strong> {order.pickup_point_hours || settings?.collection_hours}
             </p>
           )}
           {settings?.instructions && <p>{settings.instructions}</p>}
@@ -211,6 +218,12 @@ function OrderReceiptPage() {
       ) : (
         <section className="receipt-card">
           <h2>Delivery</h2>
+          {order.delivery_area_name && (
+            <p>
+              <strong>Area:</strong> {order.delivery_area_name}
+              {order.delivery_area_fee ? ` · ${formatKes(order.delivery_area_fee)}` : ''}
+            </p>
+          )}
           <p>
             {[order.delivery_address, order.delivery_city, order.delivery_region]
               .filter(Boolean)

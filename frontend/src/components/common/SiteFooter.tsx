@@ -53,10 +53,13 @@ function SiteFooter() {
         <div className="footer-bottom">
           <span>© {copyrightYear} The Journal.</span>
           <div className="footer-legal">
+            <Link to="/about">About</Link>
+            <Link to="/offers">Offers</Link>
             <Link to="/privacy-policy">Privacy policy</Link>
             <Link to="/terms-of-service">Terms of service</Link>
-            <Link to="/refund-policy">Purchase policy</Link>
+            <Link to="/refund-policy">Refund policy</Link>
             <Link to="/community-guidelines">Community guidelines</Link>
+            <a href="mailto:hello@thejournal.co.ke">Contact</a>
           </div>
         </div>
       </div>

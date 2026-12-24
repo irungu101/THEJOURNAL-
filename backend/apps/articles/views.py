@@ -94,6 +94,14 @@ class ArticleListView(ListAPIView):
         if category_slug:
             queryset = queryset.filter(category__slug=category_slug)
 
+        access = (self.request.query_params.get("access") or "").strip().lower()
+        if access == "paid":
+            queryset = queryset.exclude(access_type=Article.AccessType.FREE)
+        elif access == "free":
+            queryset = queryset.filter(access_type=Article.AccessType.FREE)
+        elif access:
+            raise serializers.ValidationError({"access": "Choose free or paid."})
+
         featured = self.request.query_params.get("featured", "").strip().lower()
         if featured:
             if featured in ("true", "1"):

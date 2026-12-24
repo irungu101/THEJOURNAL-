@@ -318,6 +318,9 @@ class ArticleSeoAndLeakTests(TestCase):
     def test_paid_body_never_leaks_in_list_search_sitemap_or_unentitled_detail(self):
         listing = self.client.get(reverse("articles:article-list"))
         self.assertNotContains(listing, "TOP-SECRET-PAID-BODY-TOKEN")
+        preview = listing.json()["results"][0].get("preview_text", "")
+        self.assertIn("Public preview text", preview)
+        self.assertNotIn("TOP-SECRET-PAID-BODY-TOKEN", preview)
         search = self.client.get(reverse("articles:article-list"), {"search": "TOP-SECRET"})
         self.assertEqual(search.json()["count"], 0)
         sitemap = self.client.get("/sitemap.xml")

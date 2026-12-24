@@ -1,4 +1,4 @@
-import { ApiError, getJson, postJson } from './apiClient'
+import { ApiError, getJson, patchJson, postJson } from './apiClient'
 import type {
   AuthApi,
   LoginCredentials,
@@ -134,6 +134,25 @@ export const authApi: AuthApi = {
     const response = await postJson<UserResponse>('/auth/username/', { username })
     return toReaderProfile(response.user)
   },
+}
+
+export async function updateDisplayName(displayName: string): Promise<ReaderProfile> {
+  const response = await patchJson<UserResponse>('/auth/me/', {
+    display_name: displayName,
+  })
+  return toReaderProfile(response.user)
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmation: string,
+): Promise<{ detail: string }> {
+  return postJson<{ detail: string }>('/auth/password/change/', {
+    current_password: currentPassword,
+    new_password: newPassword,
+    new_password_confirmation: confirmation,
+  })
 }
 
 export async function checkUsernameAvailability(

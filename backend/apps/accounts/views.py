@@ -2,7 +2,7 @@ import logging
 import smtplib
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth import password_validation
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
@@ -327,6 +327,57 @@ class CurrentUserView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         return Response({"user": UserProfileSerializer(request.user).data})
+
+    def patch(self, request):
+        if not request.user.is_authenticated:
+            return Response(
+                {"detail": "Authentication credentials were not provided."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        if set(request.data) - {"display_name"}:
+            return Response(
+                {"detail": "Only your display name can be changed here."}, status=400
+            )
+        display_name = str(request.data.get("display_name", "")).strip()
+        if not display_name:
+            return Response({"display_name": "Enter your name."}, status=400)
+        if len(display_name) > 150:
+            return Response(
+                {"display_name": "Keep your name under 150 characters."}, status=400
+            )
+        user = request.user
+        user.display_name = display_name
+        user.save(update_fields=("display_name", "updated_at"))
+        return Response({"user": UserProfileSerializer(user).data})
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_sensitive"
+
+    def post(self, request):
+        current_password = str(request.data.get("current_password", ""))
+        new_password = str(request.data.get("new_password", ""))
+        confirmation = str(request.data.get("new_password_confirmation", ""))
+        user = request.user
+        if not user.check_password(current_password):
+            return Response(
+                {"current_password": "That current password is not correct."}, status=400
+            )
+        if new_password != confirmation:
+            return Response(
+                {"new_password_confirmation": "The two new passwords do not match."},
+                status=400,
+            )
+        try:
+            password_validation.validate_password(new_password, user=user)
+        except ValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=400)
+        user.set_password(new_password)
+        user.save(update_fields=("password", "updated_at"))
+        update_session_auth_hash(request, user)
+        return Response({"detail": "Your password has been updated."})
 
 
 class PublicationManagerListCreateView(APIView):

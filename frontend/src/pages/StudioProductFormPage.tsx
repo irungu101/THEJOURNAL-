@@ -13,13 +13,15 @@ import {
   Star,
   Undo2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { formatMoney } from '../lib/money'
 import { editorialPhotos } from '../features/articles/photos'
+import { shopApi } from '../features/cart/shopApi'
+import type { PickupPoint } from '../features/cart/shopApi'
 import {
   useCreateProduct,
   useCreatorProduct,
@@ -34,6 +36,22 @@ import type {
 } from '../features/products/productTypes'
 import './StudioProducts.css'
 
+interface VariantDraft {
+  key: string
+  name: string
+  value: string
+  sku: string
+  priceDiff: string
+  stockQuantity: string
+  isActive: boolean
+}
+
+let variantKeySeed = 0
+function nextVariantKey() {
+  variantKeySeed += 1
+  return `option-${variantKeySeed}`
+}
+
 interface ProductFormValues {
   name: string
   slug: string
@@ -47,6 +65,9 @@ interface ProductFormValues {
   sku: string
   availability: ProductAvailability
   isFeatured: boolean
+  salePrice: string
+  pickupPointIds: number[]
+  variants: VariantDraft[]
 }
 
 const typeLabels: Record<ProductType, string> = {
@@ -94,6 +115,23 @@ function initialValues(product?: CreatorProduct): ProductFormValues {
     sku: product?.sku ?? '',
     availability: product?.availability ?? 'AVAILABLE',
     isFeatured: product?.isFeatured ?? false,
+    salePrice: product?.salePrice ?? '',
+    pickupPointIds: product?.pickupPointIds ?? [],
+    variants: (product?.variants ?? []).map((variant) => ({
+      key: nextVariantKey(),
+      name: variant.name,
+      value: variant.value,
+      sku: variant.sku,
+      priceDiff:
+        variant.priceOverride !== null && variant.priceOverride !== undefined
+          ? String(Number(variant.priceOverride) - Number(product?.price ?? 0))
+          : '',
+      stockQuantity:
+        variant.stockQuantity !== null && variant.stockQuantity !== undefined
+          ? String(variant.stockQuantity)
+          : '',
+      isActive: variant.isActive,
+    })),
   }
 }
 
@@ -167,6 +205,20 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
+  const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([])
+
+  useEffect(() => {
+    let active = true
+    shopApi
+      .getPickupPoints()
+      .then((points) => {
+        if (active) setPickupPoints(points.filter((point) => point.is_active))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   const title = product ? 'Edit product' : 'Create product'
   const status = product?.status
@@ -182,6 +234,46 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       delete next[key]
       return next
     })
+  }
+
+  function addVariant() {
+    setErrors((current) => {
+      if (!current.variants) return current
+      const next = { ...current }
+      delete next.variants
+      return next
+    })
+    setValues((current) => ({
+      ...current,
+      variants: [
+        ...current.variants,
+        {
+          key: nextVariantKey(),
+          name: current.variants.length > 0 ? current.variants[0].name : '',
+          value: '',
+          sku: '',
+          priceDiff: '',
+          stockQuantity: '',
+          isActive: true,
+        },
+      ],
+    }))
+  }
+
+  function updateVariant(key: string, field: 'name' | 'value' | 'sku' | 'priceDiff' | 'stockQuantity', value: string) {
+    setValues((current) => ({
+      ...current,
+      variants: current.variants.map((row) =>
+        row.key === key ? { ...row, [field]: value } : row,
+      ),
+    }))
+  }
+
+  function removeVariant(key: string) {
+    setValues((current) => ({
+      ...current,
+      variants: current.variants.filter((row) => row.key !== key),
+    }))
   }
 
   const previewDescription = useMemo(
@@ -202,6 +294,15 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
     ) {
       nextErrors.price = 'Enter a price of zero or more.'
     }
+    let salePrice: string | null = null
+    if (values.salePrice.trim()) {
+      const parsedSale = Number(values.salePrice)
+      if (!Number.isFinite(parsedSale) || parsedSale < 0) {
+        nextErrors.salePrice = 'Enter a sale price of zero or more, or leave it empty.'
+      } else {
+        salePrice = parsedSale.toFixed(2)
+      }
+    }
     const normalizedCurrency = values.currency.trim().toUpperCase()
     if (!/^[A-Za-z]{3}$/.test(normalizedCurrency)) {
       nextErrors.currency = 'Enter a three-letter currency code.'
@@ -214,6 +315,54 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       } else {
         stockQuantity = parsedStock
       }
+    }
+    const variants = values.variants
+      .filter(
+        (row) =>
+          row.name.trim() || row.value.trim() || row.stockQuantity.trim() || row.priceDiff.trim(),
+      )
+      .map((row) => {
+        const optionName = row.name.trim()
+        const optionValue = row.value.trim()
+        if (!optionName || !optionValue) {
+          nextErrors.variants = 'Each option needs a name, such as Size, and a value, such as M.'
+          return null
+        }
+        let stock: number | null = null
+        if (row.stockQuantity.trim()) {
+          const parsed = Number(row.stockQuantity)
+          if (!Number.isSafeInteger(parsed) || parsed < 0) {
+            nextErrors.variants = 'Option stock must be a whole number of zero or more.'
+            return null
+          }
+          stock = parsed
+        }
+        let override: string | null = null
+        if (row.priceDiff.trim()) {
+          const diff = Number(row.priceDiff)
+          if (!Number.isFinite(diff)) {
+            nextErrors.variants = 'Option price difference must be a number.'
+            return null
+          }
+          const finalPrice = numericPrice + diff
+          if (finalPrice < 0) {
+            nextErrors.variants = 'Option price cannot be less than zero.'
+            return null
+          }
+          override = finalPrice.toFixed(2)
+        }
+        return {
+          name: optionName,
+          value: optionValue,
+          sku: row.sku.trim(),
+          priceOverride: override,
+          stockQuantity: stock,
+          isActive: row.isActive,
+        }
+      })
+    if (nextErrors.variants) {
+      setErrors(nextErrors)
+      return null
     }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return null
@@ -232,6 +381,11 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       availability: values.availability,
       status: product?.status ?? 'DRAFT',
       isFeatured: values.isFeatured,
+      ...(salePrice !== null ? { salePrice } : {}),
+      ...(pickupPoints.length > 1 ? { pickupPointIds: values.pickupPointIds } : {}),
+      ...(variants.length > 0 || (product?.variants?.length ?? 0) > 0
+        ? { variants: variants.filter((row): row is NonNullable<typeof row> => row !== null) }
+        : {}),
     }
   }
 
@@ -602,6 +756,21 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
               )}
             </label>
             <label className="studio-product-field">
+              <span>Sale price (optional)</span>
+              <input
+                aria-invalid={Boolean(errors.salePrice)}
+                inputMode="decimal"
+                onChange={(event) => setValue('salePrice', event.target.value)}
+                placeholder="Leave empty when not on sale"
+                type="text"
+                value={values.salePrice}
+              />
+              {errors.salePrice && (
+                <span className="studio-product-field-error">{errors.salePrice}</span>
+              )}
+              <small>Shown next to the normal price while the sale is on.</small>
+            </label>
+            <label className="studio-product-field">
               <span>Currency</span>
               <input
                 aria-invalid={Boolean(errors.currency)}
@@ -644,6 +813,119 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                 value={values.sku}
               />
             </label>
+            <details className="studio-product-field is-wide studio-product-options">
+              <summary>Options (optional)</summary>
+              <p className="studio-product-options-hint">
+                Add choices such as Size (S, M, L) or Colour. Buyers must pick one
+                option before they add the product to the cart. Leave stock empty
+                to use the main stock count, and leave the price difference empty
+                to use the normal price.
+              </p>
+              {errors.variants && (
+                <span className="studio-product-field-error" role="alert">
+                  {errors.variants}
+                </span>
+              )}
+              <div className="studio-product-variant-list">
+                {values.variants.map((row, index) => (
+                  <div className="studio-product-variant-row" key={row.key}>
+                    <label>
+                      <span>Option name</span>
+                      <input
+                        aria-label={`Option ${index + 1} name`}
+                        onChange={(event) => updateVariant(row.key, 'name', event.target.value)}
+                        placeholder="Size"
+                        type="text"
+                        value={row.name}
+                      />
+                    </label>
+                    <label>
+                      <span>Value</span>
+                      <input
+                        aria-label={`Option ${index + 1} value`}
+                        onChange={(event) => updateVariant(row.key, 'value', event.target.value)}
+                        placeholder="M"
+                        type="text"
+                        value={row.value}
+                      />
+                    </label>
+                    <label>
+                      <span>Stock (optional)</span>
+                      <input
+                        aria-label={`Option ${index + 1} stock`}
+                        inputMode="numeric"
+                        onChange={(event) =>
+                          updateVariant(row.key, 'stockQuantity', event.target.value)
+                        }
+                        placeholder="0"
+                        type="number"
+                        value={row.stockQuantity}
+                      />
+                    </label>
+                    <label>
+                      <span>Price difference (optional)</span>
+                      <input
+                        aria-label={`Option ${index + 1} price difference`}
+                        inputMode="decimal"
+                        onChange={(event) =>
+                          updateVariant(row.key, 'priceDiff', event.target.value)
+                        }
+                        placeholder="0"
+                        type="text"
+                        value={row.priceDiff}
+                      />
+                    </label>
+                    <button
+                      aria-label={`Remove option ${index + 1}`}
+                      className="studio-secondary-action"
+                      onClick={() => removeVariant(row.key)}
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                className="studio-secondary-action"
+                onClick={addVariant}
+                type="button"
+              >
+                <Star aria-hidden="true" size={14} /> Add option
+              </button>
+            </details>
+            {pickupPoints.length > 1 && (
+              <fieldset className="studio-product-field is-wide studio-product-pickup">
+                <legend>Available for pickup at</legend>
+                <p className="studio-product-options-hint">
+                  Tick the pickup points that can supply this product. Leave all
+                  unticked to offer it at every pickup point.
+                </p>
+                <ul>
+                  {pickupPoints.map((point) => (
+                    <li key={point.id}>
+                      <label>
+                        <input
+                          checked={values.pickupPointIds.includes(point.id)}
+                          onChange={(event) =>
+                            setValue(
+                              'pickupPointIds',
+                              event.target.checked
+                                ? [...values.pickupPointIds, point.id]
+                                : values.pickupPointIds.filter((value) => value !== point.id),
+                            )
+                          }
+                          type="checkbox"
+                        />
+                        <span>
+                          <strong>{point.name}</strong> · {point.address}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
             <label className="studio-product-field">
               <span>Availability</span>
               <select

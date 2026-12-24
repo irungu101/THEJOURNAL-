@@ -1,11 +1,11 @@
-import { LoaderCircle, RefreshCw, Search, ShoppingBag } from 'lucide-react'
+import { Check, LoaderCircle, RefreshCw, Search, ShoppingBag } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
+import { Button, FormField, Select } from '../components/ui/StudioForm'
 import { StudioShopTabs } from '../features/cart/StudioShopTabs'
 import { shopApi } from '../features/cart/shopApi'
-import type { ShopOrder } from '../features/cart/shopApi'
+import type { PickupPoint, ShopOrder, StudioShopSetup } from '../features/cart/shopApi'
 import { ApiError } from '../features/auth/apiClient'
 import { formatKes } from '../lib/money'
 import './StudioShop.css'
@@ -66,10 +66,9 @@ function StudioShopOrdersPage() {
   const [appliedSearch, setAppliedSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [collectCode, setCollectCode] = useState('')
-  const [collectMessage, setCollectMessage] = useState('')
-  const [collectError, setCollectError] = useState('')
-  const [collecting, setCollecting] = useState(false)
+  const [setup, setSetup] = useState<StudioShopSetup | null>(null)
+  const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([])
+  const [pickupPoint, setPickupPoint] = useState('')
 
   const loadOrders = useCallback(async () => {
     setLoading(true)
@@ -78,6 +77,7 @@ function StudioShopOrdersPage() {
       const data = await shopApi.getStudioOrders({
         status,
         search: appliedSearch.trim() || undefined,
+        pickupPoint: pickupPoint || undefined,
       })
       setOrders(data)
     } catch (caught) {
@@ -89,40 +89,34 @@ function StudioShopOrdersPage() {
     } finally {
       setLoading(false)
     }
-  }, [appliedSearch, status])
+  }, [appliedSearch, pickupPoint, status])
 
   useEffect(() => {
     void loadOrders()
   }, [loadOrders])
 
+  useEffect(() => {
+    let active = true
+    shopApi
+      .getStudioSetup()
+      .then((value) => {
+        if (active) setSetup(value)
+      })
+      .catch(() => undefined)
+    shopApi
+      .getPickupPoints()
+      .then((points) => {
+        if (active) setPickupPoints(points.filter((point) => point.is_active))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setAppliedSearch(search)
-  }
-
-  async function handleCollect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setCollectMessage('')
-    setCollectError('')
-    if (!collectCode.trim()) {
-      setCollectError('Enter the collection code or order number.')
-      return
-    }
-    setCollecting(true)
-    try {
-      const collected = await shopApi.collectOrder(collectCode.trim())
-      setCollectMessage(`Order ${collected.order_number} marked as collected.`)
-      setCollectCode('')
-      await loadOrders()
-    } catch (caught) {
-      setCollectError(
-        caught instanceof ApiError
-          ? caught.message
-          : 'The order could not be collected right now.',
-      )
-    } finally {
-      setCollecting(false)
-    }
   }
 
   return (
@@ -137,6 +131,38 @@ function StudioShopOrdersPage() {
       </header>
 
       <StudioShopTabs />
+
+      {setup && !setup.complete && (
+        <section aria-labelledby="shop-setup-title" className="studio-shop-setup">
+          <h2 id="shop-setup-title">Shop setup</h2>
+          <ul>
+            <li className={setup.has_pickup_point ? 'is-done' : ''}>
+              <Link to="/studio/shop/settings">
+                <span aria-hidden="true" className="studio-shop-setup-tick">
+                  {setup.has_pickup_point ? <Check size={14} /> : null}
+                </span>
+                Add a pickup point
+              </Link>
+            </li>
+            <li className={setup.has_product ? 'is-done' : ''}>
+              <Link to="/studio/products/new">
+                <span aria-hidden="true" className="studio-shop-setup-tick">
+                  {setup.has_product ? <Check size={14} /> : null}
+                </span>
+                Add your first product
+              </Link>
+            </li>
+            <li className={setup.shop_enabled ? 'is-done' : ''}>
+              <Link to="/studio/settings">
+                <span aria-hidden="true" className="studio-shop-setup-tick">
+                  {setup.shop_enabled ? <Check size={14} /> : null}
+                </span>
+                Turn the shop on in Settings
+              </Link>
+            </li>
+          </ul>
+        </section>
+      )}
 
       <div className="studio-shop-toolbar">
         <form className="studio-shop-search" onSubmit={handleSearch} role="search">
@@ -155,7 +181,7 @@ function StudioShopOrdersPage() {
           </Button>
         </form>
         <FormField label="Status">
-          <Select onChange={(event) => setStatus(event.target.value)} value={status}>
+          <Select aria-label="Status" onChange={(event) => setStatus(event.target.value)} value={status}>
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -163,39 +189,26 @@ function StudioShopOrdersPage() {
             ))}
           </Select>
         </FormField>
+        {pickupPoints.length > 0 && (
+          <FormField label="Pickup point">
+            <Select
+              aria-label="Pickup point"
+              onChange={(event) => setPickupPoint(event.target.value)}
+              value={pickupPoint}
+            >
+              <option value="">All pickup points</option>
+              {pickupPoints.map((point) => (
+                <option key={point.id} value={point.name}>
+                  {point.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
         <Button disabled={loading} onClick={() => void loadOrders()} type="button" variant="secondary">
           <RefreshCw aria-hidden="true" size={15} /> Refresh
         </Button>
       </div>
-
-      <section className="studio-shop-collect" aria-labelledby="collect-order-title">
-        <div>
-          <h2 id="collect-order-title">Collect order</h2>
-          <p>Enter the buyer&apos;s collection code or order number at handover.</p>
-        </div>
-        <form className="studio-shop-collect-form" onSubmit={(event) => void handleCollect(event)}>
-          <FormField label="Collection code or order number">
-            <Input
-              onChange={(event) => setCollectCode(event.target.value)}
-              placeholder="ABCD1234 or JNL-2026-0001"
-              value={collectCode}
-            />
-          </FormField>
-          <Button loading={collecting} type="submit" variant="primary">
-            Collect order
-          </Button>
-        </form>
-        {collectMessage && (
-          <p className="studio-form-success" role="status">
-            {collectMessage}
-          </p>
-        )}
-        {collectError && (
-          <p className="studio-form-error" role="alert">
-            {collectError}
-          </p>
-        )}
-      </section>
 
       {loading && (
         <div className="studio-shop-state" role="status">
@@ -237,7 +250,11 @@ function StudioShopOrdersPage() {
                     .join(', ')}
                 </p>
                 <div className="studio-shop-order-card-foot">
-                  <span>{order.fulfilment_method === 'COLLECTION' ? 'Pick up' : 'Delivery'}</span>
+                  <span>
+                    {order.fulfilment_method === 'COLLECTION'
+                      ? `Pick up${order.pickup_point_name ? ` · ${order.pickup_point_name}` : ''}`
+                      : `Delivery${order.delivery_area_name ? ` · ${order.delivery_area_name}` : ''}`}
+                  </span>
                   <strong>{formatKes(order.total)}</strong>
                 </div>
               </Link>

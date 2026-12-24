@@ -69,6 +69,9 @@ class Product(models.Model):
     sale_start_at = models.DateTimeField(null=True, blank=True)
     sale_end_at = models.DateTimeField(null=True, blank=True)
     weight_notes = models.TextField(blank=True)
+    pickup_points = models.ManyToManyField(
+        "PickupPoint", blank=True, related_name="products"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -322,6 +325,42 @@ class ShopSettings(models.Model):
         return obj
 
 
+class PickupPoint(models.Model):
+    """A place where buyers can collect a paid order."""
+
+    name = models.CharField(max_length=150)
+    address = models.TextField(blank=True)
+    hours = models.CharField(max_length=200, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("display_order", "pk")
+
+    def __str__(self):
+        return self.name
+
+
+class DeliveryArea(models.Model):
+    """A named delivery area and its whole-shilling fee."""
+
+    name = models.CharField(max_length=150)
+    fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("display_order", "pk")
+
+    def __str__(self):
+        return self.name
+
+
 class OrderSequence(models.Model):
     year = models.PositiveIntegerField(unique=True)
     last_value = models.PositiveIntegerField(default=0)
@@ -364,6 +403,13 @@ class Order(models.Model):
     delivery_address = models.CharField(max_length=255, blank=True)
     delivery_city = models.CharField(max_length=120, blank=True)
     delivery_region = models.CharField(max_length=120, blank=True)
+    pickup_point_name = models.CharField(max_length=150, blank=True, default="")
+    pickup_point_address = models.TextField(blank=True, default="")
+    pickup_point_hours = models.CharField(max_length=200, blank=True, default="")
+    delivery_area_name = models.CharField(max_length=150, blank=True, default="")
+    delivery_area_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)

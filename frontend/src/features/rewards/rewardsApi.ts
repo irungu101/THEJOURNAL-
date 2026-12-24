@@ -1,8 +1,31 @@
 import { getJson, patchJson, postJson } from '../auth/apiClient'
 
+export type RewardStatus = 'ACTIVE' | 'USED_UP' | 'EXPIRED' | 'REVOKED'
+
+export interface OwnerReaderRow {
+  user_id: number
+  username: string
+  display_name: string
+  email: string
+  rewarded: boolean
+  last_reward_date: string | null
+  last_reward_kind: 'PASS' | 'ARTICLES' | 'CREDITS' | null
+  last_reward_label: string
+  days_since_last_reward: number | null
+  recent_reward: boolean
+  is_member: boolean
+  messages: number
+  articles_bought: number
+  total_spent: string
+  member_since: string
+}
+
+export type OwnerReaderFilter = 'all' | 'not_rewarded' | 'rewarded' | 'members_only'
+
 export interface RewardHistoryItem {
   id: number
   kind: 'PASS' | 'ARTICLES' | 'CREDITS'
+  status?: RewardStatus
   pass_days: number | null
   plan: string | null
   articles: string[]
@@ -63,6 +86,16 @@ export const rewardsApi = {
   },
   ownerGrants(): Promise<{ results: Array<Record<string, unknown>> }> {
     return getJson('/rewards/owner/grants/')
+  },
+  ownerReaders(
+    filter: OwnerReaderFilter = 'all',
+    search = '',
+  ): Promise<{ results: OwnerReaderRow[]; count: number }> {
+    const query = new URLSearchParams()
+    if (filter && filter !== 'all') query.set('filter', filter)
+    if (search.trim()) query.set('search', search.trim())
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+    return getJson(`/rewards/owner/readers/${suffix}`)
   },
   grantReward(payload: Record<string, unknown>): Promise<{ results: Array<Record<string, unknown>> }> {
     return postJson('/rewards/owner/grants/', payload)

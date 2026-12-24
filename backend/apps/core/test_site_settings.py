@@ -167,6 +167,24 @@ class SiteSettingsTests(TestCase):
         self.assertFalse(SiteSettings.load().events_enabled)
         self.assertEqual(SiteSettings.load().site_name, "Journal Two")
 
+    def test_studio_toggle_changes_public_settings_endpoint(self):
+        public_url = "/api/v1/site/settings/"
+        studio_url = "/api/v1/studio/settings/"
+        response = self.patch(studio_url, {"shop_enabled": False, "events_enabled": False}, user=self.owner)
+        self.assertEqual(response.status_code, 200, response.content)
+        public = self.client.get(public_url)
+        self.assertEqual(public.status_code, 200)
+        data = public.json()
+        self.assertFalse(data["shopEnabled"])
+        self.assertFalse(data["eventsEnabled"])
+        self.assertIn("no-store", public["Cache-Control"])
+
+        response = self.patch(studio_url, {"shop_enabled": True, "events_enabled": True}, user=self.owner)
+        self.assertEqual(response.status_code, 200, response.content)
+        data = self.client.get(public_url).json()
+        self.assertTrue(data["shopEnabled"])
+        self.assertTrue(data["eventsEnabled"])
+
     def test_events_toggle_blocks_checkout_but_keeps_existing_tickets_and_studio(self):
         SiteSettings.objects.update_or_create(pk=1, defaults={"events_enabled": False})
         url = reverse("payments:event-ticket-initialize")

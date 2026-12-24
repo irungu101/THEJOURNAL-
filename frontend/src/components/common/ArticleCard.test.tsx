@@ -8,6 +8,7 @@ import type { AuthContextValue } from '../../features/auth/authTypes'
 import { ReaderAccessContext } from '../../features/articles/ReaderAccessContext'
 import type { ReaderAccessState } from '../../features/articles/ReaderAccessContext'
 import { getArticleAccessBadge } from '../../features/articles/access'
+import { toArticleCardData } from '../../features/articles/articleUtils'
 import type { ArticleCardData } from '../../types/article'
 import ArticleCard from './ArticleCard'
 
@@ -99,19 +100,21 @@ describe('ArticleCard structure', () => {
     expect(withoutClasses).toEqual(withClasses)
   })
 
-  it('shows the badge text for free, paid, member and unlocked states', () => {
-    const { unmount } = renderCard(makeArticle())
+  it('shows the pill text and tone class for free, paid, member and unlocked states', () => {
+    const { container: freeView, unmount } = renderCard(makeArticle())
     expect(screen.getByText('Free')).toBeInTheDocument()
+    expect(freeView.querySelector('.article-access-pill')).toHaveClass('is-free')
     unmount()
 
     const paid = makeArticle({
       slug: 'paid-story',
       access: { type: 'ONE_TIME_PURCHASE' },
-      price: '50.00',
+      price: '10.00',
       currency: 'KES',
     })
     const paidView = renderCard(paid)
-    expect(screen.getByText('KES 50')).toBeInTheDocument()
+    expect(screen.getByText('KES 10')).toBeInTheDocument()
+    expect(paidView.container.querySelector('.article-access-pill')).toHaveClass('is-paid')
     expect(screen.queryByText('Individual access')).toBeNull()
     paidView.unmount()
 
@@ -119,14 +122,45 @@ describe('ArticleCard structure', () => {
       hasActivePass: true,
       unlockedSlugs: new Set(),
     })
-    expect(screen.getByText('Included with your membership')).toBeInTheDocument()
+    expect(screen.getByText('Included')).toBeInTheDocument()
+    expect(memberView.container.querySelector('.article-access-pill')).toHaveClass('is-member')
     memberView.unmount()
 
-    renderCard(paid, {
+    const unlockedView = renderCard(paid, {
       hasActivePass: false,
       unlockedSlugs: new Set(['paid-story']),
     })
     expect(screen.getByText('Unlocked')).toBeInTheDocument()
+    expect(unlockedView.container.querySelector('.article-access-pill')).toHaveClass(
+      'is-unlocked',
+    )
+  })
+
+  it('uses the public preview text as the excerpt fallback and keeps the footer pinned', () => {
+    const card = toArticleCardData({
+      id: 9,
+      slug: 'preview-story',
+      title: 'Preview story',
+      subtitle: '',
+      preview_text: 'Only the public preview.',
+      author: { id: 1, email: 'a@example.test', role: 'CREATOR' },
+      category: { id: 1, name: 'Culture', slug: 'culture', description: '' },
+      tags: [],
+      status: 'PUBLISHED',
+      access_type: 'ONE_TIME_PURCHASE',
+      price: '10.00',
+      currency: 'KES',
+      published_at: '2026-12-01T10:00:00Z',
+      updated_at: '2026-12-01T10:00:00Z',
+      is_featured: false,
+      reading_time_minutes: 3,
+    })
+    expect(card.excerpt).toBe('Only the public preview.')
+    const { container } = renderCard(card)
+    expect(container.querySelector('.article-card-excerpt')).toHaveTextContent(
+      'Only the public preview.',
+    )
+    expect(container.querySelector('.article-card-footer')).toBeInTheDocument()
   })
 
   it('formats badge text through the shared helper', () => {

@@ -11,7 +11,7 @@ import {
 import type { StudioCommentStatus } from '../features/studio/studioTypes'
 import { formatMembershipDate } from '../features/memberships/membershipUtils'
 import StudioChatPanel from './StudioChatPanel'
-import CommunityOwnerTools from './CommunityOwnerTools'
+import StudioCommunityManagePanel from './StudioCommunityManagePanel'
 import './StudioCommunity.css'
 
 const pageSize = 20
@@ -73,7 +73,7 @@ function StudioCommunityPage() {
 
       <StudioChatPanel />
 
-      <CommunityOwnerTools />
+      <StudioCommunityManagePanel />
 
       <aside className="studio-community-notice">
         <strong>Article comment moderation</strong>

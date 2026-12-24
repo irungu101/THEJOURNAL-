@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
 import type { AuthContextValue } from '../features/auth/authTypes'
+import { communityApi } from '../features/community/communityApi'
 import { eventApi } from '../features/events/eventApi'
 import { membershipApi } from '../features/memberships/membershipApi'
 import { productApi } from '../features/products/productApi'
@@ -87,6 +88,47 @@ describe('mobile navigation', () => {
 
     fireEvent.click(within(bottomBar).getByRole('button', { name: 'Library' }))
     expect(within(bottomBar).getByRole('button', { name: 'Library' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('shows a combined unread badge on the Studio Community link', async () => {
+    vi.spyOn(communityApi, 'getOwnerInbox').mockResolvedValue([
+      {
+        channelSlug: 'direct-5',
+        memberId: 5,
+        memberUsername: 'amina',
+        memberName: 'Amina',
+        lastMessage: 'Hello',
+        lastMessageAt: '2026-01-15T09:30:00Z',
+        unreadCount: 2,
+        resolved: false,
+      },
+    ])
+    vi.spyOn(communityApi, 'getChannels').mockResolvedValue([
+      {
+        id: 1,
+        slug: 'general',
+        name: 'General',
+        kind: 'general',
+        emoji: '',
+        description: '',
+        ownerOnlyPost: false,
+        unreadCount: 3,
+      },
+    ])
+
+    render(
+      <AuthContext.Provider value={authValue(owner)}>
+        <MemoryRouter initialEntries={['/studio/articles']}>
+          <Routes>
+            <Route element={<StudioLayout />} path="/studio">
+              <Route element={<div>section</div>} path="articles" />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(await screen.findByLabelText('5 unread community messages')).toHaveTextContent('5')
   })
 
   it('marks the active tab in the Studio strip', () => {

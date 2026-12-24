@@ -11,7 +11,9 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager, IsAuthenticatedReader
 from apps.products.models import (
+    DeliveryArea,
     Order,
+    PickupPoint,
     Product,
     ProductImage,
     ProductVariant,
@@ -23,6 +25,7 @@ from apps.products.shop_services import (
     OrderTransitionError,
     collect_order_by_code,
     effective_price,
+    find_order_by_code,
     low_stock_products,
     stock_available,
     transition_order,
@@ -35,6 +38,8 @@ from apps.products.serializers import (
     OrderOwnerNoteSerializer,
     OrderTransitionSerializer,
     CollectOrderSerializer,
+    PickupPointSerializer,
+    DeliveryAreaSerializer,
 )
 
 
@@ -142,6 +147,12 @@ class PublicShopSettingsView(APIView):
                 "confirmation_time_message": settings_obj.confirmation_time_message,
                 "delivery_enabled": settings_obj.delivery_enabled,
                 "delivery_fee": str(settings_obj.delivery_fee),
+                "pickup_points": PickupPointSerializer(
+                    PickupPoint.objects.filter(is_active=True), many=True
+                ).data,
+                "delivery_areas": DeliveryAreaSerializer(
+                    DeliveryArea.objects.filter(is_active=True), many=True
+                ).data,
             }
         )
         response["Cache-Control"] = "no-store, max-age=0, must-revalidate"
@@ -239,6 +250,14 @@ class StudioShopOrderListView(APIView):
         status_filter = request.query_params.get("status")
         if status_filter:
             queryset = queryset.filter(status=status_filter.upper())
+        point_filter = request.query_params.get("pickup_point")
+        if point_filter:
+            try:
+                queryset = queryset.filter(
+                    pickup_point_name__iexact=point_filter.strip()
+                )
+            except (TypeError, ValueError):
+                pass
         search = request.query_params.get("search", "").strip()
         if search:
             filters = (
@@ -345,3 +364,102 @@ class StudioResendOrderReceiptView(APIView):
 
         sent = send_order_receipt(order)
         return Response({"sent": sent})
+
+
+class StudioPickupPointListView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        points = PickupPoint.objects.prefetch_related("products").all()
+        return Response(PickupPointSerializer(points, many=True).data)
+
+    def post(self, request):
+        serializer = PickupPointSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=201)
+
+
+class StudioPickupPointDetailView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def patch(self, request, pk):
+        point = PickupPoint.objects.filter(pk=pk).first()
+        if point is None:
+            return Response({"detail": "Pickup point not found."}, status=404)
+        serializer = PickupPointSerializer(point, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pk):
+        point = PickupPoint.objects.filter(pk=pk).first()
+        if point is None:
+            return Response({"detail": "Pickup point not found."}, status=404)
+        point.is_active = False
+        point.save(update_fields=("is_active", "updated_at"))
+        return Response(status=204)
+
+
+class StudioDeliveryAreaListView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        return Response(DeliveryAreaSerializer(DeliveryArea.objects.all(), many=True).data)
+
+    def post(self, request):
+        serializer = DeliveryAreaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=201)
+
+
+class StudioDeliveryAreaDetailView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def patch(self, request, pk):
+        area = DeliveryArea.objects.filter(pk=pk).first()
+        if area is None:
+            return Response({"detail": "Delivery area not found."}, status=404)
+        serializer = DeliveryAreaSerializer(area, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pk):
+        area = DeliveryArea.objects.filter(pk=pk).first()
+        if area is None:
+            return Response({"detail": "Delivery area not found."}, status=404)
+        area.is_active = False
+        area.save(update_fields=("is_active", "updated_at"))
+        return Response(status=204)
+
+
+class StudioCollectLookupView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        try:
+            order = find_order_by_code(request.query_params.get("code", ""))
+        except OrderCollectionError as error:
+            return Response({"detail": str(error)}, status=400)
+        return Response(OrderSerializer(order).data)
+
+
+class StudioShopSetupView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        from apps.core.models import SiteSettings
+
+        has_pickup_point = PickupPoint.objects.filter(is_active=True).exists()
+        has_product = Product.objects.exclude(status=Product.Status.ARCHIVED).exists()
+        shop_enabled = bool(SiteSettings.load().shop_enabled)
+        return Response(
+            {
+                "has_pickup_point": has_pickup_point,
+                "has_product": has_product,
+                "shop_enabled": shop_enabled,
+                "complete": has_pickup_point and has_product and shop_enabled,
+            }
+        )

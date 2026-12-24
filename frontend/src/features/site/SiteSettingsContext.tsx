@@ -3,21 +3,19 @@ import type { ReactNode } from 'react'
 import { defaultSiteSettings, siteSettingsApi } from './siteSettingsApi'
 import type { PublicSiteSettings } from './siteSettingsApi'
 
+// Safe initial state: hidden feature flags until the server answers. The
+// public settings endpoint is the single source of truth and is never cached
+// or persisted on the client.
+const hiddenDefaults: PublicSiteSettings = {
+  ...defaultSiteSettings,
+  shopEnabled: false,
+  eventsEnabled: false,
+}
+
 export const SiteSettingsContext = createContext<PublicSiteSettings>(defaultSiteSettings)
 
-// Short stale-while-revalidate window only. The public settings endpoint is
-// served with Cache-Control: no-store and we always refetch on page load and
-// on window focus, so toggles switch off within seconds.
-let cachedSettings: { value: PublicSiteSettings; fetchedAt: number } | null = null
-const CACHE_MS = 3_000
-
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<PublicSiteSettings>(
-    () =>
-      cachedSettings && Date.now() - cachedSettings.fetchedAt < CACHE_MS
-        ? cachedSettings.value
-        : defaultSiteSettings,
-  )
+  const [settings, setSettings] = useState<PublicSiteSettings>(hiddenDefaults)
   const mountedRef = useRef(true)
 
   const refresh = useCallback(() => {
@@ -25,7 +23,6 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     siteSettingsApi
       .getPublic()
       .then((value) => {
-        cachedSettings = { value, fetchedAt: Date.now() }
         if (mountedRef.current) setSettings(value)
       })
       .catch(() => {
@@ -35,7 +32,6 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true
-    // Always refetch on every page load (even when a recent cache exists).
     refresh()
     const onFocus = () => refresh()
     const onVisibility = () => {
@@ -58,6 +54,5 @@ export function useSiteSettings(): PublicSiteSettings {
   return useContext(SiteSettingsContext)
 }
 
-export function resetSiteSettingsCacheForTests() {
-  cachedSettings = null
-}
+// Kept for older tests; there is no client-side cache any more.
+export function resetSiteSettingsCacheForTests() {}

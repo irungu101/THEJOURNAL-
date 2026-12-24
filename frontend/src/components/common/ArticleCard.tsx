@@ -1,7 +1,7 @@
 import { Clock3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import AccessPill from './AccessPill'
 import EditorialPhoto from './EditorialPhoto'
-import { getArticleAccessBadge } from '../../features/articles/access'
 import { usePrefetchArticle } from '../../features/articles/articleQueries'
 import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
 import { formatArticleDate } from '../../features/articles/articleUtils'
@@ -14,17 +14,7 @@ interface ArticleCardProps {
 function ArticleCard({ article }: ArticleCardProps) {
   const prefetchArticle = usePrefetchArticle()
   const { hasActivePass, unlockedSlugs } = useReaderAccess()
-  const badge = getArticleAccessBadge(
-    {
-      type: article.access.type,
-      price: article.price,
-      currency: article.currency,
-    },
-    {
-      hasActivePass,
-      hasUnlocked: unlockedSlugs.has(article.slug),
-    },
-  )
+  const hasUnlocked = unlockedSlugs.has(article.slug)
 
   return (
     <article
@@ -33,13 +23,22 @@ function ArticleCard({ article }: ArticleCardProps) {
       onFocus={() => prefetchArticle(article.slug)}
       onMouseEnter={() => prefetchArticle(article.slug)}
     >
-      <EditorialPhoto
-        className="article-card-image"
-        linkLabel={`Read ${article.title}`}
-        linkTo={`/articles/${article.slug}`}
-        photo={article.photo}
-        sizes="(min-width: 1200px) 380px, (min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
-      />
+      <div className="article-card-media">
+        <EditorialPhoto
+          className="article-card-image"
+          linkLabel={`Read ${article.title}`}
+          linkTo={`/articles/${article.slug}`}
+          photo={article.photo}
+          sizes="(min-width: 1200px) 380px, (min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
+        />
+        <AccessPill
+          currency={article.currency}
+          hasActivePass={hasActivePass}
+          hasUnlocked={hasUnlocked}
+          price={article.price}
+          type={article.access.type}
+        />
+      </div>
       <div className="article-card-copy">
         <div className="article-card-labels">
           <span className="category-label">{article.category}</span>
@@ -56,7 +55,6 @@ function ArticleCard({ article }: ArticleCardProps) {
               {article.readingTime} min read
             </span>
           </div>
-          <span className="article-access-badge">{badge}</span>
         </div>
       </div>
     </article>

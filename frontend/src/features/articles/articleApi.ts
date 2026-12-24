@@ -142,6 +142,7 @@ export const articleApi = {
     const query = buildQuery({
       search: filters.search,
       category: filters.category,
+      access: filters.access,
       tag: filters.tag,
       featured: filters.featured,
       ordering: filters.ordering,

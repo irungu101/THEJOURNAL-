@@ -80,6 +80,7 @@ export interface ArticleListEntry {
   slug: string
   title: string
   subtitle: string
+  preview_text?: string
   featuredImageUrl?: string
   featured_image_url?: string
   imageCaption?: string
@@ -225,6 +226,7 @@ export interface ArticleUpdatePayload extends ArticleWritePayload {
 }
 
 export interface ArticleSearchFilters {
+  access?: string
   featured?: boolean
   search?: string
   category?: string

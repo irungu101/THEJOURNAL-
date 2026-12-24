@@ -227,3 +227,20 @@ class FinanceDashboardTests(TestCase):
         self.assertIn("needs_attention", dashboard.json())
         order.delete()
         product.delete()
+
+    def test_overview_today_earnings_matches_finance_today_card(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        T = PaymentTransaction.TransactionType
+        now = timezone.now()
+        self._payment("TODAY-ART", 1200, T.ARTICLE_PURCHASE, created_at=now)
+        self._payment("TODAY-MEM", 300, T.MEMBERSHIP_PURCHASE, created_at=now)
+        self._payment("TODAY-SHOP", 500, T.PRODUCT_PURCHASE, created_at=now)
+        self._payment("TODAY-FAIL", 999, T.ARTICLE_PURCHASE, status=PaymentTransaction.Status.FAILED)
+        self._payment("OLD-ART", 700, T.ARTICLE_PURCHASE, created_at=now - timedelta(days=3))
+        self.client.force_login(self.owner)
+        overview = self.client.get("/api/v1/studio/dashboard/").json()
+        finance = self.client.get("/api/v1/studio/finance/?range=today").json()
+        self.assertEqual(overview["summary_extra"]["revenue_today"], finance["cards"]["today"])
+        self.assertEqual(overview["summary_extra"]["revenue_today"], "2000.00")

@@ -1,288 +1,479 @@
-import { RefreshCw, Search } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, Bell, Megaphone, MessageCircle, MessagesSquare, RefreshCw, Send } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
-import { Button, FormField, Input } from '../components/ui/StudioForm'
 import { communityApi } from '../features/community/communityApi'
 import type {
+  CommunityChannel,
   CommunityInboxItem,
-  CommunityOwnerMember,
-  CommunityReportItem,
+  CommunityMessage,
 } from '../features/community/communityApi'
-import { formatMembershipDate } from '../features/memberships/membershipUtils'
+import { communityExtras } from '../features/community/communityExtras'
 
-type ChatTab = 'members' | 'reports' | 'inbox'
+type HubMode = 'channels' | 'inbox' | 'announcements'
 
-function errorText(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Community data is temporarily unavailable.'
+const POLL_MS = 5000
+
+function errorText(error: unknown, fallback: string) {
+  return error instanceof ApiError ? error.message : fallback
+}
+
+function nairobiTime(value: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Nairobi',
+  }).format(new Date(value))
+}
+
+function authorLabel(message: CommunityMessage) {
+  if (!message.author) return 'Reader'
+  const username = message.author.username || message.author.display_name || 'Reader'
+  return message.author.is_creator ? `${username} · Creator` : username
 }
 
 export function StudioChatPanel() {
-  const [tab, setTab] = useState<ChatTab>('members')
-  const [members, setMembers] = useState<CommunityOwnerMember[]>([])
-  const [reports, setReports] = useState<CommunityReportItem[]>([])
+  const [mode, setMode] = useState<HubMode>('channels')
+  const [channels, setChannels] = useState<CommunityChannel[]>([])
   const [inbox, setInbox] = useState<CommunityInboxItem[]>([])
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [listLoading, setListLoading] = useState(true)
+  const [listError, setListError] = useState('')
+  const [activeSlug, setActiveSlug] = useState('')
+  const [messages, setMessages] = useState<CommunityMessage[]>([])
+  const [threadLoading, setThreadLoading] = useState(false)
+  const [threadError, setThreadError] = useState('')
+  const [threadOpen, setThreadOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [mentionResults, setMentionResults] = useState<Array<{ id: number; username?: string; display_name: string }>>([])
+  const [mentionIds, setMentionIds] = useState<number[]>([])
+  const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [composerError, setComposerError] = useState('')
+  const listRef = useRef<HTMLDivElement>(null)
+  const lastIdRef = useRef(0)
 
-  const loadMembers = useCallback(async (query: string) => {
-    setLoading(true)
-    setError('')
+  const loadLists = useCallback(async (quiet = false) => {
+    if (!quiet) setListLoading(true)
+    setListError('')
     try {
-      setMembers(await communityApi.getOwnerMembers(query))
-    } catch (loadError) {
-      setError(errorText(loadError))
+      const [channelData, inboxData] = await Promise.all([
+        communityApi.getChannels(),
+        communityApi.getOwnerInbox(),
+      ])
+      setChannels(channelData)
+      setInbox(inboxData)
+    } catch (error) {
+      if (!quiet) setListError(errorText(error, 'Community conversations are temporarily unavailable.'))
     } finally {
-      setLoading(false)
+      if (!quiet) setListLoading(false)
     }
   }, [])
 
-  const loadTab = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      if (tab === 'members') {
-        setMembers(await communityApi.getOwnerMembers(search))
-      } else if (tab === 'reports') {
-        setReports(await communityApi.getOwnerReports())
-      } else {
-        setInbox(await communityApi.getOwnerInbox())
-      }
-    } catch (loadError) {
-      setError(errorText(loadError))
-    } finally {
-      setLoading(false)
-    }
-  }, [tab, search])
-
   useEffect(() => {
-    void loadTab()
-  }, [loadTab])
+    void loadLists()
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadLists(true)
+    }, 10000)
+    return () => window.clearInterval(timer)
+  }, [loadLists])
+
+  const visibleChannels =
+    mode === 'announcements'
+      ? channels.filter((channel) => channel.kind === 'announcements' || channel.ownerOnlyPost)
+      : channels.filter((channel) => channel.kind !== 'direct' && channel.kind !== 'announcements')
+
+  const threads = inbox
+
+  // Choose a sensible default conversation for the current list.
+  useEffect(() => {
+    if (mode === 'inbox') return
+    const list = mode === 'announcements'
+      ? channels.filter((channel) => channel.kind === 'announcements' || channel.ownerOnlyPost)
+      : channels.filter((channel) => channel.kind !== 'direct' && channel.kind !== 'announcements')
+    if (list.length === 0) return
+    if (list.some((channel) => channel.slug === activeSlug)) return
+    const preferred =
+      list.find((channel) => channel.kind === 'general' || channel.kind === 'announcements') ?? list[0]
+    setActiveSlug(preferred.slug)
+  }, [mode, channels, activeSlug])
+
+  const scrollToEnd = useCallback(() => {
+    const node = listRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [])
+
+  // Load the open conversation and poll for new messages every 5 seconds.
+  useEffect(() => {
+    if (!activeSlug) return
+    if (mode === 'inbox' && !threadOpen) return
+    let cancelled = false
+    let timer: number | undefined
+
+    async function loadInitial() {
+      setThreadLoading(true)
+      setThreadError('')
+      setMessages([])
+      lastIdRef.current = 0
+      try {
+        const page = await communityApi.getMessages(activeSlug)
+        if (cancelled) return
+        setMessages(page.results)
+        lastIdRef.current = page.results[page.results.length - 1]?.id ?? 0
+        void communityApi.markRead(activeSlug, lastIdRef.current || undefined).catch(() => undefined)
+        window.setTimeout(scrollToEnd, 0)
+      } catch (error) {
+        if (!cancelled) setThreadError(errorText(error, 'This conversation could not be loaded.'))
+      } finally {
+        if (!cancelled) setThreadLoading(false)
+      }
+    }
+
+    async function poll() {
+      if (cancelled) return
+      if (document.hidden || lastIdRef.current <= 0) {
+        timer = window.setTimeout(() => void poll(), POLL_MS)
+        return
+      }
+      try {
+        const page = await communityApi.getMessages(activeSlug, { after: lastIdRef.current })
+        if (cancelled) return
+        if (page.results.length > 0) {
+          setMessages((current) => [
+            ...current,
+            ...page.results.filter((item) => !current.some((existing) => existing.id === item.id)),
+          ])
+          lastIdRef.current = page.results[page.results.length - 1].id
+          void communityApi.markRead(activeSlug, lastIdRef.current).catch(() => undefined)
+        }
+      } catch {
+        // Polling failures stay quiet; the next poll retries.
+      }
+      timer = window.setTimeout(() => void poll(), POLL_MS)
+    }
+
+    void loadInitial()
+    timer = window.setTimeout(() => void poll(), POLL_MS)
+    return () => {
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [activeSlug, mode, threadOpen, scrollToEnd])
+
+  function chooseMode(next: HubMode) {
+    setMode(next)
+    setThreadOpen(false)
+    setDraft('')
+    setMentionResults([])
+    setMentionIds([])
+    if (next === 'inbox') {
+      setActiveSlug(inbox[0]?.channelSlug ?? '')
+    } else {
+      setActiveSlug('')
+    }
+  }
+
+  function openChannel(slug: string) {
+    setActiveSlug(slug)
+    setThreadOpen(true)
+    setDraft('')
+    setMentionResults([])
+    setMentionIds([])
+    setThreadError('')
+  }
+
+  function openThread(thread: CommunityInboxItem) {
+    setActiveSlug(thread.channelSlug)
+    setThreadOpen(true)
+    setDraft('')
+    setMentionResults([])
+    setMentionIds([])
+    setThreadError('')
+    setInbox((current) =>
+      current.map((item) => (item.channelSlug === thread.channelSlug ? { ...item, unreadCount: 0 } : item)),
+    )
+  }
+
+  function backToList() {
+    setThreadOpen(false)
+    setThreadError('')
+  }
+
+  function handleDraftChange(value: string) {
+    setDraft(value)
+    const match = /(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/.exec(value)
+    if (!match) {
+      setMentionResults([])
+      return
+    }
+    communityExtras
+      .searchMembers(match[1])
+      .then((data) => setMentionResults(data.results))
+      .catch(() => setMentionResults([]))
+  }
+
+  function insertMention(member: { id: number; username?: string; display_name: string }) {
+    const handle = member.username || member.display_name
+    setDraft((current) =>
+      current.replace(/(?:^|\s)@([A-Za-z0-9_.-]{1,40})$/, (whole) => `${whole.startsWith(' ') ? ' ' : ''}@${handle} `),
+    )
+    setMentionIds((current) => (current.includes(member.id) ? current : [...current, member.id]))
+    setMentionResults([])
+  }
+
+  async function handleSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = draft.trim()
+    if (!body || !activeSlug) return
+    if (body.length > 1000) {
+      setComposerError('Keep messages under 1000 characters.')
+      return
+    }
+    setSending(true)
+    setComposerError('')
+    setNotice('')
+    try {
+      const saved = await communityApi.sendMessage(
+        activeSlug,
+        body,
+        null,
+        mentionIds.length ? mentionIds : undefined,
+      )
+      setMessages((current) => [...current, saved])
+      lastIdRef.current = Math.max(lastIdRef.current, saved.id)
+      setDraft('')
+      setMentionIds([])
+      setMentionResults([])
+      window.setTimeout(scrollToEnd, 0)
+      setNotice('Message sent.')
+    } catch (error) {
+      setComposerError(errorText(error, 'Your message could not be sent. Please try again.'))
+    } finally {
+      setSending(false)
+    }
+  }
 
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(''), 3500)
-    return () => clearTimeout(timer)
+    const timer = window.setTimeout(() => setNotice(''), 3500)
+    return () => window.clearTimeout(timer)
   }, [notice])
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearch(searchInput.trim())
-  }
-
-  async function moderateUser(
-    action: 'mute' | 'remove' | 'readmit',
-    member: CommunityOwnerMember,
-  ) {
-    const label =
-      action === 'mute'
-        ? 'Mute this member for 60 minutes?'
-        : action === 'remove'
-          ? 'Remove this member from the community?'
-          : 'Re-admit this member?'
-    if (!window.confirm(label)) return
-    setError('')
-    try {
-      await communityApi.moderateUser(action, member.userId, 60)
-      setNotice(
-        action === 'mute'
-          ? `${member.displayName} is muted for 60 minutes.`
-          : action === 'remove'
-            ? `${member.displayName} was removed.`
-            : `${member.displayName} can post again.`,
-      )
-      await loadMembers(search)
-    } catch (actionError) {
-      setError(errorText(actionError))
-    }
-  }
-
-  async function resolveReport(report: CommunityReportItem, action: 'dismiss' | 'act') {
-    if (action === 'act' && !window.confirm('Remove the reported message?')) return
-    setError('')
-    try {
-      await communityApi.resolveReport(report.id, action)
-      setNotice(action === 'act' ? 'Message removed.' : 'Report dismissed.')
-      await loadTab()
-    } catch (actionError) {
-      setError(errorText(actionError))
-    }
-  }
+  const activeChannel = channels.find((channel) => channel.slug === activeSlug)
+  const activeThread = inbox.find((thread) => thread.channelSlug === activeSlug)
+  const poolChannelUnread = channels
+    .filter((channel) => channel.kind !== 'direct')
+    .reduce((total, channel) => total + channel.unreadCount, 0)
+  const inboxUnread = inbox.reduce((total, thread) => total + thread.unreadCount, 0)
+  const activeTitle =
+    mode === 'inbox'
+      ? activeThread
+        ? `@${activeThread.memberUsername || activeThread.memberName}`
+        : 'Private inbox'
+      : activeChannel?.name ?? (mode === 'announcements' ? 'Announcements' : 'Chat')
 
   return (
-    <section className="studio-membership-panel" aria-labelledby="studio-chat-title">
-      <header className="studio-membership-panel-heading">
+    <section aria-labelledby="studio-chat-title" className="studio-hub">
+      <header className="studio-hub-heading">
         <div>
-          <h2 id="studio-chat-title">Members’ community</h2>
-          <p>Members, mute and remove controls, reports, and creator messages.</p>
+          <h2 id="studio-chat-title">Community chat</h2>
+          <p>Talk with members in channels, answer private messages and post announcements.</p>
         </div>
         <button
           className="studio-membership-secondary"
-          disabled={loading}
-          onClick={() => void loadTab()}
+          disabled={listLoading}
+          onClick={() => void loadLists()}
           type="button"
         >
           <RefreshCw aria-hidden="true" size={14} /> Refresh
         </button>
       </header>
 
-      <nav aria-label="Community owner views" className="studio-membership-tabs">
-        {(
-          [
-            ['members', 'Members'],
-            ['reports', 'Reports'],
-            ['inbox', 'Creator inbox'],
-          ] as Array<[ChatTab, string]>
-        ).map(([key, label]) => (
-          <button
-            aria-current={tab === key ? 'page' : undefined}
-            className={tab === key ? 'is-selected' : ''}
-            key={key}
-            onClick={() => setTab(key)}
-            type="button"
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <div className="studio-hub-cards" role="group" aria-label="Community entry points">
+        <button
+          aria-pressed={mode === 'channels'}
+          className={`studio-hub-card${mode === 'channels' ? ' is-active' : ''}`}
+          onClick={() => chooseMode('channels')}
+          type="button"
+        >
+          <MessagesSquare aria-hidden="true" size={18} />
+          <span>
+            <strong>Chat</strong>
+            <small>Channels for members</small>
+          </span>
+          {poolChannelUnread > 0 && <span className="studio-hub-count">{poolChannelUnread} new</span>}
+        </button>
+        <button
+          aria-pressed={mode === 'inbox'}
+          className={`studio-hub-card${mode === 'inbox' ? ' is-active' : ''}`}
+          onClick={() => chooseMode('inbox')}
+          type="button"
+        >
+          <MessageCircle aria-hidden="true" size={18} />
+          <span>
+            <strong>Inbox</strong>
+            <small>Private messages from members</small>
+          </span>
+          {inboxUnread > 0 && <span className="studio-hub-count">{inboxUnread} unread</span>}
+        </button>
+        <button
+          aria-pressed={mode === 'announcements'}
+          className={`studio-hub-card${mode === 'announcements' ? ' is-active' : ''}`}
+          onClick={() => chooseMode('announcements')}
+          type="button"
+        >
+          <Megaphone aria-hidden="true" size={18} />
+          <span>
+            <strong>Announcements</strong>
+            <small>Post news to all members</small>
+          </span>
+        </button>
+      </div>
 
       <StudioSuccessNotice
         notice={notice ? { message: notice } : null}
         onDismiss={() => setNotice('')}
       />
-      {error && <p className="studio-membership-error" role="alert">{error}</p>}
-      {loading && <p className="studio-reader-state" role="status">Loading community data…</p>}
+      {listError && <p className="studio-membership-error" role="alert">{listError}</p>}
 
-      {tab === 'members' && (
-        <>
-          <form className="studio-community-search" onSubmit={submitSearch}>
-            <FormField label="Search members">
-              <Input
-                aria-label="Search members"
-                id="studio-chat-member-search"
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Name or username"
-                type="search"
-                value={searchInput}
-              />
-            </FormField>
-            <Button aria-label="Search members" type="submit" variant="secondary">
-              <Search aria-hidden="true" size={16} />
-            </Button>
-          </form>
-          {!loading && members.length === 0 && (
-            <div className="studio-reader-state">
-              No members with an active pass match this search.
-            </div>
+      <div className={`studio-hub-split${threadOpen ? ' has-thread' : ''}`}>
+        <aside aria-label="Conversations" className="studio-hub-list">
+          {listLoading && <p className="studio-reader-state" role="status">Loading conversations…</p>}
+
+          {!listLoading && mode !== 'inbox' && visibleChannels.length === 0 && (
+            <div className="studio-reader-state">No channels are available yet.</div>
           )}
-          <div className="studio-reader-history-list">
-            {members.map((member) => (
-              <article className="studio-reader-history-card" key={member.userId}>
-                <div>
-                  <strong>{member.username ? `@${member.username}` : member.displayName}</strong>
-                  <small>
-                    Pass ends {formatMembershipDate(member.passExpiresAt)}
-                    {member.muted ? ' · Muted' : ''}
-                    {member.removed ? ' · Removed' : ''}
-                  </small>
-                </div>
-                <div className="studio-chat-actions">
-                  <button
-                    className="studio-membership-secondary"
-                    onClick={() => void moderateUser('mute', member)}
-                    type="button"
-                  >
-                    Mute 60m
-                  </button>
-                  {member.removed ? (
-                    <button
-                      className="studio-membership-secondary"
-                      onClick={() => void moderateUser('readmit', member)}
-                      type="button"
-                    >
-                      Re-admit
-                    </button>
-                  ) : (
-                    <button
-                      className="studio-membership-secondary"
-                      onClick={() => void moderateUser('remove', member)}
-                      type="button"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-
-      {tab === 'reports' && !loading && reports.length === 0 && (
-        <div className="studio-reader-state">No open reports. The community is calm.</div>
-      )}
-      {tab === 'reports' && reports.length > 0 && (
-        <div className="studio-reader-history-list">
-          {reports.map((report) => (
-            <article className="studio-reader-history-card" key={report.id}>
-              <div>
-                <strong>Reported message #{report.messageId}</strong>
-                <small>{report.body}</small>
-                <small>
-                  Reported by {report.reporter} · {formatMembershipDate(report.createdAt)}
-                </small>
-              </div>
-              <div className="studio-chat-actions">
-                <button
-                  className="studio-membership-secondary"
-                  onClick={() => void resolveReport(report, 'dismiss')}
-                  type="button"
-                >
-                  Dismiss
-                </button>
-                <button
-                  className="studio-membership-secondary"
-                  onClick={() => void resolveReport(report, 'act')}
-                  type="button"
-                >
-                  Remove message
-                </button>
-              </div>
-            </article>
+          {!listLoading && mode !== 'inbox' && visibleChannels.map((channel) => (
+            <button
+              aria-current={activeSlug === channel.slug ? 'true' : undefined}
+              className={`studio-hub-item${activeSlug === channel.slug ? ' is-active' : ''}`}
+              key={channel.id}
+              onClick={() => openChannel(channel.slug)}
+              type="button"
+            >
+              <span>
+                <strong>{channel.emoji ? `${channel.emoji} ` : ''}{channel.name}</strong>
+                <small>{channel.kind === 'announcements' || channel.ownerOnlyPost ? 'Announcements' : 'Channel'}</small>
+              </span>
+              {channel.unreadCount > 0 && <span className="studio-hub-badge">{channel.unreadCount}</span>}
+            </button>
           ))}
-        </div>
-      )}
 
-      {tab === 'inbox' && !loading && inbox.length === 0 && (
-        <div className="studio-reader-state">No private messages yet.</div>
-      )}
-      {tab === 'inbox' && inbox.length > 0 && (
-        <div className="studio-reader-history-list">
-          {inbox.map((item) => (
-            <article className="studio-reader-history-card" key={item.channelSlug}>
-              <div>
-                <strong>@{item.memberUsername || item.memberName}</strong>
-                <small>{item.lastMessage || 'No messages yet.'}</small>
-              </div>
-              <div className="studio-chat-actions">
-                {item.unreadCount > 0 && (
-                  <span className="community-unread">{item.unreadCount} unread</span>
+          {!listLoading && mode === 'inbox' && inbox.length === 0 && (
+            <div className="studio-reader-state">No private messages yet.</div>
+          )}
+          {!listLoading && mode === 'inbox' && threads.map((thread) => (
+            <button
+              aria-current={activeSlug === thread.channelSlug ? 'true' : undefined}
+              className={`studio-hub-item${activeSlug === thread.channelSlug ? ' is-active' : ''}`}
+              key={thread.channelSlug}
+              onClick={() => openThread(thread)}
+              type="button"
+            >
+              <span>
+                <strong>@{thread.memberUsername || thread.memberName}</strong>
+                <small>{thread.lastMessage || 'No messages yet.'}</small>
+              </span>
+              {thread.unreadCount > 0 && <span className="studio-hub-badge">{thread.unreadCount}</span>}
+            </button>
+          ))}
+        </aside>
+
+        <div className="studio-hub-thread">
+          <header className="studio-hub-thread-head">
+            <button
+              aria-label="Back to conversations"
+              className="studio-hub-back"
+              onClick={backToList}
+              type="button"
+            >
+              <ArrowLeft aria-hidden="true" size={16} /> Back
+            </button>
+            <strong>{activeTitle}</strong>
+            {activeSlug && (
+              <a
+                className="studio-dashboard-link"
+                href={
+                  mode === 'inbox'
+                    ? `/community?channel=${encodeURIComponent(activeSlug)}&inbox=1`
+                    : `/community?channel=${encodeURIComponent(activeSlug)}`
+                }
+              >
+                Open full page
+              </a>
+            )}
+          </header>
+
+          {!activeSlug && (
+            <p className="studio-hub-empty">
+              <Bell aria-hidden="true" size={16} /> Pick a conversation to read and reply.
+            </p>
+          )}
+          {activeSlug && !threadOpen && mode === 'inbox' && (
+            <p className="studio-hub-empty">Pick a private conversation from the list.</p>
+          )}
+          {activeSlug && (mode !== 'inbox' || threadOpen) && (
+            <>
+              {threadLoading && <p className="studio-reader-state" role="status">Loading messages…</p>}
+              {threadError && <p className="studio-membership-error" role="alert">{threadError}</p>}
+              <div className="studio-hub-messages" ref={listRef}>
+                {!threadLoading && messages.length === 0 && !threadError && (
+                  <p className="studio-hub-empty">No messages yet. Start the conversation below.</p>
                 )}
-                <a
-                  className="studio-membership-secondary"
-                  href={`/community?channel=${encodeURIComponent(item.channelSlug)}`}
-                >
-                  Open thread
-                </a>
+                {messages.map((message) => (
+                  <article
+                    className={`studio-hub-message${message.is_own ? ' is-own' : ''}`}
+                    key={message.id}
+                  >
+                    <header>
+                      <strong>{authorLabel(message)}</strong>
+                      <time dateTime={message.created_at}>{nairobiTime(message.created_at)}</time>
+                    </header>
+                    <p>{message.deleted_at ? 'message removed' : message.body}</p>
+                  </article>
+                ))}
               </div>
-            </article>
-          ))}
+              {composerError && (
+                <p className="studio-membership-error" role="alert">{composerError}</p>
+              )}
+              {mentionResults.length > 0 && (
+                <div aria-label="Mention suggestions" className="studio-hub-mentions" role="listbox">
+                  {mentionResults.map((member) => (
+                    <button
+                      key={member.id}
+                      onClick={() => insertMention(member)}
+                      role="option"
+                      type="button"
+                    >
+                      @{member.username || member.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <form className="studio-hub-composer" onSubmit={handleSend}>
+                <label className="sr-only" htmlFor="studio-hub-draft">Write a message</label>
+                <textarea
+                  id="studio-hub-draft"
+                  maxLength={1000}
+                  onChange={(event) => handleDraftChange(event.target.value)}
+                  placeholder="Write a message… Use @ to mention a member"
+                  rows={2}
+                  value={draft}
+                />
+                <button
+                  aria-label="Send message"
+                  className="studio-hub-send"
+                  disabled={sending || !draft.trim()}
+                  type="submit"
+                >
+                  <Send aria-hidden="true" size={16} />
+                  <span>{sending ? 'Sending…' : 'Send'}</span>
+                </button>
+              </form>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </section>
   )
 }

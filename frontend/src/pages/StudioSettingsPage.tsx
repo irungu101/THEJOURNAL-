@@ -11,7 +11,7 @@ import {
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
-import type { StudioSiteSettings } from '../features/site/siteSettingsApi'
+import type { PublicSiteSettings, StudioSiteSettings } from '../features/site/siteSettingsApi'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './StudioMemberships.css'
 
@@ -31,6 +31,24 @@ function toUtcIso(value: string): string | null {
   return date.toISOString()
 }
 
+function PublicFlagStatus({
+  label,
+  enabled,
+  error,
+}: {
+  label: string
+  enabled: boolean | undefined
+  error: string
+}) {
+  return (
+    <p className="studio-settings-live-status" role="status">
+      {typeof enabled === 'boolean'
+        ? `Public site right now: ${label} is ${enabled ? 'ON' : 'OFF'}`
+        : error || 'Checking the public site…'}
+    </p>
+  )
+}
+
 function StudioSettingsPage() {
   usePageMeta('Studio settings — The Journal', 'Site settings, feature switches and announcement banner.')
   const [settings, setSettings] = useState<StudioSiteSettings | null>(null)
@@ -39,6 +57,22 @@ function StudioSettingsPage() {
   const [savedMessage, setSavedMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [publicSettings, setPublicSettings] = useState<PublicSiteSettings | null>(null)
+  const [publicError, setPublicError] = useState('')
+
+  async function readPublicSettings() {
+    try {
+      const value = await siteSettingsApi.getPublic()
+      setPublicSettings(value)
+      setPublicError('')
+    } catch {
+      setPublicError('The public site could not be checked right now.')
+    }
+  }
+
+  useEffect(() => {
+    void readPublicSettings()
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -101,7 +135,14 @@ function StudioSettingsPage() {
         owner_notification_email: settings.owner_notification_email,
       })
       setSettings(updated)
-      setSavedMessage('Settings saved.')
+      await readPublicSettings()
+      setSavedMessage(
+        !updated.shop_enabled
+          ? 'Saved. The public site now hides the shop.'
+          : !updated.events_enabled
+            ? 'Saved. The public site now hides events.'
+            : 'Saved. The public site now shows the shop and events.',
+      )
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Settings could not be saved.')
     } finally {
@@ -209,11 +250,21 @@ function StudioSettingsPage() {
               label="Events"
               onChange={(checked) => update('events_enabled', checked)}
             />
+            <PublicFlagStatus
+              error={publicError}
+              enabled={publicSettings?.eventsEnabled}
+              label="Events"
+            />
             <Switch
               checked={settings.shop_enabled}
               description="When off, the shop is hidden and new checkout stops. Existing orders stay viewable."
               label="Shop"
               onChange={(checked) => update('shop_enabled', checked)}
+            />
+            <PublicFlagStatus
+              error={publicError}
+              enabled={publicSettings?.shopEnabled}
+              label="Shop"
             />
           </FormSection>
 
