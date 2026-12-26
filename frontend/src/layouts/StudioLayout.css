@@ -249,7 +249,7 @@
   gap: 1rem;
   padding: 0.85rem clamp(1.5rem, 5vw, 4rem);
   border-bottom: 1px solid var(--color-line);
-  background: rgb(255 255 255 / 90%);
+  background: var(--color-surface);
   backdrop-filter: blur(10px);
 }
 
@@ -271,10 +271,16 @@
 }
 
 .studio-content {
-  width: min(100%, 1120px);
+  width: 100%;
+  max-width: none;
   flex: 1;
-  margin: 0 auto;
-  padding: clamp(2.2rem, 6vw, 5rem) clamp(1.5rem, 5vw, 4rem);
+  margin: 0;
+  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 5vw, 4rem);
+}
+
+.studio-content .studio-section-page {
+  width: 100%;
+  max-width: none;
 }
 
 .studio-footer {
@@ -294,7 +300,8 @@
 }
 
 .studio-section-page {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .studio-page-heading {

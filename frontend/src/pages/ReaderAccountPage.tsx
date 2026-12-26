@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, FormField, Input } from '../components/ui/StudioForm'
+import { Card, CardGrid, PageContainer, PageHeader } from '../components/ui/Layout'
 import { ApiError } from '../features/auth/apiClient'
 import { changePassword, updateDisplayName } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
@@ -100,15 +101,6 @@ function Skeleton({ label = 'Loading…' }: { label?: string }) {
       <span className="account-skeleton-line is-short" />
       <span className="account-skeleton-line" />
     </div>
-  )
-}
-
-function PageHeader({ title, description }: { title: string; description: string }) {
-  return (
-    <header className="account-page-header">
-      <h2>{title}</h2>
-      <p>{description}</p>
-    </header>
   )
 }
 
@@ -584,7 +576,7 @@ function ReaderAccountPage() {
 
   return (
     <section aria-labelledby="reader-account-title" className="account-page reader-account-page">
-      <div className="account-shell">
+      <PageContainer className="account-shell">
         <aside className="account-sidebar">
           <span className="account-sidebar-label">My account</span>
           <nav aria-label="Account navigation" className="account-sidebar-nav">
@@ -628,7 +620,7 @@ function ReaderAccountPage() {
                   {initialsFor(displayName)}
                 </span>
                 <div className="account-home-hero-copy">
-                  <h1 id="reader-account-title">Welcome back, {displayHandle}</h1>
+                  <h1 className="account-home-heading" id="reader-account-title">Welcome back, {displayHandle}</h1>
                   <span className="account-status-chip">{statusChip}</span>
                 </div>
                 <Link className="button button-primary account-home-primary" to={primaryHomeAction.to}>
@@ -646,8 +638,8 @@ function ReaderAccountPage() {
               )}
 
               <h2 className="sr-only">Overview</h2>
-              <div className="account-home-cards">
-                <article className="account-home-card">
+              <CardGrid className="account-home-cards">
+                <Card className="account-home-card">
                   <span className="account-home-icon" aria-hidden="true">
                     <BookOpen size={22} />
                   </span>
@@ -674,9 +666,9 @@ function ReaderAccountPage() {
                   <button className="button button-outline" onClick={() => selectTab('library')} type="button">
                     Open library <ArrowRight size={14} aria-hidden="true" />
                   </button>
-                </article>
+                </Card>
 
-                <article className="account-home-card is-pass">
+                <Card className="account-home-card is-pass">
                   <span className="account-home-icon" aria-hidden="true">
                     <CreditCard size={22} />
                   </span>
@@ -720,10 +712,10 @@ function ReaderAccountPage() {
                       </Link>
                     </>
                   )}
-                </article>
+                </Card>
 
                 {hasOrdersOrTickets && (
-                  <article className="account-home-card">
+                  <Card className="account-home-card">
                     <span className="account-home-icon" aria-hidden="true">
                       <Package size={22} />
                     </span>
@@ -764,10 +756,10 @@ function ReaderAccountPage() {
                         </button>
                       )}
                     </div>
-                  </article>
+                  </Card>
                 )}
 
-                <article className="account-home-card">
+                <Card className="account-home-card">
                   <span className="account-home-icon" aria-hidden="true">
                     <Gift size={22} />
                   </span>
@@ -780,9 +772,9 @@ function ReaderAccountPage() {
                   <button className="button button-outline" onClick={() => selectTab('rewards')} type="button">
                     Open rewards <ArrowRight size={14} aria-hidden="true" />
                   </button>
-                </article>
+                </Card>
 
-                <article className="account-home-card">
+                <Card className="account-home-card">
                   <span className="account-home-icon" aria-hidden="true">
                     <UsersRound size={22} />
                   </span>
@@ -795,9 +787,9 @@ function ReaderAccountPage() {
                   <Link className="button button-outline" to="/community">
                     Open chat <ArrowRight size={14} aria-hidden="true" />
                   </Link>
-                </article>
+                </Card>
 
-                <article className="account-home-card">
+                <Card className="account-home-card">
                   <span className="account-home-icon" aria-hidden="true">
                     <CreditCard size={22} />
                   </span>
@@ -812,8 +804,8 @@ function ReaderAccountPage() {
                   <button className="button button-outline" onClick={() => selectTab('payments')} type="button">
                     View payments <ArrowRight size={14} aria-hidden="true" />
                   </button>
-                </article>
-              </div>
+                </Card>
+              </CardGrid>
             </section>
 
             {/* Library */}
@@ -1297,7 +1289,7 @@ function ReaderAccountPage() {
             Read the stories <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
-      </div>
+      </PageContainer>
 
       <nav aria-label="Account tabs" className="account-bottom-bar">
         {primaryTabs.map((tab) => {
