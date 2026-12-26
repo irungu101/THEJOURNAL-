@@ -52,6 +52,7 @@ class Membership(models.Model):
         CANCELLED = "CANCELLED", "Cancelled"
         EXPIRED = "EXPIRED", "Expired"
         FAILED = "FAILED", "Failed"
+        REVOKED = "REVOKED", "Revoked"
 
     reader = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -87,6 +88,15 @@ class Membership(models.Model):
     period_start = models.DateTimeField(null=True, blank=True)
     period_end = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="revoked_memberships",
+    )
+    revoke_reason = models.CharField(max_length=500, blank=True, default="")
     is_complimentary = models.BooleanField(default=False, db_index=True)
     granted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

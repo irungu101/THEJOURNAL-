@@ -272,6 +272,14 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if user.banned_at:
+            from .moderation import BANNED_MESSAGE
+
+            return Response(
+                {"detail": BANNED_MESSAGE},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         login(request, user)
         enforce_session_limit(user, request.session.session_key)
         if not serializer.validated_data["remember_me"]:

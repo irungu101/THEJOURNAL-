@@ -20,6 +20,9 @@ const SLOW_LOGIN_MS = 20_000
 
 type AuthField = 'name' | 'username' | 'email' | 'password' | 'terms'
 
+export const BANNED_ACCOUNT_MESSAGE =
+  'This account has been suspended. Contact us if you think this is a mistake.'
+
 function googleErrorMessage(code: string | null): string {
   if (!code) return ''
   if (code === 'access_denied' || code === 'cancelled') {
@@ -31,8 +34,8 @@ function googleErrorMessage(code: string | null): string {
   if (code === 'email_unverified') {
     return 'Your Google email is not verified. Verify it with Google or sign up with email.'
   }
-  if (code === 'account_disabled') {
-    return 'This account is not active. Please contact support.'
+  if (code === 'account_disabled' || code === 'banned') {
+    return BANNED_ACCOUNT_MESSAGE
   }
   if (code === 'missing_code' || code === 'token_exchange_failed' || code === 'invalid_id_token') {
     return 'We could not sign you in with Google. Please try again.'

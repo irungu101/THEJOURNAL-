@@ -1,4 +1,4 @@
-export type StudioReaderStatus = 'active' | 'inactive' | ''
+export type StudioReaderStatus = 'active' | 'inactive' | 'banned' | ''
 
 export interface StudioReader {
   id: number
@@ -7,6 +7,9 @@ export interface StudioReader {
   displayName: string
   createdAt: string
   isActive: boolean
+  isBanned?: boolean
+  bannedAt?: string | null
+  bannedReason?: string
   ownerNote: string
   accountType: 'Reader' | 'Member'
   passExpiresAt: string | null
@@ -38,6 +41,8 @@ export interface StudioReaderMembership {
   periodStart: string | null
   periodEnd: string | null
   cancelledAt: string | null
+  revokedAt?: string | null
+  revokeReason?: string
   isCurrentlyActive: boolean
   isComplimentary: boolean
   grantedAt: string | null

@@ -10,9 +10,12 @@ from .views import (
     StudioReaderDetailView,
     StudioReaderEntitlementListView,
     StudioReaderListView,
+    StudioReaderBanView,
     StudioReaderMembershipListView,
     StudioReaderPurchaseListView,
+    StudioReaderRevokeMembershipView,
     StudioReaderTransactionListView,
+    StudioReaderUnbanView,
 )
 from apps.events.views import (
     StudioEventAttendeesView,
@@ -182,6 +185,21 @@ urlpatterns = [
         "readers/<int:reader_id>/transactions/",
         StudioReaderTransactionListView.as_view(),
         name="reader-transactions",
+    ),
+    path(
+        "readers/<int:reader_id>/revoke-membership/",
+        StudioReaderRevokeMembershipView.as_view(),
+        name="reader-revoke-membership",
+    ),
+    path(
+        "readers/<int:reader_id>/ban/",
+        StudioReaderBanView.as_view(),
+        name="reader-ban",
+    ),
+    path(
+        "readers/<int:reader_id>/unban/",
+        StudioReaderUnbanView.as_view(),
+        name="reader-unban",
     ),
     path(
         "readers/<int:reader_id>/entitlements/",

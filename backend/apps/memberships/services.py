@@ -390,6 +390,30 @@ def confirm_payment_transaction(confirmation):
             raise ValueError("Payment confirmation external reference is already used.")
         payment.external_reference = confirmation.external_reference
 
+    if payment.reader.banned_at:
+        payment.status = PaymentTransaction.Status.MISMATCH
+        payment.verify_reason_code = "account_banned"
+        payment.verify_message = (
+            "Payment held for owner review because the account is suspended."
+        )
+        payment.last_verify_at = timezone.now()
+        payment.mismatch_reason = {
+            "reason": "account_banned",
+            "message": payment.verify_message,
+        }
+        payment.save(
+            update_fields=(
+                "external_reference",
+                "status",
+                "verify_reason_code",
+                "verify_message",
+                "last_verify_at",
+                "mismatch_reason",
+                "updated_at",
+            )
+        )
+        return payment
+
     payment.status = PaymentTransaction.Status.SUCCESSFUL
     payment.confirmed_at = timezone.now()
     payment.mismatch_reason = {}

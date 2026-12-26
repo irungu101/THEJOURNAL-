@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight, Gift, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, getJson } from '../features/auth/apiClient'
+import { AuthContext } from '../features/auth/auth-context'
 import { useCreatorPlans } from '../features/memberships/membershipQueries'
 import { studioApi } from '../features/studio/studioApi'
 import {
@@ -22,6 +23,8 @@ import type { StudioReader, StudioReaderStatus } from '../features/studio/studio
 import './StudioReaders.css'
 
 const pageSize = 20
+const SUSPENSION_MESSAGE =
+  'This account has been suspended. Contact us if you think this is a mistake.'
 
 function errorText(error: unknown) {
   return error instanceof ApiError
@@ -65,7 +68,12 @@ function Pagination({
 function ReaderIdentity({ reader }: { reader: StudioReader }) {
   return (
     <span className="studio-reader-identity">
-      <strong>{reader.displayName || 'Reader'}</strong>
+      <strong>
+        {reader.displayName || 'Reader'}
+        {reader.isBanned && (
+          <span className="studio-reader-banned-badge">Suspended</span>
+        )}
+      </strong>
       <small>{reader.email}</small>
     </span>
   )
@@ -131,6 +139,7 @@ function StudioReadersPage() {
             <option value="">All readers</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
+            <option value="banned">Suspended</option>
           </select>
         </label>
         <label className="studio-reader-status-filter" htmlFor="studio-reader-type">
@@ -263,6 +272,16 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
   const [giftError, setGiftError] = useState('')
   const [giftNotice, setGiftNotice] = useState('')
   const [giftBusy, setGiftBusy] = useState(false)
+  const auth = useContext(AuthContext)
+  const user = auth?.user
+  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
+  const [moderationDialog, setModerationDialog] = useState<
+    '' | 'revoke' | 'ban' | 'unban'
+  >('')
+  const [moderationReason, setModerationReason] = useState('')
+  const [moderationError, setModerationError] = useState('')
+  const [moderationNotice, setModerationNotice] = useState('')
+  const [moderationBusy, setModerationBusy] = useState(false)
   const queries = { memberships, purchases, transactions, entitlements }
   const activeQuery = queries[tab]
 
@@ -348,6 +367,49 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
     }
   }
 
+  function openModerationDialog(kind: 'revoke' | 'ban' | 'unban') {
+    setModerationDialog(kind)
+    setModerationReason('')
+    setModerationError('')
+    setModerationNotice('')
+  }
+
+  async function submitModeration() {
+    if (!moderationDialog) return
+    if (moderationDialog === 'ban' && !moderationReason.trim()) {
+      setModerationError('Enter a reason for suspending this account.')
+      return
+    }
+    setModerationBusy(true)
+    setModerationError('')
+    setModerationNotice('')
+    try {
+      if (moderationDialog === 'revoke') {
+        await studioApi.revokeMembership(readerId, {
+          reason: moderationReason.trim(),
+        })
+        setModerationNotice('Membership revoked. The reader has been notified.')
+      } else if (moderationDialog === 'ban') {
+        await studioApi.banReader(readerId, moderationReason.trim())
+        setModerationNotice('Account suspended. Existing sessions have been ended.')
+      } else {
+        await studioApi.unbanReader(readerId, moderationReason.trim())
+        setModerationNotice('Account restored.')
+      }
+      setModerationDialog('')
+      setModerationReason('')
+      await Promise.all([
+        readerQuery.refetch(),
+        memberships.refetch(),
+        entitlements.refetch(),
+      ])
+    } catch (caught) {
+      setModerationError(errorText(caught))
+    } finally {
+      setModerationBusy(false)
+    }
+  }
+
   async function revokeAccess(payload: { membership_id?: number; purchase_id?: number }) {
     if (!window.confirm('Revoke this complimentary access?')) return
     setGiftError('')
@@ -377,14 +439,141 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
       {readerQuery.isError && <p className="studio-reader-state studio-reader-error" role="alert">{errorText(readerQuery.error)}</p>}
       {readerQuery.data && (
         <div className="studio-reader-profile">
-          <strong>{readerQuery.data.displayName || 'Reader'}</strong>
+          <strong>
+            {readerQuery.data.displayName || 'Reader'}
+            {readerQuery.data.isBanned && (
+              <span className="studio-reader-banned-badge">Suspended</span>
+            )}
+          </strong>
           <span>{readerQuery.data.email}</span>
           <small>
-            {readerQuery.data.isActive ? 'Active account' : 'Inactive account'}
+            {readerQuery.data.isBanned
+              ? 'Suspended account'
+              : readerQuery.data.isActive
+                ? 'Active account'
+                : 'Inactive account'}
             {' · Joined '}
             {formatMembershipDate(readerQuery.data.createdAt)}
           </small>
+          {readerQuery.data.isBanned && (
+            <p className="studio-moderation-banner" role="status">
+              Suspended {formatMembershipDate(readerQuery.data.bannedAt)}.
+              {readerQuery.data.bannedReason
+                ? ` Reason: ${readerQuery.data.bannedReason}`
+                : ''}
+            </p>
+          )}
         </div>
+      )}
+
+      {isOwner && readerQuery.data && (
+        <section
+          aria-labelledby="studio-moderation-title"
+          className="studio-complimentary studio-moderation"
+        >
+          <h2 id="studio-moderation-title">Account moderation</h2>
+          <p>
+            Owner actions only. A suspended reader sees:{' '}
+            <q>{SUSPENSION_MESSAGE}</q>
+          </p>
+          {moderationNotice && (
+            <p className="studio-membership-notice" role="status">
+              {moderationNotice}
+            </p>
+          )}
+          {moderationError && !moderationDialog && (
+            <p className="studio-membership-error" role="alert">
+              {moderationError}
+            </p>
+          )}
+          <div className="studio-moderation-actions">
+            {!readerQuery.data.isBanned && (
+              <>
+                <button
+                  className="studio-membership-secondary"
+                  onClick={() => openModerationDialog('revoke')}
+                  type="button"
+                >
+                  Revoke membership
+                </button>
+                <button
+                  className="studio-membership-secondary studio-moderation-danger"
+                  onClick={() => openModerationDialog('ban')}
+                  type="button"
+                >
+                  Ban account
+                </button>
+              </>
+            )}
+            {readerQuery.data.isBanned && (
+              <button
+                className="studio-membership-primary"
+                onClick={() => openModerationDialog('unban')}
+                type="button"
+              >
+                Unban account
+              </button>
+            )}
+          </div>
+          {moderationDialog && (
+            <div className="studio-moderation-backdrop">
+              <div
+                aria-labelledby="studio-moderation-dialog-title"
+                aria-modal="true"
+                className="studio-moderation-dialog"
+                role="dialog"
+              >
+                <h3 id="studio-moderation-dialog-title">
+                  {moderationDialog === 'revoke'
+                    ? 'Revoke membership?'
+                    : moderationDialog === 'ban'
+                      ? 'Ban this account?'
+                      : 'Unban this account?'}
+                </h3>
+                <p>
+                  {moderationDialog === 'revoke'
+                    ? 'This ends the active pass immediately and keeps it in history as revoked. No refund is implied.'
+                    : moderationDialog === 'ban'
+                      ? 'The reader cannot log in, is removed from the community, and cannot start payments.'
+                      : 'The reader can log in and use their account again.'}
+                </p>
+                <label htmlFor="studio-moderation-reason">
+                  {moderationDialog === 'ban'
+                    ? 'Reason'
+                    : 'Reason (optional)'}
+                  <textarea
+                    id="studio-moderation-reason"
+                    onChange={(event) => setModerationReason(event.target.value)}
+                    rows={3}
+                    value={moderationReason}
+                  />
+                </label>
+                {moderationError && (
+                  <p className="studio-membership-error" role="alert">
+                    {moderationError}
+                  </p>
+                )}
+                <div className="studio-moderation-actions">
+                  <button
+                    className="studio-membership-secondary"
+                    onClick={() => setModerationDialog('')}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="studio-membership-primary"
+                    disabled={moderationBusy}
+                    onClick={() => void submitModeration()}
+                    type="button"
+                  >
+                    {moderationBusy ? 'Saving…' : 'Confirm'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       <section className="studio-complimentary" aria-labelledby="studio-complimentary-title">
@@ -513,6 +702,9 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
                 {item.isComplimentary && <span className="community-creator-badge">Complimentary</span>}
                 <small>{item.billingInterval} · Added {formatMembershipDate(item.createdAt)}</small>
                 <small>Period: {formatMembershipDate(item.periodStart)} – {formatMembershipDate(item.periodEnd)}</small>
+                {item.status === 'REVOKED' && item.revokeReason && (
+                  <small>Revoked: {item.revokeReason}</small>
+                )}
               </div>
               <span className="studio-reader-history-value">
                 <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
