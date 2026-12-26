@@ -254,3 +254,69 @@ the pre-shop state (and `pre-launch-backup` the earlier launch state). To roll
 back after merge, prefer GitHub's **Revert** button on the pull request. Do not
 force-push or rewrite history. Roll back code only; keep additive database
 columns and restore from a Supabase backup only if data itself must be undone.
+
+## Security
+
+### Database lockdown
+
+The `post_migrate` receiver in `apps/core/db_security.py` enables row level
+security (no policies) on every `public` table, revokes all privileges and
+default privileges from Supabase's `anon` and `authenticated` roles, and is
+safe to run on every deploy. The browser never receives a Supabase key. Do not
+disable this receiver or grant the `anon`/`authenticated` roles access.
+
+### Security headers and CSP
+
+Every HTML and API response sends:
+
+- `Strict-Transport-Security` on HTTPS (production, `SECURE_HSTS_SECONDS=3600`)
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(self)`
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups`
+- `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'`
+
+A Content-Security-Policy is sent as `Content-Security-Policy-Report-Only` by
+default. The allowlist covers our own origin, Paystack
+(`js.paystack.co`, `checkout.paystack.com`, `api.paystack.co`), Google sign-in,
+the QalaDesk chat widget (`qaladesk.com`), Supabase storage, and Google Fonts.
+
+To read violations, open the browser developer console (Console tab) or the
+Network tab and inspect the `Content-Security-Policy-Report-Only` header on the
+document response. Browsers print `[Report Only] Refused to ...` lines naming
+the blocked URL. Fix any needed host in `CONTENT_SECURITY_POLICY` in
+`backend/config/settings.py`, deploy, and test Paystack, Google sign-in, the
+chat widget, Supabase images and fonts before enforcing.
+
+To enforce CSP later, set `CSP_ENFORCE=true` in Render's environment variables.
+The same allowlist is then sent as `Content-Security-Policy`. Watch the
+console during the first sessions after the change.
+
+### Caching and compression
+
+Hashed files under `/assets/` are served with
+`Cache-Control: public, max-age=31536000, immutable`, compressed with brotli
+or gzip. `index.html` and every `/api/` response are `no-store`. WhiteNoise
+serves static files and uses the compressed static storage backend. The
+frontend build does not include source maps.
+
+### Backups
+
+Supabase keeps automatic backups depending on the project plan. Before any
+risky change (migration, bulk edit, owner transfer), export a database dump
+from Supabase or take a manual backup in the Supabase dashboard. Never test
+restores against the live database. Keep `.env` files and database URLs out of
+git and chat.
+
+### Custom domain with Cloudflare
+
+1. In Cloudflare DNS, create the records Render gives you for the custom domain
+   and enable the orange-cloud proxy.
+2. Set SSL/TLS mode to **Full (strict)** so Render's certificate is verified.
+3. Add a cache rule for `/assets/*` with cache eligibility "Eligible for cache"
+   and an edge TTL of one year.
+4. Add a cache rule (bypass) for `/api/*`, `/studio*`, `/account*`, `/orders*`,
+   `/checkout*`, `/cart*` so private data is never cached.
+5. Keep `/health` uncached so uptime monitors see the origin.
+6. Set the Render environment variable `FRONTEND_URL` and `ALLOWED_HOSTS` to
+   the custom domain and add it to Render's custom domain settings.

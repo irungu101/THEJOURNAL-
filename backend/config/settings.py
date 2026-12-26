@@ -219,6 +219,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.DeliverySecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -349,6 +350,14 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_ROOT = FRONTEND_DIST_DIR
 WHITENOISE_INDEX_FILE = False
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SESSION_COOKIE_HTTPONLY = True
@@ -358,13 +367,54 @@ CSRF_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 X_FRAME_OPTIONS = "DENY"
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "3600"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+
+# CSP starts as report-only so nothing breaks. Set CSP_ENFORCE=true later.
+CSP_ENFORCE = get_bool_setting("CSP_ENFORCE", False)
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        (
+            "script-src 'self' 'unsafe-inline' https://js.paystack.co "
+            "https://checkout.paystack.com https://accounts.google.com "
+            "https://apis.google.com https://www.qaladesk.com "
+            "https://*.qaladesk.com"
+        ),
+        (
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        "font-src 'self' data: https://fonts.gstatic.com",
+        (
+            "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        (
+            "connect-src 'self' https://api.paystack.co https://accounts.google.com "
+            "https://oauth2.googleapis.com https://*.supabase.co https://*.supabase.in "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        (
+            "frame-src 'self' https://checkout.paystack.com https://accounts.google.com "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        (
+            "form-action 'self' https://checkout.paystack.com "
+            "https://accounts.google.com"
+        ),
+        "object-src 'none'",
+        "worker-src 'self' blob:",
+    ]
+)
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "3600"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
-    SECURE_HSTS_PRELOAD = False
     SECURE_SSL_REDIRECT = get_bool_setting("SECURE_SSL_REDIRECT", True)
     SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
 

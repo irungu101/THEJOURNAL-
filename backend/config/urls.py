@@ -28,7 +28,12 @@ from apps.core.verification_views import (
     TicketPdfView,
     VerifyQrView,
 )
-from apps.core.views import FrontendAppView, RobotsTxtView, SitemapView
+from apps.core.views import (
+    FrontendAppView,
+    RobotsTxtView,
+    SecurityTxtView,
+    SitemapView,
+)
 
 
 def health(request):
@@ -46,6 +51,7 @@ urlpatterns = [
     path("health/", health),
     path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots"),
+    path(".well-known/security.txt", SecurityTxtView.as_view(), name="security-txt"),
     path(f"{ADMIN_PATH}/", admin.site.urls),
     path("api/v1/site/settings/", PublicSiteSettingsView.as_view(), name="site-settings"),
     path("api/v1/verify/<str:code>/qr/", VerifyQrView.as_view(), name="verify-qr"),
