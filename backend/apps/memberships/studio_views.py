@@ -2,6 +2,7 @@ import csv
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
+from django.core.cache import cache
 from django.db import DatabaseError
 from django.db.models import Q
 from django.http import HttpResponse
@@ -32,6 +33,7 @@ from .services import (
     mark_payment_mismatch,
     process_verified_article_purchase,
     process_verified_membership_payment,
+    record_verify_attempt,
 )
 
 
@@ -64,15 +66,35 @@ def reconcile_payment(payment, *, provider_status="abandoned"):
     ):
         return payment, "ignored"
     if not payment.external_reference or payment.external_reference != payment.internal_reference:
+        record_verify_attempt(
+            payment,
+            "pending_record_missing",
+            "The payment has no valid provider reference.",
+        )
         return payment, "ignored"
     try:
         verified = verify_paystack_transaction(payment.external_reference)
-    except PaystackError:
+    except PaystackError as error:
+        record_verify_attempt(
+            payment,
+            getattr(error, "reason_code", "verify_failed"),
+            error.public_message,
+        )
         return payment, "unavailable"
 
     if verified.status in ("pending", "ongoing"):
+        record_verify_attempt(
+            payment,
+            "verify_not_success",
+            "Paystack says this payment is still processing.",
+        )
         return payment, "pending"
     if verified.status in ("failed", "abandoned"):
+        record_verify_attempt(
+            payment,
+            "verify_not_success",
+            "Paystack says this payment was not completed.",
+        )
         if verified.status == "abandoned":
             metadata = dict(payment.metadata or {})
             metadata["provider_status"] = "abandoned"
@@ -98,7 +120,13 @@ def reconcile_payment(payment, *, provider_status="abandoned"):
         payment.refresh_from_db()
         return payment, "failed"
     if verified.status != "success":
+        record_verify_attempt(
+            payment,
+            "verify_not_success",
+            "Paystack returned an unknown payment status.",
+        )
         return payment, "unavailable"
+    record_verify_attempt(payment, "success", "Payment verified with Paystack.")
 
     try:
         if payment.transaction_type == PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE:
@@ -161,6 +189,45 @@ def _parse_filter_date(value, *, end_of_day=False):
         return None
     boundary = time(23, 59, 59, 999999) if end_of_day else time(0, 0)
     return datetime.combine(day, boundary, tzinfo=NAIROBI).astimezone(dt_timezone.utc)
+
+
+LAZY_READER_RECONCILE_WINDOW = timedelta(hours=48)
+LAZY_READER_RECONCILE_LIMIT = 3
+LAZY_READER_RECONCILE_COOLDOWN_SECONDS = 60
+
+
+def lazy_reconcile_reader_payments(reader):
+    """Re-verify up to 3 of this reader's recent pending payments.
+
+    Called when a reader opens their account, library, or a paid article.
+    Rate-limited per reader so a page refresh never floods Paystack.
+    """
+    if reader is None or not getattr(reader, "is_authenticated", False):
+        return []
+    cache_key = f"reader-lazy-reconcile:{reader.pk}"
+    try:
+        if not cache.add(cache_key, 1, LAZY_READER_RECONCILE_COOLDOWN_SECONDS):
+            return []
+    except Exception:
+        return []
+    cutoff = timezone.now() - LAZY_READER_RECONCILE_WINDOW
+    pending = list(
+        PaymentTransaction.objects.filter(
+            reader=reader,
+            status__in=(
+                PaymentTransaction.Status.PENDING,
+                PaymentTransaction.Status.MISMATCH,
+            ),
+            created_at__gte=cutoff,
+        ).order_by("-created_at", "-pk")[:LAZY_READER_RECONCILE_LIMIT]
+    )
+    results = []
+    for payment in pending:
+        try:
+            results.append(reconcile_payment(payment))
+        except Exception:
+            continue
+    return results
 
 
 def _reconcile_stale_payments():
@@ -356,6 +423,84 @@ class StudioPaymentReverifyView(APIView):
                 "payment": payload,
             },
             status=200 if outcome != "unavailable" else 503,
+        )
+
+
+class StudioPaymentReconcileAllView(APIView):
+    """Owner action: safely re-check every pending or held payment."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "studio_payment_reverify"
+
+    def post(self, request):
+        candidates = list(
+            PaymentTransaction.objects.filter(
+                status__in=(
+                    PaymentTransaction.Status.PENDING,
+                    PaymentTransaction.Status.MISMATCH,
+                )
+            )
+            .order_by("created_at", "pk")[:200]
+            .values_list("pk", flat=True)
+        )
+        checked = 0
+        completed = 0
+        failed = 0
+        unavailable = 0
+        unresolved = []
+        for pk in candidates:
+            payment = PaymentTransaction.objects.filter(pk=pk).first()
+            if payment is None:
+                continue
+            if payment.status not in (
+                PaymentTransaction.Status.PENDING,
+                PaymentTransaction.Status.MISMATCH,
+            ):
+                continue
+            checked += 1
+            try:
+                payment, outcome = reconcile_payment(payment)
+            except Exception:
+                outcome = "unavailable"
+            if outcome == "successful":
+                completed += 1
+            elif outcome == "failed":
+                failed += 1
+            elif outcome == "unavailable":
+                unavailable += 1
+                unresolved.append(payment)
+            else:
+                unresolved.append(payment)
+        still_pending = len(unresolved)
+        first_reason = ""
+        if unresolved:
+            first = unresolved[0]
+            first_reason = (
+                first.verify_reason_code
+                or (first.mismatch_reason or {}).get("reason", "")
+                or "still_confirming"
+            )
+        summary = f"{checked} checked, {completed} completed, {still_pending} still pending"
+        if first_reason:
+            summary += f": {first_reason}"
+        return Response(
+            {
+                "checked": checked,
+                "completed": completed,
+                "still_pending": still_pending,
+                "failed": failed,
+                "unavailable": unavailable,
+                "summary": summary,
+                "unordered_reasons": [
+                    {
+                        "reference": item.internal_reference,
+                        "reason_code": item.verify_reason_code
+                        or (item.mismatch_reason or {}).get("reason", ""),
+                    }
+                    for item in unresolved
+                ],
+            }
         )
 
 

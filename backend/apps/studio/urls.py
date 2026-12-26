@@ -42,6 +42,7 @@ from apps.memberships.studio_views import (
     StudioPaymentExportView,
     StudioPaymentListView,
     StudioPaymentManualResolveView,
+    StudioPaymentReconcileAllView,
     StudioPaymentReverifyView,
 )
 from .newsletter_views import StudioNewsletterSubscriberExportView
@@ -54,6 +55,11 @@ urlpatterns = [
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
     path("payments/export/", StudioPaymentExportView.as_view(), name="payment-export"),
+    path(
+        "payments/reconcile-all/",
+        StudioPaymentReconcileAllView.as_view(),
+        name="payment-reconcile-all",
+    ),
     path(
         "payments/<int:pk>/reverify/",
         StudioPaymentReverifyView.as_view(),

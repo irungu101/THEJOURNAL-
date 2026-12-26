@@ -1,9 +1,11 @@
+import logging
 import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from .models import (
@@ -13,6 +15,69 @@ from .models import (
     PaymentTransaction,
 )
 from .paystack import PaystackError, amount_to_paystack_subunits, refund_paystack_transaction
+
+
+logger = logging.getLogger(__name__)
+
+VERIFY_OUTCOME_MESSAGES = {
+    "success": "Payment verified with Paystack.",
+    "verify_not_success": "Paystack reports this payment is not confirmed yet.",
+    "verify_http_error": "Paystack rejected the verification request.",
+    "verify_invalid_response": "Paystack returned an invalid verification response.",
+    "verify_configuration_error": "Payment verification is not configured.",
+    "verify_invalid_reference": "The payment reference is not valid.",
+    "paystack_unreachable": "Paystack could not be reached.",
+    "amount_mismatch": "The amount received does not match the order.",
+    "currency_mismatch": "The currency received does not match the order.",
+    "reference_mismatch": "The reference from Paystack does not match the order.",
+    "unknown_reference": "No payment record matches this reference.",
+    "pending_record_missing": "The payment has no valid provider reference.",
+    "invalid_stored_amount": "The stored payment amount or currency is invalid.",
+    "verification_mismatch": "The payment details did not match the order.",
+}
+
+
+def log_verify_event(reference, transaction_type, code):
+    logger.info(
+        "payment_verify reference=%s type=%s outcome=%s attempt=0",
+        reference,
+        transaction_type,
+        code,
+    )
+
+
+def record_verify_attempt(payment, code, message="", *, increment=True):
+    """Store a short outcome code and one-line message on the payment."""
+    if payment is None or not payment.pk:
+        return None
+    now = timezone.now()
+    plain_message = (message or VERIFY_OUTCOME_MESSAGES.get(code, ""))[:255]
+    updates = {
+        "verify_reason_code": code,
+        "verify_message": plain_message,
+        "last_verify_at": now,
+        "updated_at": now,
+    }
+    if increment:
+        updates["verify_attempts"] = F("verify_attempts") + 1
+    PaymentTransaction.objects.filter(pk=payment.pk).update(**updates)
+    payment.refresh_from_db(
+        fields=[
+            "verify_reason_code",
+            "verify_message",
+            "last_verify_at",
+            "verify_attempts",
+            "updated_at",
+        ]
+    )
+    logger.info(
+        "payment_verify reference=%s type=%s outcome=%s attempt=%s",
+        payment.internal_reference,
+        payment.transaction_type,
+        code,
+        payment.verify_attempts,
+    )
+    return payment
 
 
 def build_mismatch_reason(payment, provider_verification=None):
@@ -64,11 +129,15 @@ def mark_payment_mismatch(reference, provider_verification=None):
     kept for the owner and the payment is never silently granted.
     """
     payment = PaymentTransaction.objects.filter(internal_reference=reference).first()
-    if payment is None or payment.status not in (
+    if payment is None:
+        log_verify_event(reference, "UNKNOWN", "unknown_reference")
+        return None
+    if payment.status not in (
         PaymentTransaction.Status.PENDING,
         PaymentTransaction.Status.MISMATCH,
     ):
         return payment
+    was_pending = payment.status == PaymentTransaction.Status.PENDING
     metadata = dict(payment.metadata or {})
     mismatch = build_mismatch_reason(payment, provider_verification)
     metadata["mismatch"] = mismatch
@@ -78,6 +147,15 @@ def mark_payment_mismatch(reference, provider_verification=None):
     payment.metadata = metadata
     payment.save(
         update_fields=("status", "metadata", "mismatch_reason", "updated_at")
+    )
+    reason_code = mismatch.get("reason") or "verification_mismatch"
+    if reason_code == "status_mismatch":
+        reason_code = "verify_not_success"
+    record_verify_attempt(
+        payment,
+        reason_code,
+        mismatch.get("message") or VERIFY_OUTCOME_MESSAGES.get(reason_code, ""),
+        increment=was_pending,
     )
     return payment
 
@@ -315,11 +393,16 @@ def confirm_payment_transaction(confirmation):
     payment.status = PaymentTransaction.Status.SUCCESSFUL
     payment.confirmed_at = timezone.now()
     payment.mismatch_reason = {}
+    payment.verify_reason_code = "success"
+    payment.verify_message = VERIFY_OUTCOME_MESSAGES["success"]
+    payment.last_verify_at = payment.confirmed_at
     if confirmation.provider_fees is not None:
         fees = Decimal(str(confirmation.provider_fees))
         if not fees.is_finite() or fees < 0 or fees > Decimal(str(payment.amount)):
-            raise ValueError("Payment confirmation fees are invalid.")
-        payment.provider_fees = fees
+            # Paystack fees can exceed a very small charge; never block fulfilment.
+            fees = None
+        if fees is not None:
+            payment.provider_fees = fees
     payment.save(
         update_fields=(
             "status",
@@ -327,6 +410,9 @@ def confirm_payment_transaction(confirmation):
             "external_reference",
             "provider_fees",
             "mismatch_reason",
+            "verify_reason_code",
+            "verify_message",
+            "last_verify_at",
             "updated_at",
         )
     )
@@ -581,16 +667,61 @@ def activate_article_purchase_from_transaction(payment, article):
         ):
             raise ValueError("Related purchase does not match the transaction.")
         if purchase.transaction_reference != payment.internal_reference:
-            raise ValueError("Related purchase reference does not match the transaction.")
+            # A repeated purchase merges into an existing successful purchase.
+            # The merged purchase row keeps this payment's reference.
+            merged_source = ArticlePurchase.objects.filter(
+                reader=payment.reader,
+                article=article,
+                transaction_reference=payment.internal_reference,
+            ).exists()
+            if not merged_source:
+                raise ValueError(
+                    "Related purchase reference does not match the transaction."
+                )
         if purchase.status in (
             ArticlePurchase.Status.FAILED,
             ArticlePurchase.Status.REFUNDED,
         ):
             raise ValueError("A terminal purchase cannot be reactivated.")
         if purchase.status == ArticlePurchase.Status.PENDING:
-            purchase.status = ArticlePurchase.Status.SUCCESSFUL
-            purchase.purchased_at = payment.confirmed_at or timezone.now()
             now = timezone.now()
+            purchased_at = payment.confirmed_at or now
+            # A reader can pay again after an expired purchase, or buy twice.
+            # The database allows one SUCCESSFUL row per reader and article, so
+            # merge into the existing successful purchase instead of failing.
+            existing_success = (
+                ArticlePurchase.objects.filter(
+                    reader=payment.reader,
+                    article=article,
+                    status=ArticlePurchase.Status.SUCCESSFUL,
+                )
+                .exclude(pk=purchase.pk)
+                .first()
+            )
+            if existing_success is not None:
+                if existing_success.expires_at is not None:
+                    base = (
+                        existing_success.expires_at
+                        if existing_success.expires_at > now
+                        else now
+                    )
+                    existing_success.expires_at = (
+                        compute_expiry(base) if duration_days else None
+                    )
+                    existing_success.save(
+                        update_fields=("expires_at", "updated_at")
+                    )
+                purchase.status = ArticlePurchase.Status.REVOKED
+                purchase.purchased_at = purchased_at
+                purchase.save(
+                    update_fields=("status", "purchased_at", "updated_at")
+                )
+                payment.related_purchase = existing_success
+                payment.save(update_fields=("related_purchase", "updated_at"))
+                sync_article_purchase_entitlement(existing_success)
+                return existing_success
+            purchase.status = ArticlePurchase.Status.SUCCESSFUL
+            purchase.purchased_at = purchased_at
             if purchase.expires_at is not None and purchase.expires_at > now:
                 purchase.expires_at = compute_expiry(purchase.expires_at) if duration_days else None
             else:

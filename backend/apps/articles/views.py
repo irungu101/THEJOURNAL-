@@ -144,6 +144,10 @@ class ArticleDetailView(RetrieveAPIView):
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
         user = request.user
+        if user.is_authenticated:
+            from apps.memberships.studio_views import lazy_reconcile_reader_payments
+
+            lazy_reconcile_reader_payments(user)
         if (
             user.is_authenticated
             and getattr(instance, "access_type", None) != Article.AccessType.FREE

@@ -169,6 +169,10 @@ class CreatorPaymentTransactionSerializer(ReaderPaymentTransactionSerializer):
             "external_reference",
             "metadata",
             "mismatch_reason",
+            "verify_reason_code",
+            "verify_message",
+            "last_verify_at",
+            "verify_attempts",
             "reader",
         )
         read_only_fields = fields

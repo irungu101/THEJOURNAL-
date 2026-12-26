@@ -42,9 +42,11 @@ from .services import (
     fail_pending_article_purchase_payment,
     fail_pending_membership_payment,
     generate_internal_reference,
+    log_verify_event,
     mark_payment_mismatch,
     process_verified_article_purchase,
     process_verified_membership_payment,
+    record_verify_attempt,
 )
 
 
@@ -275,11 +277,13 @@ def _payment_verification_rate_limit_response(request):
 
 class ArticlePurchasePaymentVerifyView(APIView):
     permission_classes = (IsReaderAccount,)
+    _skip_rate_limit = False
 
     def post(self, request):
-        rate_limit_response = _payment_verification_rate_limit_response(request)
-        if rate_limit_response is not None:
-            return rate_limit_response
+        if not getattr(self, "_skip_rate_limit", False):
+            rate_limit_response = _payment_verification_rate_limit_response(request)
+            if rate_limit_response is not None:
+                return rate_limit_response
         serializer = MembershipPaymentVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reference = serializer.validated_data["reference"]
@@ -293,6 +297,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
             .first()
         )
         if payment is None:
+            log_verify_event(reference, "ARTICLE_PURCHASE", "unknown_reference")
             return Response(
                 {"detail": "Payment transaction was not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -322,17 +327,20 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 payment.confirmed_at is None
                 or payment.external_reference != payment.internal_reference
             ):
+                record_verify_attempt(
+                    payment,
+                    "pending_record_missing",
+                    "The stored payment confirmation is incomplete.",
+                )
                 return Response(
                     {"detail": "The stored payment confirmation is invalid."},
                     status=status.HTTP_409_CONFLICT,
                 )
-            return self.activate(reference)
-        if payment.status == PaymentTransaction.Status.MISMATCH:
-            return Response(
-                {"status": "pending", "reference": reference},
-                status=status.HTTP_202_ACCEPTED,
-            )
-        if payment.status != PaymentTransaction.Status.PENDING:
+            return self.activate(request, reference)
+        if payment.status not in (
+            PaymentTransaction.Status.PENDING,
+            PaymentTransaction.Status.MISMATCH,
+        ):
             return Response(
                 {"detail": "This payment is not available for verification."},
                 status=status.HTTP_409_CONFLICT,
@@ -341,6 +349,11 @@ class ArticlePurchasePaymentVerifyView(APIView):
             not payment.external_reference
             or payment.external_reference != payment.internal_reference
         ):
+            record_verify_attempt(
+                payment,
+                "pending_record_missing",
+                "The payment has no valid provider reference.",
+            )
             return Response(
                 {"detail": "This payment has no valid provider reference."},
                 status=status.HTTP_409_CONFLICT,
@@ -349,6 +362,11 @@ class ArticlePurchasePaymentVerifyView(APIView):
         try:
             amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
+            record_verify_attempt(
+                payment,
+                "invalid_stored_amount",
+                "The stored payment amount or currency is invalid.",
+            )
             return Response(
                 {"detail": "The stored payment amount or currency is invalid."},
                 status=status.HTTP_409_CONFLICT,
@@ -357,6 +375,8 @@ class ArticlePurchasePaymentVerifyView(APIView):
         try:
             verified = verify_paystack_transaction(payment.external_reference)
         except PaystackError as error:
+            code = getattr(error, "reason_code", "verify_failed")
+            record_verify_attempt(payment, code, error.public_message)
             return Response(
                 {
                     "status": "verification_unavailable",
@@ -366,10 +386,25 @@ class ArticlePurchasePaymentVerifyView(APIView):
             )
 
         if verified.status in ("pending", "ongoing"):
-            return self.current_pending_response(reference)
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack says this payment is still processing.",
+            )
+            return self.current_pending_response(request, reference)
         if verified.status in ("failed", "abandoned"):
-            return self.handle_provider_failure(reference)
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack says this payment was not completed.",
+            )
+            return self.handle_provider_failure(request, reference)
         if verified.status != "success":
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack returned an unknown payment status.",
+            )
             return Response(
                 {
                     "status": "verification_unavailable",
@@ -377,13 +412,14 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-        return self.activate(reference, provider_verification=verified)
+        record_verify_attempt(payment, "success", "Payment verified with Paystack.")
+        return self.activate(request, reference, provider_verification=verified)
 
-    def current_pending_response(self, reference):
+    def current_pending_response(self, request, reference):
         try:
             payment = PaymentTransaction.objects.get(
                 internal_reference=reference,
-                reader=self.request.user,
+                reader=request.user,
             )
         except PaymentTransaction.DoesNotExist:
             return Response(
@@ -391,7 +427,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         if payment.status == PaymentTransaction.Status.SUCCESSFUL:
-            return self.activate(reference)
+            return self.activate(request, reference)
         if payment.status in (
             PaymentTransaction.Status.FAILED,
             PaymentTransaction.Status.REFUNDED,
@@ -412,11 +448,11 @@ class ArticlePurchasePaymentVerifyView(APIView):
             status=status.HTTP_202_ACCEPTED,
         )
 
-    def handle_provider_failure(self, reference):
+    def handle_provider_failure(self, request, reference):
         try:
             payment = PaymentTransaction.objects.get(
                 internal_reference=reference,
-                reader=self.request.user,
+                reader=request.user,
             )
             payment = fail_pending_article_purchase_payment(payment.pk)
         except DatabaseError:
@@ -433,7 +469,7 @@ class ArticlePurchasePaymentVerifyView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         if payment.status == PaymentTransaction.Status.SUCCESSFUL:
-            return self.activate(reference)
+            return self.activate(request, reference)
         if payment.status == PaymentTransaction.Status.REFUNDED:
             return Response(
                 {
@@ -451,12 +487,12 @@ class ArticlePurchasePaymentVerifyView(APIView):
             status=status.HTTP_402_PAYMENT_REQUIRED,
         )
 
-    def activate(self, reference, provider_verification=None):
+    def activate(self, request, reference, provider_verification=None):
         try:
             purchase = process_verified_article_purchase(
                 reference,
                 provider_verification,
-                reader_id=self.request.user.pk,
+                reader_id=request.user.pk,
             )
         except PaymentTransaction.DoesNotExist:
             return Response(
@@ -582,11 +618,13 @@ class MembershipPaymentInitializeView(APIView):
 
 class MembershipPaymentVerifyView(APIView):
     permission_classes = (IsReaderAccount,)
+    _skip_rate_limit = False
 
     def post(self, request):
-        rate_limit_response = _payment_verification_rate_limit_response(request)
-        if rate_limit_response is not None:
-            return rate_limit_response
+        if not getattr(self, "_skip_rate_limit", False):
+            rate_limit_response = _payment_verification_rate_limit_response(request)
+            if rate_limit_response is not None:
+                return rate_limit_response
         serializer = MembershipPaymentVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reference = serializer.validated_data["reference"]
@@ -610,21 +648,27 @@ class MembershipPaymentVerifyView(APIView):
 
         if payment.transaction_type != PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE:
             # All payment types return through this endpoint: branch by reference type.
+            # Route by instantiating the correct view for this request without
+            # relying on DRF dispatch (which would re-parse the body and re-auth).
             tt = payment.transaction_type
+            view = None
             if tt == PaymentTransaction.TransactionType.ARTICLE_PURCHASE:
-                response = ArticlePurchasePaymentVerifyView().post(request)
+                view = ArticlePurchasePaymentVerifyView()
             elif tt == PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
                 if payment.related_shop_order_id:
-                    response = ShopPaymentVerifyView().post(request)
+                    view = ShopPaymentVerifyView()
                 else:
-                    response = ProductOrderVerifyView().post(request)
+                    view = ProductOrderVerifyView()
             elif tt == PaymentTransaction.TransactionType.EVENT_TICKET:
-                response = EventTicketVerifyView().post(request)
-            else:
+                view = EventTicketVerifyView()
+            if view is None:
                 return Response(
                     {"detail": "This transaction cannot be verified here."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            view._skip_rate_limit = True
+            view.request = request
+            response = view.post(request)
             if isinstance(response.data, dict):
                 response.data["transaction_type"] = tt
             return response
@@ -650,12 +694,20 @@ class MembershipPaymentVerifyView(APIView):
                 payment.confirmed_at is None
                 or payment.external_reference != payment.internal_reference
             ):
+                record_verify_attempt(
+                    payment,
+                    "pending_record_missing",
+                    "The stored payment confirmation is incomplete.",
+                )
                 return Response(
                     {"detail": "The stored payment confirmation is invalid."},
                     status=status.HTTP_409_CONFLICT,
                 )
             return self.activate(reference, reference)
-        if payment.status != PaymentTransaction.Status.PENDING:
+        if payment.status not in (
+            PaymentTransaction.Status.PENDING,
+            PaymentTransaction.Status.MISMATCH,
+        ):
             return Response(
                 {"detail": "This payment is not available for verification."},
                 status=status.HTTP_409_CONFLICT,
@@ -664,6 +716,11 @@ class MembershipPaymentVerifyView(APIView):
             not payment.external_reference
             or payment.external_reference != payment.internal_reference
         ):
+            record_verify_attempt(
+                payment,
+                "pending_record_missing",
+                "The payment has no valid provider reference.",
+            )
             return Response(
                 {"detail": "This payment has no valid provider reference."},
                 status=status.HTTP_409_CONFLICT,
@@ -672,6 +729,11 @@ class MembershipPaymentVerifyView(APIView):
         try:
             amount_to_paystack_subunits(payment.amount, payment.currency)
         except PaystackError:
+            record_verify_attempt(
+                payment,
+                "invalid_stored_amount",
+                "The stored payment amount or currency is invalid.",
+            )
             return Response(
                 {"detail": "The stored payment amount or currency is invalid."},
                 status=status.HTTP_409_CONFLICT,
@@ -680,6 +742,8 @@ class MembershipPaymentVerifyView(APIView):
         try:
             verified = verify_paystack_transaction(payment.external_reference)
         except PaystackError as error:
+            code = getattr(error, "reason_code", "verify_failed")
+            record_verify_attempt(payment, code, error.public_message)
             return Response(
                 {
                     "status": "verification_unavailable",
@@ -689,10 +753,25 @@ class MembershipPaymentVerifyView(APIView):
             )
 
         if verified.status in ("pending", "ongoing"):
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack says this payment is still processing.",
+            )
             return self.current_pending_response(reference)
         if verified.status in ("failed", "abandoned"):
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack says this payment was not completed.",
+            )
             return self.handle_provider_failure(reference)
         if verified.status != "success":
+            record_verify_attempt(
+                payment,
+                "verify_not_success",
+                "Paystack returned an unknown payment status.",
+            )
             return Response(
                 {
                     "status": "verification_unavailable",
@@ -700,6 +779,7 @@ class MembershipPaymentVerifyView(APIView):
                 },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
+        record_verify_attempt(payment, "success", "Payment verified with Paystack.")
 
         return self.activate(
             reference,
@@ -928,6 +1008,7 @@ class ProductOrderCheckoutView(APIView):
 
 class ProductOrderVerifyView(APIView):
     permission_classes = (IsReaderAccount,)
+    _skip_rate_limit = False
 
     def post(self, request):
         from apps.products.services import (
@@ -938,9 +1019,10 @@ class ProductOrderVerifyView(APIView):
             fail_pending_product_order,
             process_verified_product_order,
         )
-        rate_limit_response = _payment_verification_rate_limit_response(request)
-        if rate_limit_response is not None:
-            return rate_limit_response
+        if not getattr(self, "_skip_rate_limit", False):
+            rate_limit_response = _payment_verification_rate_limit_response(request)
+            if rate_limit_response is not None:
+                return rate_limit_response
         serializer = MembershipPaymentVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reference = serializer.validated_data["reference"]
@@ -948,33 +1030,13 @@ class ProductOrderVerifyView(APIView):
             "related_product_order", "related_product_order__product"
         ).filter(internal_reference=reference, reader=request.user).first()
         if payment is None:
+            log_verify_event(reference, "PRODUCT_PURCHASE", "unknown_reference")
             return Response({"detail": "Payment transaction was not found."}, status=404)
         if payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE:
             return Response({"detail": "This transaction cannot activate a product order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
-        if payment.status == PaymentTransaction.Status.MISMATCH:
-            return Response({"status": "pending", "reference": reference}, status=202)
-        if payment.status == PaymentTransaction.Status.PENDING:
-            try:
-                verified = verify_paystack_transaction(payment.external_reference)
-            except PaystackError as error:
-                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
-            if verified.status in ("pending", "ongoing"):
-                return Response({"status": "pending", "reference": reference}, status=202)
-            if verified.status in ("failed", "abandoned"):
-                fail_pending_product_order(payment.pk)
-                return Response({"status": "failed", "reference": reference}, status=402)
-            if verified.status != "success":
-                return Response({"status": "verification_unavailable"}, status=502)
-            try:
-                order = process_verified_product_order(reference, verified, reader_id=request.user.pk)
-            except ProductPaymentVerificationError:
-                mark_payment_mismatch(reference, verified)
-                return Response({"status": "verification_mismatch"}, status=502)
-            except (ProductPaymentStateError, ProductOutOfStock, ProductCheckoutError, DatabaseError):
-                return Response({"status": "activation_pending", "reference": reference}, status=503)
-        else:
+        if payment.status not in (PaymentTransaction.Status.PENDING, PaymentTransaction.Status.MISMATCH):
             try:
                 order = process_verified_product_order(reference, reader_id=request.user.pk)
             except ProductPaymentVerificationError:
@@ -982,6 +1044,34 @@ class ProductOrderVerifyView(APIView):
                 return Response({"status": "verification_mismatch"}, status=502)
             except (ProductPaymentStateError, ProductOutOfStock):
                 return Response({"status": "activation_pending"}, status=503)
+        else:
+            if not payment.external_reference or payment.external_reference != payment.internal_reference:
+                record_verify_attempt(payment, "pending_record_missing", "The payment has no valid provider reference.")
+                return Response({"status": "verification_unavailable", "detail": "This payment has no valid provider reference."}, status=409)
+            try:
+                verified = verify_paystack_transaction(payment.external_reference)
+            except PaystackError as error:
+                code = getattr(error, "reason_code", "verify_failed")
+                record_verify_attempt(payment, code, error.public_message)
+                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
+            if verified.status in ("pending", "ongoing"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment is still processing.")
+                return Response({"status": "pending", "reference": reference}, status=202)
+            if verified.status in ("failed", "abandoned"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment was not completed.")
+                fail_pending_product_order(payment.pk)
+                return Response({"status": "failed", "reference": reference}, status=402)
+            if verified.status != "success":
+                record_verify_attempt(payment, "verify_not_success", "Paystack returned an unknown payment status.")
+                return Response({"status": "verification_unavailable"}, status=502)
+            record_verify_attempt(payment, "success", "Payment verified with Paystack.")
+            try:
+                order = process_verified_product_order(reference, verified, reader_id=request.user.pk)
+            except ProductPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
+                return Response({"status": "verification_mismatch"}, status=502)
+            except (ProductPaymentStateError, ProductOutOfStock, ProductCheckoutError, DatabaseError):
+                return Response({"status": "activation_pending", "reference": reference}, status=503)
         return Response({
             "status": "successful",
             "reference": reference,
@@ -1082,6 +1172,7 @@ class EventTicketCheckoutView(APIView):
 
 class EventTicketVerifyView(APIView):
     permission_classes = (IsReaderAccount,)
+    _skip_rate_limit = False
 
     def post(self, request):
         from apps.events.services import (
@@ -1091,9 +1182,10 @@ class EventTicketVerifyView(APIView):
             fail_pending_ticket_order,
             process_verified_event_ticket_order,
         )
-        rate_limit_response = _payment_verification_rate_limit_response(request)
-        if rate_limit_response is not None:
-            return rate_limit_response
+        if not getattr(self, "_skip_rate_limit", False):
+            rate_limit_response = _payment_verification_rate_limit_response(request)
+            if rate_limit_response is not None:
+                return rate_limit_response
         serializer = MembershipPaymentVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reference = serializer.validated_data["reference"]
@@ -1101,33 +1193,13 @@ class EventTicketVerifyView(APIView):
             "related_ticket_order", "related_ticket_order__event"
         ).filter(internal_reference=reference, reader=request.user).first()
         if payment is None:
+            log_verify_event(reference, "EVENT_TICKET", "unknown_reference")
             return Response({"detail": "Payment transaction was not found."}, status=404)
         if payment.transaction_type != PaymentTransaction.TransactionType.EVENT_TICKET:
             return Response({"detail": "This transaction cannot activate event tickets."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
-        if payment.status == PaymentTransaction.Status.MISMATCH:
-            return Response({"status": "pending", "reference": reference}, status=202)
-        if payment.status == PaymentTransaction.Status.PENDING:
-            try:
-                verified = verify_paystack_transaction(payment.external_reference)
-            except PaystackError as error:
-                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
-            if verified.status in ("pending", "ongoing"):
-                return Response({"status": "pending", "reference": reference}, status=202)
-            if verified.status in ("failed", "abandoned"):
-                fail_pending_ticket_order(payment.pk)
-                return Response({"status": "failed", "reference": reference}, status=402)
-            if verified.status != "success":
-                return Response({"status": "verification_unavailable"}, status=502)
-            try:
-                order = process_verified_event_ticket_order(reference, verified, reader_id=request.user.pk)
-            except TicketPaymentVerificationError:
-                mark_payment_mismatch(reference, verified)
-                return Response({"status": "verification_mismatch"}, status=502)
-            except (TicketPaymentStateError, TicketSoldOut, DatabaseError):
-                return Response({"status": "activation_pending", "reference": reference}, status=503)
-        else:
+        if payment.status not in (PaymentTransaction.Status.PENDING, PaymentTransaction.Status.MISMATCH):
             try:
                 order = process_verified_event_ticket_order(reference, reader_id=request.user.pk)
             except TicketPaymentVerificationError:
@@ -1136,6 +1208,34 @@ class EventTicketVerifyView(APIView):
             except TicketPaymentStateError:
                 return Response({"detail": "This payment cannot activate event tickets."}, status=409)
             except (TicketSoldOut, DatabaseError):
+                return Response({"status": "activation_pending", "reference": reference}, status=503)
+        else:
+            if not payment.external_reference or payment.external_reference != payment.internal_reference:
+                record_verify_attempt(payment, "pending_record_missing", "The payment has no valid provider reference.")
+                return Response({"status": "verification_unavailable", "detail": "This payment has no valid provider reference."}, status=409)
+            try:
+                verified = verify_paystack_transaction(payment.external_reference)
+            except PaystackError as error:
+                code = getattr(error, "reason_code", "verify_failed")
+                record_verify_attempt(payment, code, error.public_message)
+                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
+            if verified.status in ("pending", "ongoing"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment is still processing.")
+                return Response({"status": "pending", "reference": reference}, status=202)
+            if verified.status in ("failed", "abandoned"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment was not completed.")
+                fail_pending_ticket_order(payment.pk)
+                return Response({"status": "failed", "reference": reference}, status=402)
+            if verified.status != "success":
+                record_verify_attempt(payment, "verify_not_success", "Paystack returned an unknown payment status.")
+                return Response({"status": "verification_unavailable"}, status=502)
+            record_verify_attempt(payment, "success", "Payment verified with Paystack.")
+            try:
+                order = process_verified_event_ticket_order(reference, verified, reader_id=request.user.pk)
+            except TicketPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
+                return Response({"status": "verification_mismatch"}, status=502)
+            except (TicketPaymentStateError, TicketSoldOut, DatabaseError):
                 return Response({"status": "activation_pending", "reference": reference}, status=503)
         return Response(
             {
@@ -1266,6 +1366,7 @@ def paystack_webhook(request):
         internal_reference=reference,
     ).first()
     if payment is None:
+        log_verify_event(reference, "UNKNOWN", "unknown_reference")
         return JsonResponse({"status": "ignored"})
     is_membership_payment = (
         payment.transaction_type
@@ -1295,19 +1396,28 @@ def paystack_webhook(request):
         PaymentTransaction.Status.REFUNDED,
     ):
         return JsonResponse({"status": "ignored"})
-    if (
-        payment.status
-        not in (
-            PaymentTransaction.Status.PENDING,
-            PaymentTransaction.Status.SUCCESSFUL,
+    if payment.external_reference != reference:
+        record_verify_attempt(
+            payment,
+            "pending_record_missing",
+            "The provider reference did not match the payment record.",
         )
-        or payment.external_reference != reference
+        return JsonResponse({"status": "ignored"})
+    if payment.status not in (
+        PaymentTransaction.Status.PENDING,
+        PaymentTransaction.Status.MISMATCH,
+        PaymentTransaction.Status.SUCCESSFUL,
     ):
         return JsonResponse({"status": "ignored"})
 
     try:
         verified = verify_paystack_transaction(reference)
-    except PaystackError:
+    except PaystackError as error:
+        record_verify_attempt(
+            payment,
+            getattr(error, "reason_code", "verify_failed"),
+            error.public_message,
+        )
         return JsonResponse(
             {
                 "status": "verification_unavailable",
@@ -1316,6 +1426,11 @@ def paystack_webhook(request):
             status=503,
         )
     if verified.status != "success":
+        record_verify_attempt(
+            payment,
+            "verify_not_success",
+            "Paystack reports this payment is not confirmed yet.",
+        )
         return JsonResponse(
             {
                 "status": "verification_unavailable",
@@ -1323,6 +1438,7 @@ def paystack_webhook(request):
             },
             status=503,
         )
+    record_verify_attempt(payment, "success", "Payment verified with Paystack.")
 
     from apps.events.services import (
         TicketPaymentStateError,
@@ -1345,7 +1461,12 @@ def paystack_webhook(request):
         elif is_article_purchase:
             process_verified_article_purchase(reference, verified)
         elif is_product_purchase:
-            process_verified_product_order(reference, verified)
+            if payment.related_shop_order_id and not payment.related_product_order_id:
+                from apps.products.shop_services import process_verified_shop_order
+
+                process_verified_shop_order(reference, verified)
+            else:
+                process_verified_product_order(reference, verified)
         else:
             process_verified_event_ticket_order(reference, verified)
     except (
@@ -1643,6 +1764,7 @@ class ShopCheckoutView(APIView):
 
 class ShopPaymentVerifyView(APIView):
     permission_classes = (IsReaderAccount,)
+    _skip_rate_limit = False
 
     def post(self, request):
         from apps.products.shop_services import (
@@ -1653,9 +1775,10 @@ class ShopPaymentVerifyView(APIView):
             process_verified_shop_order,
         )
 
-        rate_limit_response = _payment_verification_rate_limit_response(request)
-        if rate_limit_response is not None:
-            return rate_limit_response
+        if not getattr(self, "_skip_rate_limit", False):
+            rate_limit_response = _payment_verification_rate_limit_response(request)
+            if rate_limit_response is not None:
+                return rate_limit_response
         serializer = MembershipPaymentVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reference = serializer.validated_data["reference"]
@@ -1663,6 +1786,7 @@ class ShopPaymentVerifyView(APIView):
             "related_shop_order"
         ).filter(internal_reference=reference, reader=request.user).first()
         if payment is None:
+            log_verify_event(reference, "SHOP_ORDER", "unknown_reference")
             return Response({"detail": "Payment transaction was not found."}, status=404)
         if (
             payment.transaction_type != PaymentTransaction.TransactionType.PRODUCT_PURCHASE
@@ -1671,28 +1795,7 @@ class ShopPaymentVerifyView(APIView):
             return Response({"detail": "This transaction cannot activate a shop order."}, status=400)
         if payment.status in (PaymentTransaction.Status.FAILED, PaymentTransaction.Status.REFUNDED):
             return Response({"status": payment.status.lower()}, status=409)
-        if payment.status == PaymentTransaction.Status.MISMATCH:
-            return Response({"status": "pending", "reference": reference}, status=202)
-        if payment.status == PaymentTransaction.Status.PENDING:
-            try:
-                verified = verify_paystack_transaction(payment.external_reference)
-            except PaystackError as error:
-                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
-            if verified.status in ("pending", "ongoing"):
-                return Response({"status": "pending", "reference": reference}, status=202)
-            if verified.status in ("failed", "abandoned"):
-                fail_pending_shop_order(payment)
-                return Response({"status": "failed", "reference": reference}, status=402)
-            if verified.status != "success":
-                return Response({"status": "verification_unavailable"}, status=502)
-            try:
-                order = process_verified_shop_order(reference, verified, reader_id=request.user.pk)
-            except ShopPaymentVerificationError:
-                mark_payment_mismatch(reference, verified)
-                return Response({"status": "verification_mismatch"}, status=502)
-            except (ShopPaymentStateError,):
-                return Response({"status": "activation_pending", "reference": reference}, status=503)
-        else:
+        if payment.status not in (PaymentTransaction.Status.PENDING, PaymentTransaction.Status.MISMATCH):
             try:
                 order = process_verified_shop_order(reference, reader_id=request.user.pk)
             except ShopPaymentVerificationError:
@@ -1700,6 +1803,34 @@ class ShopPaymentVerifyView(APIView):
                 return Response({"status": "verification_mismatch"}, status=502)
             except ShopPaymentStateError:
                 return Response({"detail": "This payment cannot activate a shop order."}, status=409)
+        else:
+            if not payment.external_reference or payment.external_reference != payment.internal_reference:
+                record_verify_attempt(payment, "pending_record_missing", "The payment has no valid provider reference.")
+                return Response({"status": "verification_unavailable", "detail": "This payment has no valid provider reference."}, status=409)
+            try:
+                verified = verify_paystack_transaction(payment.external_reference)
+            except PaystackError as error:
+                code = getattr(error, "reason_code", "verify_failed")
+                record_verify_attempt(payment, code, error.public_message)
+                return Response({"status": "verification_unavailable", "detail": error.public_message}, status=error.http_status)
+            if verified.status in ("pending", "ongoing"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment is still processing.")
+                return Response({"status": "pending", "reference": reference}, status=202)
+            if verified.status in ("failed", "abandoned"):
+                record_verify_attempt(payment, "verify_not_success", "Paystack says this payment was not completed.")
+                fail_pending_shop_order(payment)
+                return Response({"status": "failed", "reference": reference}, status=402)
+            if verified.status != "success":
+                record_verify_attempt(payment, "verify_not_success", "Paystack returned an unknown payment status.")
+                return Response({"status": "verification_unavailable"}, status=502)
+            record_verify_attempt(payment, "success", "Payment verified with Paystack.")
+            try:
+                order = process_verified_shop_order(reference, verified, reader_id=request.user.pk)
+            except ShopPaymentVerificationError:
+                mark_payment_mismatch(reference, verified)
+                return Response({"status": "verification_mismatch"}, status=502)
+            except (ShopPaymentStateError,):
+                return Response({"status": "activation_pending", "reference": reference}, status=503)
         return Response(
             {
                 "status": "successful",

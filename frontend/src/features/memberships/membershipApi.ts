@@ -15,6 +15,7 @@ import type {
   ReaderEntitlement,
   ReaderMembership,
   ReaderPaymentTransaction,
+  StudioPaymentReconcileAllResult,
   StudioPaymentReverifyResult,
   TransactionFilters,
 } from './membershipTypes'
@@ -87,6 +88,10 @@ interface CreatorPaymentTransactionResponse {
     expected_currency?: string
     received_currency?: string | null
   } | null
+  verify_reason_code?: string
+  verify_message?: string
+  last_verify_at?: string | null
+  verify_attempts?: number
   confirmed_at: string | null
   refunded_at: string | null
   created_at: string
@@ -340,6 +345,10 @@ function mapTransaction(
           receivedCurrency: transaction.mismatch_reason.received_currency,
         }
       : null,
+    verifyReasonCode: transaction.verify_reason_code || '',
+    verifyMessage: transaction.verify_message || '',
+    lastVerifyAt: transaction.last_verify_at ?? null,
+    verifyAttempts: transaction.verify_attempts ?? 0,
     confirmedAt: transaction.confirmed_at,
     refundedAt: transaction.refunded_at,
     createdAt: transaction.created_at,
@@ -572,6 +581,30 @@ export const membershipApi = {
     return {
       outcome: response.outcome,
       payment: mapTransaction(response.payment),
+    }
+  },
+
+  async reconcileAllStudioPayments(): Promise<StudioPaymentReconcileAllResult> {
+    const response = await postJson<{
+      checked: number
+      completed: number
+      still_pending: number
+      failed: number
+      unavailable: number
+      summary: string
+      unordered_reasons?: Array<{ reference: string; reason_code: string }>
+    }>('/studio/payments/reconcile-all/', {})
+    return {
+      checked: response.checked,
+      completed: response.completed,
+      stillPending: response.still_pending,
+      failed: response.failed,
+      unavailable: response.unavailable,
+      summary: response.summary,
+      unresolvedReasons: (response.unordered_reasons ?? []).map((item) => ({
+        reference: item.reference,
+        reasonCode: item.reason_code,
+      })),
     }
   },
 

@@ -326,6 +326,9 @@ class CurrentUserView(APIView):
                 {"detail": "Authentication credentials were not provided."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+        from apps.memberships.studio_views import lazy_reconcile_reader_payments
+
+        lazy_reconcile_reader_payments(request.user)
         return Response({"user": UserProfileSerializer(request.user).data})
 
     def patch(self, request):
