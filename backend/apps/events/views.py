@@ -345,7 +345,8 @@ class StudioEventCheckInView(APIView):
                 status=409,
             )
         ticket.checked_in_at = timezone.now()
-        ticket.save(update_fields=("checked_in_at",))
+        ticket.checked_in_by = request.user
+        ticket.save(update_fields=("checked_in_at", "checked_in_by"))
         return Response(
             {
                 "status": "checked_in",

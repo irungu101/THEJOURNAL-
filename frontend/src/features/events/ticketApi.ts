@@ -19,7 +19,7 @@ export interface ReaderTicket {
   holderName: string
   holderEmail: string
   purchasedAt: string | null
-  tickets: Array<{ id: number; ticketIndex: number; code: string; holderName: string; checkedInAt: string | null }>
+  tickets: Array<{ id: number; ticketIndex: number; code: string; holderName: string; checkedInAt: string | null; qrUrl?: string }>
 }
 
 interface RawTicketOrder {
@@ -40,7 +40,7 @@ interface RawTicketOrder {
   transaction_reference: string
   holder_name: string
   holder_email: string
-  tickets: Array<{ id: number; ticket_index: number; code: string; holder_name: string; checked_in_at: string | null }>
+  tickets: Array<{ id: number; ticket_index: number; code: string; holder_name: string; checked_in_at: string | null; qr_url?: string }>
   purchased_at: string | null
 }
 
@@ -70,6 +70,7 @@ function mapTicket(raw: RawTicketOrder): ReaderTicket {
       code: ticket.code,
       holderName: ticket.holder_name,
       checkedInAt: ticket.checked_in_at,
+      qrUrl: ticket.qr_url,
     })),
   }
 }

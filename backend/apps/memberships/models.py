@@ -327,6 +327,9 @@ class PaymentTransaction(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     refunded_at = models.DateTimeField(null=True, blank=True)
+    receipt_code = models.CharField(
+        max_length=64, unique=True, null=True, blank=True
+    )
     verify_reason_code = models.CharField(max_length=40, blank=True, default="")
     verify_message = models.CharField(max_length=255, blank=True, default="")
     last_verify_at = models.DateTimeField(null=True, blank=True)

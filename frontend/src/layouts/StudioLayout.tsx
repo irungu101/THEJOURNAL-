@@ -11,6 +11,7 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  ScanLine,
   ShoppingBag,
   Users,
   X,
@@ -51,6 +52,7 @@ function safeBackdropUrl(value: string): string {
 
 const navigation: StudioNavigationItem[] = [
   { label: 'Overview', path: '/studio', icon: BookOpen },
+  { label: 'Scan', path: '/studio/scan', icon: ScanLine },
   { label: 'Articles', path: '/studio/articles', icon: FileText },
   { label: 'Memberships', path: '/studio/memberships', icon: Users },
   { label: 'Transactions', path: '/studio/transactions', icon: CreditCard },

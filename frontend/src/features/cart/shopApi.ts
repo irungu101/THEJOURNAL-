@@ -88,6 +88,7 @@ export interface ShopOrder {
   currency: string
   payment_reference: string | null
   collection_code: string
+  collection_qr_url?: string
   status_note: string
   owner_note: string
   paid_at: string | null

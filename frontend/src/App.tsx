@@ -21,6 +21,8 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const StudioRewardsPage = lazy(() => import('./pages/StudioRewardsPage'))
 const TicketPage = lazy(() => import('./pages/TicketPage'))
 const StudioEventCheckInPage = lazy(() => import('./pages/StudioEventCheckInPage'))
+const StudioScanPage = lazy(() => import('./pages/StudioScanPage'))
+const VerifyPage = lazy(() => import('./pages/VerifyPage'))
 const AccountActionPage = lazy(() => import('./pages/AccountActionPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturnPage'))
@@ -113,6 +115,7 @@ function App() {
                   <Route element={<StudioCommunityPage />} path="community" />
                   <Route element={<StudioRewardsPage />} path="rewards" />
                   <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />
+                  <Route element={<StudioScanPage />} path="scan" />
                   <Route element={<DemoChecklistPage />} path="demo" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
                   <Route element={<StudioEventsPage />} path="events" />
@@ -149,6 +152,7 @@ function App() {
                 <Route path="/login" element={<ReaderAuthPage mode="login" />} />
                 <Route path="/register" element={<ReaderAuthPage mode="register" />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/verify/:code" element={<VerifyPage />} />
                 <Route
                   path="/newsletter/confirm"
                   element={<NewsletterActionPage action="confirm" />}

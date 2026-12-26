@@ -257,10 +257,22 @@ class PublicEventDetailSerializer(PublicEventSerializer):
 
 
 class IssuedTicketSerializer(serializers.ModelSerializer):
+    qr_url = serializers.SerializerMethodField()
+
     class Meta:
         model = IssuedTicket
-        fields = ("id", "ticket_index", "code", "holder_name", "checked_in_at")
+        fields = (
+            "id",
+            "ticket_index",
+            "code",
+            "holder_name",
+            "checked_in_at",
+            "qr_url",
+        )
         read_only_fields = fields
+
+    def get_qr_url(self, obj):
+        return f"/api/v1/verify/{obj.code}/qr/"
 
 
 class PublicEventTicketOrderSerializer(serializers.ModelSerializer):

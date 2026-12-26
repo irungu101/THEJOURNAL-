@@ -252,6 +252,13 @@ function MembershipPaymentReturnPage() {
           <Link className="button button-primary" to="/account#memberships">
             View membership <ArrowRight size={15} aria-hidden="true" />
           </Link>
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/receipts/${encodeURIComponent(reference)}/pdf/`}
+          >
+            Download receipt (PDF)
+          </a>
           <Link className="text-link" to="/articles">
             Return to the writing
           </Link>

@@ -186,6 +186,13 @@ function ArticlePaymentReturnPage() {
               Browse articles <ArrowRight size={15} aria-hidden="true" />
             </Link>
           )}
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/receipts/${encodeURIComponent(verification.data.reference)}/pdf/`}
+          >
+            Download receipt (PDF)
+          </a>
           <Link className="text-link" to="/account#purchases">
             View your account
           </Link>

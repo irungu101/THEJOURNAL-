@@ -37,6 +37,7 @@ from .finance_views import (
     StudioFinancialSummaryView,
 )
 from apps.core.settings_views import StudioSiteSettingsView
+from apps.core.verification_views import StudioVerifyView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import (
     StudioPaymentExportView,
@@ -164,6 +165,7 @@ urlpatterns = [
         StudioNewsletterSubscriberExportView.as_view(),
         name="newsletter-subscriber-export",
     ),
+    path("verify/", StudioVerifyView.as_view(), name="verify"),
     path("readers/", StudioReaderListView.as_view(), name="reader-list"),
     path("readers/<int:pk>/", StudioReaderDetailView.as_view(), name="reader-detail"),
     path(

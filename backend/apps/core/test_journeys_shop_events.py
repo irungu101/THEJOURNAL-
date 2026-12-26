@@ -68,7 +68,7 @@ class ShopJourneyTests(CommerceBase):
         self.assertEqual(order.total, Decimal("800.00"))
         self.assertEqual(captured["payload"]["amount"], "80000")
         self.assertIsNotNone(order.reservation_expires_at)
-        self.assertEqual(order.collection_code and len(order.collection_code), 8)
+        self.assertGreaterEqual(len(order.collection_code or ""), 20)
         self.assertEqual(order.order_number[:4], order.order_number[:4].upper())
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 3)

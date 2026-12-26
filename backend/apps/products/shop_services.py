@@ -113,7 +113,7 @@ def is_product_on_sale(product: Product, at=None) -> bool:
 
 def generate_collection_code() -> str:
     for _attempt in range(50):
-        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(24))
         if not Order.objects.filter(collection_code=code).exists():
             return code
     raise ShopError("Could not create a collection code. Please try again.")

@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Printer } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -9,6 +9,7 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { formatKes } from '../lib/money'
 import Money from '../components/common/Money'
 import './ShopPages.css'
+import './VerificationPages.css'
 
 function formatDate(value: string | null) {
   if (!value) return '—'
@@ -207,6 +208,21 @@ function OrderReceiptPage() {
             <p className="receipt-code-label">Collection code</p>
           )}
           {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
+          {order.collection_code && paid && (
+            <div className="receipt-qr-block">
+              <img
+                alt="QR code for collection code"
+                className="qr-image"
+                height={200}
+                src={
+                  order.collection_qr_url ||
+                  `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
+                }
+                width={200}
+              />
+              <span className="receipt-code-label">Scan at pickup</span>
+            </div>
+          )}
           <p>Show this code or your order number at pickup.</p>
           <p>
             <strong>Pickup point:</strong> {order.pickup_point_name || 'Pickup point'}
@@ -259,6 +275,17 @@ function OrderReceiptPage() {
         <button className="button button-outline" onClick={() => window.print()} type="button">
           <Printer size={15} aria-hidden="true" /> Print receipt
         </button>
+        {(order.payment_reference || order.order_number) && (
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/receipts/${encodeURIComponent(
+              order.payment_reference || order.order_number,
+            )}/pdf/`}
+          >
+            <Download size={15} aria-hidden="true" /> Download receipt (PDF)
+          </a>
+        )}
         <button
           className="button button-primary"
           disabled={resending}

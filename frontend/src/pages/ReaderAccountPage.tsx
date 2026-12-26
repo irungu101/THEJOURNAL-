@@ -49,6 +49,7 @@ import { RewardsPanel } from '../features/rewards/RewardsPanel'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
+import './VerificationPages.css'
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -1058,7 +1059,15 @@ function ReaderAccountPage() {
                                 <dt>Ticket codes</dt>
                                 <dd>
                                   {order.tickets.map((ticket) => (
-                                    <div key={ticket.id}>
+                                    <div className="reader-ticket-qr" key={ticket.id}>
+                                      <img
+                                        alt={`QR code for ticket ${ticket.ticketIndex + 1}`}
+                                        className="qr-image is-compact"
+                                        height={150}
+                                        loading="lazy"
+                                        src={`/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`}
+                                        width={150}
+                                      />
                                       <code>{ticket.code}</code> · {ticket.holderName}
                                     </div>
                                   ))}
