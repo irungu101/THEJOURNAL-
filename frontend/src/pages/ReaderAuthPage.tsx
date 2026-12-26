@@ -18,7 +18,7 @@ interface ReaderAuthPageProps {
 const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
 const SLOW_LOGIN_MS = 20_000
 
-type AuthField = 'username' | 'email' | 'password'
+type AuthField = 'name' | 'username' | 'email' | 'password' | 'terms'
 
 function googleErrorMessage(code: string | null): string {
   if (!code) return ''
@@ -40,6 +40,17 @@ function googleErrorMessage(code: string | null): string {
   return 'Google sign-in could not be completed. Please try again.'
 }
 
+function passwordStrength(value: string): { score: number; label: string; percent: number } {
+  let score = 0
+  if (value.length >= MIN_PASSWORD_LENGTH) score += 1
+  if (value.length >= 12) score += 1
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1
+  if (/\d/.test(value)) score += 1
+  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  const label = score <= 1 ? 'Weak' : score === 2 ? 'Fair' : score === 3 ? 'Good' : 'Strong'
+  return { score, label, percent: Math.min(100, score * 20) }
+}
+
 function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const isRegister = mode === 'register'
   const [searchParams] = useSearchParams()
@@ -47,11 +58,14 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const siteSettings = useSiteSettings()
   const navigate = useNavigate()
   const { isLoading, login, register, user } = useAuth()
+  const [name, setName] = useState('')
   const [username, setUsername] = useState('')
   const [usernameHint, setUsernameHint] = useState('')
+  const [usernameHintStatus, setUsernameHintStatus] = useState<'available' | 'unavailable' | ''>('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordVisible, setPasswordVisible] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<AuthField, string>>>({})
   const [status, setStatus] = useState(() => googleErrorMessage(searchParams.get('oauth_error')))
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -80,16 +94,26 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
     const value = username.trim()
     if (!USERNAME_PATTERN.test(value)) {
       setUsernameHint('')
+      setUsernameHintStatus('')
       return
     }
     let active = true
     const timeout = window.setTimeout(() => {
       checkUsernameAvailability(value)
         .then((result) => {
-          if (active) setUsernameHint(result.available ? 'That username is available.' : result.detail)
+          if (!active) return
+          setUsernameHintStatus(result.available ? 'available' : 'unavailable')
+          setUsernameHint(
+            result.available
+              ? 'That username is available.'
+              : result.detail || 'That username is already taken. Try another one.',
+          )
         })
         .catch(() => {
-          if (active) setUsernameHint('')
+          if (active) {
+            setUsernameHint('')
+            setUsernameHintStatus('')
+          }
         })
     }, 350)
     return () => {
@@ -97,6 +121,14 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       window.clearTimeout(timeout)
     }
   }, [isRegister, username])
+
+  const strength = passwordStrength(password)
+  const registerValid =
+    Boolean(name.trim()) &&
+    USERNAME_PATTERN.test(username.trim()) &&
+    isValidEmail(email.trim()) &&
+    password.length >= MIN_PASSWORD_LENGTH &&
+    termsAccepted
 
   function clearFieldError(field: AuthField) {
     setErrors((previous) => {
@@ -109,6 +141,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
   function validateForm(): boolean {
     const nextErrors: Partial<Record<AuthField, string>> = {}
+    if (isRegister && !name.trim()) {
+      nextErrors.name = 'Enter your name.'
+    }
     if (isRegister && !username.trim()) {
       nextErrors.username = 'Choose a username.'
     } else if (isRegister && !USERNAME_PATTERN.test(username.trim())) {
@@ -125,6 +160,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
     } else if (isRegister && password.length < MIN_PASSWORD_LENGTH) {
       nextErrors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`
     }
+    if (isRegister && !termsAccepted) {
+      nextErrors.terms = 'Please agree to the Terms of Service and Privacy Policy to create an account.'
+    }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
       setStatus('')
@@ -135,6 +173,10 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isRegister && !registerValid) {
+      validateForm()
+      return
+    }
     if (!validateForm()) return
     setStatus('')
     setSlowNotice('')
@@ -146,12 +188,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
     try {
       if (isRegister) {
         await register({
-          displayName: username.trim(),
+          displayName: name.trim(),
           username: username.trim(),
           email: email.trim(),
           password,
           passwordConfirmation: password,
-          termsAccepted: false,
+          termsAccepted,
         })
       } else {
         await login({ email: email.trim(), password, rememberMe: false })
@@ -159,10 +201,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
     } catch (error) {
       if (error instanceof ApiError) {
         const fieldNames: Partial<Record<string, AuthField>> = {
+          display_name: 'name',
           username: 'username',
           email: 'email',
           password: 'password',
           password_confirmation: 'password',
+          terms_accepted: 'terms',
         }
         const serverErrors: Partial<Record<AuthField, string>> = {}
         for (const [field, message] of Object.entries(error.fieldErrors)) {
@@ -182,6 +226,39 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       setIsSubmitting(false)
     }
   }
+
+  async function handleGoogleStart() {
+    setIsGoogleSubmitting(true)
+    try {
+      const response = await fetch(
+        `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
+        { credentials: 'include' },
+      )
+      const payload = (await response.json()) as {
+        authorization_url?: string
+        detail?: string
+      }
+      if (!response.ok || !payload.authorization_url) {
+        throw new Error('Google sign-in is not available right now.')
+      }
+      window.location.assign(payload.authorization_url)
+    } catch {
+      setStatus('Google sign-in is not available right now. Please try again.')
+      setIsGoogleSubmitting(false)
+    }
+  }
+
+  const googleButton = (
+    <Button
+      disabled={isLoading || isGoogleSubmitting}
+      loading={isGoogleSubmitting}
+      onClick={handleGoogleStart}
+      type="button"
+      variant="secondary"
+    >
+      {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
+    </Button>
+  )
 
   return (
     <AuthLayout
@@ -205,10 +282,38 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
       )}
 
       <form className="auth-form" noValidate onSubmit={handleSubmit}>
+        {isRegister && siteSettings.googleEnabled && (
+          <>
+            {googleButton}
+            <div className="auth-divider">
+              <span>or</span>
+            </div>
+          </>
+        )}
+
         {Object.keys(errors).length > 0 && (
           <p className="auth-error" role="alert">
             Please check the highlighted fields.
           </p>
+        )}
+
+        {isRegister && (
+          <FormField error={errors.name} label="Name">
+            <Input
+              aria-invalid={Boolean(errors.name)}
+              aria-label="Name"
+              autoComplete="name"
+              id="account-name"
+              name="name"
+              onChange={(event) => {
+                setName(event.target.value)
+                clearFieldError('name')
+              }}
+              placeholder="Your name"
+              type="text"
+              value={name}
+            />
+          </FormField>
         )}
 
         {isRegister && (
@@ -218,8 +323,10 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
             label="Username"
           >
             <Input
+              aria-describedby="account-username-rules"
               aria-invalid={Boolean(errors.username)}
               aria-label="Username"
+              autoCapitalize="none"
               autoComplete="username"
               id="account-username"
               name="username"
@@ -228,13 +335,22 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
                 clearFieldError('username')
               }}
               placeholder="yourname"
+              spellCheck={false}
               type="text"
               value={username}
             />
           </FormField>
         )}
+        {isRegister && (
+          <p className="auth-rules" id="account-username-rules">
+            Start with a letter. Letters, numbers and underscores only.
+          </p>
+        )}
         {isRegister && usernameHint && !errors.username && (
-          <p className="auth-availability is-available" role="status">
+          <p
+            className={`auth-availability is-${usernameHintStatus || 'available'}`}
+            role={usernameHintStatus === 'unavailable' ? 'alert' : 'status'}
+          >
             {usernameHint}
           </p>
         )}
@@ -259,6 +375,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
         <FormField error={errors.password} label="Password">
           <div className="auth-password-wrap">
             <Input
+              aria-describedby={isRegister ? 'account-password-rules' : undefined}
               aria-invalid={Boolean(errors.password)}
               aria-label="Password"
               autoComplete={isRegister ? 'new-password' : 'current-password'}
@@ -287,12 +404,73 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
             </button>
           </div>
         </FormField>
-        {isRegister && !errors.password && (
-          <p className="auth-rules">Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+        {isRegister && (
+          <div className="auth-password-help" id="account-password-rules">
+            {password && (
+              <div className="auth-strength" aria-live="polite">
+                <div className="auth-strength-head">
+                  <span>Password strength</span>
+                  <strong>{strength.label}</strong>
+                </div>
+                <div
+                  aria-label="Password strength"
+                  aria-valuemax={4}
+                  aria-valuemin={0}
+                  aria-valuenow={strength.score}
+                  className="auth-strength-meter"
+                  role="progressbar"
+                >
+                  <span
+                    className={`auth-strength-fill is-${strength.label.toLowerCase()}`}
+                    style={{ width: `${strength.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            <ul className="auth-rules-list">
+              <li>At least {MIN_PASSWORD_LENGTH} characters</li>
+              <li>Mix letters and numbers</li>
+              <li>Add a symbol to make it stronger</li>
+            </ul>
+          </div>
+        )}
+
+        {isRegister && (
+          <div className="auth-terms">
+            <label className="auth-terms-label" htmlFor="account-terms">
+              <input
+                aria-describedby={errors.terms ? 'account-terms-error' : undefined}
+                aria-invalid={Boolean(errors.terms)}
+                checked={termsAccepted}
+                id="account-terms"
+                name="terms_accepted"
+                onChange={(event) => {
+                  setTermsAccepted(event.target.checked)
+                  clearFieldError('terms')
+                }}
+                type="checkbox"
+              />
+              <span>
+                I agree to the{' '}
+                <a href="/terms-of-service" rel="noopener noreferrer" target="_blank">
+                  Terms of Service
+                </a>{' '}
+                and{' '}
+                <a href="/privacy-policy" rel="noopener noreferrer" target="_blank">
+                  Privacy Policy
+                </a>
+              </span>
+            </label>
+            {errors.terms && (
+              <p className="auth-field-error" id="account-terms-error" role="alert">
+                {errors.terms}
+              </p>
+            )}
+          </div>
         )}
 
         <Button
-          disabled={isSubmitting || isLoading}
+          disabled={isSubmitting || isLoading || (isRegister && !registerValid)}
           loading={isSubmitting || isLoading}
           type="submit"
           variant="primary"
@@ -318,39 +496,12 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
           </p>
         )}
 
-        {siteSettings.googleEnabled && (
+        {!isRegister && siteSettings.googleEnabled && (
           <>
             <div className="auth-divider">
               <span>or</span>
             </div>
-            <Button
-              disabled={isLoading || isGoogleSubmitting}
-              loading={isGoogleSubmitting}
-              onClick={async () => {
-                setIsGoogleSubmitting(true)
-                try {
-                  const response = await fetch(
-                    `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
-                    { credentials: 'include' },
-                  )
-                  const payload = (await response.json()) as {
-                    authorization_url?: string
-                    detail?: string
-                  }
-                  if (!response.ok || !payload.authorization_url) {
-                    throw new Error('Google sign-in is not available right now.')
-                  }
-                  window.location.assign(payload.authorization_url)
-                } catch {
-                  setStatus('Google sign-in is not available right now. Please try again.')
-                  setIsGoogleSubmitting(false)
-                }
-              }}
-              type="button"
-              variant="secondary"
-            >
-              {isGoogleSubmitting ? 'Please wait…' : 'Continue with Google'}
-            </Button>
+            {googleButton}
           </>
         )}
       </form>

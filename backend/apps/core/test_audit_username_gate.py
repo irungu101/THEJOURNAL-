@@ -49,7 +49,7 @@ class AuditUsernameGateTests(CommerceBase):
 
         chosen = self.client.post(
             "/api/v1/auth/username/",
-            {"username": "reader_audit"},
+            {"username": "reader_audit", "terms_accepted": True},
             content_type="application/json",
         )
         self.assertEqual(chosen.status_code, 200, chosen.content)

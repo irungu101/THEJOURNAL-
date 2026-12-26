@@ -116,6 +116,7 @@ export const authApi: AuthApi = {
       email: details.email,
       password: details.password,
       password_confirmation: details.passwordConfirmation,
+      terms_accepted: details.termsAccepted,
     })
     return toReaderProfile(response.user)
   },
@@ -130,8 +131,10 @@ export const authApi: AuthApi = {
     }
     return pendingSessionCheck
   },
-  async chooseUsername(username: string) {
-    const response = await postJson<UserResponse>('/auth/username/', { username })
+  async chooseUsername(username: string, termsAccepted?: boolean) {
+    const body: { username: string; terms_accepted?: boolean } = { username }
+    if (termsAccepted) body.terms_accepted = true
+    const response = await postJson<UserResponse>('/auth/username/', body)
     return toReaderProfile(response.user)
   },
 }

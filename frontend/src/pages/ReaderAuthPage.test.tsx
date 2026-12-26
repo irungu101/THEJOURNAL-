@@ -80,9 +80,10 @@ describe('ReaderAuthPage authenticated redirects', () => {
     expect(await screen.findByText('Story destination')).toBeInTheDocument()
   })
 
-  it('shows a short sign-up form with email, password and username only', () => {
+  it('shows the sign-up form with name, username, email, password, strength meter and terms', async () => {
+    const register = vi.fn()
     render(
-      <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null }}>
+      <AuthContext.Provider value={{ ...buildAuthValue(reader), user: null, register }}>
         <SiteSettingsContext.Provider value={{ ...defaultSiteSettings, googleEnabled: true }}>
           <MemoryRouter initialEntries={['/register']}>
             <Routes>
@@ -92,17 +93,45 @@ describe('ReaderAuthPage authenticated redirects', () => {
         </SiteSettingsContext.Provider>
       </AuthContext.Provider>,
     )
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
     expect(screen.getByLabelText('Username')).toBeInTheDocument()
     expect(screen.getByLabelText('Email address')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
     expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Confirm password')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    const create = screen.getByRole('button', { name: /Create account/i })
+    expect(create).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: /Create account/i }))
-    expect(screen.getByText('Choose a username.')).toBeInTheDocument()
-    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
-    expect(screen.getByText('Enter a password.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New Reader' } })
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'new_reader' } })
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Reader-pass-123!' } })
+    expect(screen.getByRole('progressbar', { name: 'Password strength' })).toBeInTheDocument()
+    expect(screen.getByText('At least 8 characters')).toBeInTheDocument()
+    expect(create).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(create).toBeEnabled()
+    const links = screen.getAllByRole('link')
+    const termsLink = links.find((link) => link.textContent === 'Terms of Service')
+    const privacyLink = links.find((link) => link.textContent === 'Privacy Policy')
+    expect(termsLink).toHaveAttribute('href', '/terms-of-service')
+    expect(termsLink).toHaveAttribute('target', '_blank')
+    expect(privacyLink).toHaveAttribute('href', '/privacy-policy')
+    expect(privacyLink).toHaveAttribute('target', '_blank')
+
+    fireEvent.click(create)
+    await vi.waitFor(() => expect(register).toHaveBeenCalledTimes(1))
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        displayName: 'New Reader',
+        username: 'new_reader',
+        email: 'new@example.test',
+        termsAccepted: true,
+      }),
+    )
   })
 
   it('hides Continue with Google when Google sign-in is not configured', () => {

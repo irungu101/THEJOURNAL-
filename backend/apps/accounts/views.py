@@ -121,6 +121,8 @@ class RegistrationView(APIView):
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        from .terms import CURRENT_TERMS_VERSION
+
         try:
             with transaction.atomic():
                 user = User.objects.create_user(
@@ -129,6 +131,8 @@ class RegistrationView(APIView):
                     display_name=serializer.validated_data["display_name"],
                     username=serializer.validated_data["username"],
                     role=User.Role.READER,
+                    terms_accepted_at=timezone.now(),
+                    terms_version=CURRENT_TERMS_VERSION,
                 )
         except IntegrityError:
             if not User.objects.filter(
@@ -208,20 +212,28 @@ class ChooseUsernameView(APIView):
                         status=400,
                     )
 
+        update_fields = [
+            "username",
+            "username_normalized",
+            "needs_username_confirmation",
+            "username_changed_at",
+            "updated_at",
+        ]
+        if user.needs_username_confirmation and user.terms_accepted_at is None:
+            from .terms import CURRENT_TERMS_VERSION, TERMS_REQUIRED_MESSAGE
+
+            if request.data.get("terms_accepted") is not True:
+                return Response({"terms_accepted": TERMS_REQUIRED_MESSAGE}, status=400)
+            user.terms_accepted_at = timezone.now()
+            user.terms_version = CURRENT_TERMS_VERSION
+            update_fields.extend(("terms_accepted_at", "terms_version"))
+
         old_username = user.username
         user.username = username
         user.username_normalized = normalize_username(username)
         user.needs_username_confirmation = False
         user.username_changed_at = timezone.now()
-        user.save(
-            update_fields=(
-                "username",
-                "username_normalized",
-                "needs_username_confirmation",
-                "username_changed_at",
-                "updated_at",
-            )
-        )
+        user.save(update_fields=update_fields)
         UsernameAuditLog.objects.create(
             user=user,
             actor=user,

@@ -64,6 +64,8 @@ class User(AbstractUser):
     )
     needs_username_confirmation = models.BooleanField(default=False)
     username_changed_at = models.DateTimeField(null=True, blank=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    terms_version = models.CharField(max_length=32, blank=True, default="")
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(

@@ -40,6 +40,7 @@ class AccountJourneyTests(TestCase):
             "email": "journey@example.com",
             "password": "Reader-password-123!",
             "password_confirmation": "Reader-password-123!",
+            "terms_accepted": True,
         }
         payload.update(overrides)
         return (client or self.client).post(
@@ -222,6 +223,7 @@ class AccountJourneyTests(TestCase):
                 "email": "journey@example.com",
                 "password": "Reader-password-123!",
                 "password_confirmation": "Reader-password-123!",
+                "terms_accepted": True,
             },
             content_type="application/json",
             **https,

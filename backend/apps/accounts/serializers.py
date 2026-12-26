@@ -52,6 +52,7 @@ class RegistrationSerializer(serializers.Serializer):
         write_only=True,
         trim_whitespace=False,
     )
+    terms_accepted = serializers.BooleanField(required=False, default=False)
 
     def validate_username(self, value):
         from .usernames import TAKEN_MESSAGE, username_taken, validate_username
@@ -89,6 +90,12 @@ class RegistrationSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"password": list(exc.messages)}
             ) from exc
+        from .terms import TERMS_REQUIRED_MESSAGE
+
+        if not attrs.get("terms_accepted"):
+            raise serializers.ValidationError(
+                {"terms_accepted": TERMS_REQUIRED_MESSAGE}
+            )
         return attrs
 
 

@@ -59,6 +59,7 @@ class SecureProxySessionTests(TestCase):
                 "email": "secure@example.test",
                 "password": "Reader-password-123!",
                 "password_confirmation": "Reader-password-123!",
+                "terms_accepted": True,
             },
             content_type="application/json",
             **self.https,

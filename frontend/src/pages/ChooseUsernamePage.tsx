@@ -41,6 +41,8 @@ function ChooseUsernamePage() {
     message: '',
   })
   const [saving, setSaving] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const needsTerms = Boolean(user?.needsUsernameConfirmation)
   const suggestionAppliedRef = useRef(Boolean(user?.username))
 
   // Apply the server suggestion at most once, on the first mount / first user load.
@@ -91,7 +93,11 @@ function ChooseUsernamePage() {
     }
   }, [candidate, problem])
 
-  const canSave = Boolean(candidate) && !problem && availability.status === 'available'
+  const canSave =
+    Boolean(candidate) &&
+    !problem &&
+    availability.status === 'available' &&
+    (!needsTerms || termsAccepted)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -115,13 +121,18 @@ function ChooseUsernamePage() {
       setError('Wait for the availability check, then try again.')
       return
     }
+    if (needsTerms && !termsAccepted) {
+      setError('Please agree to the Terms of Service and Privacy Policy to continue.')
+      return
+    }
     if (!chooseUsername) {
       setError('Your username could not be saved. Please refresh and try again.')
       return
     }
     setSaving(true)
     try {
-      await chooseUsername(cleaned)
+      if (needsTerms) await chooseUsername(cleaned, termsAccepted)
+      else await chooseUsername(cleaned)
       navigate(nextPath ?? '/account', { replace: true })
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -189,6 +200,32 @@ function ChooseUsernamePage() {
           >
             {availability.message}
           </p>
+        )}
+        {needsTerms && (
+          <div className="auth-terms">
+            <label className="auth-terms-label" htmlFor="choose-username-terms">
+              <input
+                checked={termsAccepted}
+                id="choose-username-terms"
+                name="terms_accepted"
+                onChange={(event) => {
+                  setTermsAccepted(event.target.checked)
+                  setError('')
+                }}
+                type="checkbox"
+              />
+              <span>
+                I agree to the{' '}
+                <a href="/terms-of-service" rel="noopener noreferrer" target="_blank">
+                  Terms of Service
+                </a>{' '}
+                and{' '}
+                <a href="/privacy-policy" rel="noopener noreferrer" target="_blank">
+                  Privacy Policy
+                </a>
+              </span>
+            </label>
+          </div>
         )}
         <Button disabled={!canSave || saving} loading={saving} type="submit" variant="primary">
           {saving ? 'Saving…' : 'Save and continue'}
