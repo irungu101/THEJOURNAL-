@@ -557,7 +557,7 @@ class CommunityOwnerInboxView(APIView):
 class CommunityReportsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
+    def get(self, request, report_id=None):
         if not is_publication_manager(request.user):
             return Response({"detail": "Owner access required."}, status=403)
         reports = MessageReport.objects.filter(status=MessageReport.Status.OPEN).select_related("message", "reporter")
@@ -574,9 +574,11 @@ class CommunityReportsView(APIView):
         ]
         return Response({"results": data})
 
-    def post(self, request, report_id):
+    def post(self, request, report_id=None):
         if not is_publication_manager(request.user):
             return Response({"detail": "Owner access required."}, status=403)
+        if report_id is None:
+            return Response({"detail": "Report not found."}, status=404)
         report = MessageReport.objects.filter(pk=report_id).first()
         if report is None:
             return Response({"detail": "Report not found."}, status=404)
