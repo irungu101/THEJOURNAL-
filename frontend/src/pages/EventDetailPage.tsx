@@ -13,6 +13,7 @@ import {
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { formatMoney } from '../lib/money'
+import Money from '../components/common/Money'
 import './StudioEvents.css'
 
 function formatEventDate(value: string | null) {
@@ -249,9 +250,11 @@ function EventDetailPage() {
                   )}
                 </span>
                 <span>
-                  {Number(ticket.price) === 0
-                    ? 'Free'
-                    : formatPrice(ticket.price, ticket.currency)}{' '}
+                  {Number(ticket.price) === 0 ? (
+                    'Free'
+                  ) : (
+                    <Money amount={ticket.price} currency={ticket.currency} />
+                  )}{' '}
                   · {remaining(ticket) > 0 ? `${remaining(ticket)} available` : 'Sold out'}
                 </span>
               </li>
@@ -334,15 +337,17 @@ function EventDetailPage() {
               <p className="public-event-meta">
                 Total due now:{' '}
                 <strong>
-                  {Number(selectedTicket.price) === 0
-                    ? 'Free'
-                    : formatPrice(
-                        (
-                          Number(selectedTicket.price) *
-                          (Number(quantity) || 1)
-                        ).toFixed(2),
-                        selectedTicket.currency,
-                      )}
+                  {Number(selectedTicket.price) === 0 ? (
+                    'Free'
+                  ) : (
+                    <Money
+                      amount={(
+                        Number(selectedTicket.price) *
+                        (Number(quantity) || 1)
+                      ).toFixed(2)}
+                      currency={selectedTicket.currency}
+                    />
+                  )}
                 </strong>
               </p>
             )}

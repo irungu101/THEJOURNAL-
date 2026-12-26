@@ -8,6 +8,9 @@ export interface PublicSiteSettings {
   communityEnabled?: boolean
   creatorName?: string
   creatorBio?: string
+  usdRateKes?: number
+  usdMarkupPercent?: number
+  usdDisplayEnabled?: boolean
   googleEnabled: boolean
   announcement: {
     active: boolean
@@ -29,6 +32,9 @@ export interface StudioSiteSettings {
   creator_name?: string
   creator_bio?: string
   owner_notification_email: string
+  usd_rate_kes?: string
+  usd_markup_percent?: string
+  usd_display_enabled?: boolean
   updated_at: string
 }
 
@@ -40,6 +46,9 @@ export const defaultSiteSettings: PublicSiteSettings = {
   communityEnabled: true,
   creatorName: '',
   creatorBio: '',
+  usdRateKes: 129,
+  usdMarkupPercent: 20,
+  usdDisplayEnabled: true,
   googleEnabled: false,
   announcement: { active: false, text: '', link: '' },
 }

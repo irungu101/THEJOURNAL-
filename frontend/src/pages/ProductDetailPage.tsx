@@ -9,7 +9,7 @@ import type { ProductType } from '../features/products/productTypes'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { Button, FormField, Select } from '../components/ui/StudioForm'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { formatKes } from '../lib/money'
+import Money from '../components/common/Money'
 import './StudioProducts.css'
 import './ShopPages.css'
 
@@ -217,13 +217,17 @@ function ProductDetailPage() {
 
           <div className="product-price-row">
             <strong className="product-price">
-              {Number.isFinite(currentPrice) && currentPrice === 0
-                ? 'Free'
-                : formatKes(currentPrice)}
+              {Number.isFinite(currentPrice) && currentPrice === 0 ? (
+                'Free'
+              ) : (
+                <Money amount={currentPrice} />
+              )}
             </strong>
             {discounted && (
               <>
-                <s className="product-old-price">{formatKes(oldPrice!)}</s>
+                <s className="product-old-price">
+                  <Money amount={oldPrice!} />
+                </s>
                 <span className="product-discount-badge">-{discountPercent}%</span>
               </>
             )}

@@ -4,17 +4,13 @@ import { usePublicProducts } from '../features/products/productQueries'
 import type { ProductType } from '../features/products/productTypes'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { formatMoney } from '../lib/money'
+import Money from '../components/common/Money'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',
   DIGITAL: 'Product',
   SERVICE: 'Service',
-}
-
-function formatPrice(price: string, currency: string) {
-  return formatMoney(price, currency)
 }
 
 function ProductsPage() {
@@ -102,7 +98,7 @@ function ProductsPage() {
                   </Link>
                 </h2>
                 <span className="public-product-meta">
-                  {formatPrice(product.price, product.currency)}
+                  <Money amount={product.price} currency={product.currency} />
                 </span>
                 {product.shortDescription && (
                   <p>{product.shortDescription}</p>

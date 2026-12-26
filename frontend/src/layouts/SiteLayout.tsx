@@ -7,6 +7,7 @@ import SiteHeader from '../components/common/SiteHeader'
 import { ParticipationGateProvider } from '../features/auth/ParticipationGate'
 import { ReaderAccessProvider } from '../features/articles/ReaderAccessContext'
 import { SiteSettingsProvider } from '../features/site/SiteSettingsContext'
+import { CurrencyProvider } from '../features/currency/CurrencyContext'
 import { installIdlePrefetch } from '../lib/routePrefetch'
 
 function SiteLayout() {
@@ -14,19 +15,21 @@ function SiteLayout() {
 
   return (
     <SiteSettingsProvider>
-      <ReaderAccessProvider>
-        <ParticipationGateProvider>
-          <QalaDeskWidget />
-        <div className="site-shell">
-          <AnnouncementBanner />
-          <SiteHeader />
-          <main className="page-main">
-            <Outlet />
-          </main>
-            <SiteFooter />
-          </div>
-        </ParticipationGateProvider>
-      </ReaderAccessProvider>
+      <CurrencyProvider>
+        <ReaderAccessProvider>
+          <ParticipationGateProvider>
+            <QalaDeskWidget />
+            <div className="site-shell">
+              <AnnouncementBanner />
+              <SiteHeader />
+              <main className="page-main">
+                <Outlet />
+              </main>
+              <SiteFooter />
+            </div>
+          </ParticipationGateProvider>
+        </ReaderAccessProvider>
+      </CurrencyProvider>
     </SiteSettingsProvider>
   )
 }

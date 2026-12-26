@@ -10,7 +10,7 @@ import {
   useReaderMemberships,
 } from '../features/memberships/membershipQueries'
 import type { MembershipPlan } from '../features/memberships/membershipTypes'
-import { formatMembershipAmount } from '../features/memberships/membershipUtils'
+import Money from '../components/common/Money'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './MembershipExperience.css'
@@ -155,7 +155,7 @@ function MembershipPage() {
                   </span>
                   <h3 id={`membership-plan-${plan.id}`}>{plan.name}</h3>
                   <p className="membership-plan-price">
-                    {formatMembershipAmount(plan.price, plan.currency)}
+                    <Money amount={plan.price} currency={plan.currency} />
                     <span>Pay once. No auto-renewal.</span>
                   </p>
                   {plan.description && (

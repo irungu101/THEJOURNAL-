@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 
 
@@ -16,6 +18,22 @@ class SiteSettings(models.Model):
     creator_name = models.CharField(max_length=120, blank=True, default="")
     creator_bio = models.CharField(max_length=600, blank=True, default="")
     owner_notification_email = models.EmailField(blank=True, default="")
+    usd_rate_kes = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("129.00"),
+        help_text=(
+            "Update the rate when it changes. USD amounts are estimates for "
+            "visitors; payments are always charged in KES."
+        ),
+    )
+    usd_markup_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("20.00"),
+        help_text=("Shown as an estimate only. Payments are always charged in KES."),
+    )
+    usd_display_enabled = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -1,6 +1,7 @@
 import { Check, LockKeyhole } from 'lucide-react'
 import { getArticleAccessPill } from '../../features/articles/access'
 import type { ArticleAccessType } from '../../types/article'
+import Money from './Money'
 
 interface AccessPillProps {
   type: ArticleAccessType
@@ -27,7 +28,11 @@ function AccessPill({
       {(pill.tone === 'member' || pill.tone === 'unlocked') && (
         <Check aria-hidden="true" size={12} />
       )}
-      {pill.label}
+      {pill.tone === 'paid' && price && Number(price) > 0 ? (
+        <Money amount={price} currency={currency} />
+      ) : (
+        pill.label
+      )}
     </span>
   )
 }

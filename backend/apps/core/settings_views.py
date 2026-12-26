@@ -17,6 +17,9 @@ def public_settings_payload(settings_obj):
         "shopEnabled": settings_obj.shop_enabled,
         "creatorName": settings_obj.creator_name,
         "creatorBio": settings_obj.creator_bio,
+        "usdRateKes": float(settings_obj.usd_rate_kes),
+        "usdMarkupPercent": float(settings_obj.usd_markup_percent),
+        "usdDisplayEnabled": settings_obj.usd_display_enabled,
         "googleEnabled": bool(
             settings.GOOGLE_OAUTH_CLIENT_ID
             and settings.GOOGLE_OAUTH_CLIENT_SECRET
@@ -58,9 +61,24 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "creator_name",
             "creator_bio",
             "owner_notification_email",
+            "usd_rate_kes",
+            "usd_markup_percent",
+            "usd_display_enabled",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
+
+    def validate_usd_rate_kes(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError(
+                "Enter a USD rate greater than zero (KES per 1 USD)."
+            )
+        return value
+
+    def validate_usd_markup_percent(self, value):
+        if value is None or value < 0:
+            raise serializers.ValidationError("Enter a markup of 0 or more.")
+        return value
 
     def validate_announcement_text(self, value):
         value = (value or "").strip()

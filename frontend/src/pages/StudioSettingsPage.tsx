@@ -136,6 +136,9 @@ function StudioSettingsPage() {
         creator_name: settings.creator_name ?? '',
         creator_bio: settings.creator_bio ?? '',
         owner_notification_email: settings.owner_notification_email,
+        usd_rate_kes: settings.usd_rate_kes ?? '129.00',
+        usd_markup_percent: settings.usd_markup_percent ?? '20.00',
+        usd_display_enabled: settings.usd_display_enabled ?? true,
       })
       setSettings(updated)
       await readPublicSettings()
@@ -269,6 +272,40 @@ function StudioSettingsPage() {
               enabled={publicSettings?.shopEnabled}
               label="Shop"
             />
+          </FormSection>
+
+          <FormSection
+            description="Update the rate when it changes. USD amounts are estimates for visitors; payments are always charged in KES."
+            title="Currency display"
+          >
+            <Switch
+              checked={settings.usd_display_enabled ?? true}
+              description="Show estimated USD amounts next to Kenyan shilling prices. Checkout always charges KES."
+              label="USD display"
+              onChange={(checked) => update('usd_display_enabled', checked)}
+            />
+            <div className="studio-form-grid">
+              <FormField hint="KES per 1 USD. Update the rate when it changes." label="USD rate (KES per 1 USD)">
+                <Input
+                  inputMode="decimal"
+                  min="0.01"
+                  onChange={(event) => update('usd_rate_kes', event.target.value)}
+                  step="0.01"
+                  type="number"
+                  value={settings.usd_rate_kes ?? '129.00'}
+                />
+              </FormField>
+              <FormField hint="Estimate only. Payments are always charged in KES." label="USD markup percent">
+                <Input
+                  inputMode="decimal"
+                  min="0"
+                  onChange={(event) => update('usd_markup_percent', event.target.value)}
+                  step="0.01"
+                  type="number"
+                  value={settings.usd_markup_percent ?? '20.00'}
+                />
+              </FormField>
+            </div>
           </FormSection>
 
           <FormSection

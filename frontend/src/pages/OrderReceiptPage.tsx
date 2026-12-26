@@ -7,6 +7,7 @@ import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings, ShopOrder } from '../features/cart/shopApi'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { formatKes } from '../lib/money'
+import Money from '../components/common/Money'
 import './ShopPages.css'
 
 function formatDate(value: string | null) {
@@ -157,24 +158,32 @@ function OrderReceiptPage() {
                 {item.quantity} × {item.product_name}
                 {item.variant_name ? ` (${item.variant_name})` : ''}
               </span>
-              <strong>{formatKes(item.line_total)}</strong>
+              <strong>
+                <Money amount={item.line_total} />
+              </strong>
             </li>
           ))}
         </ul>
         <dl className="receipt-totals">
           <div>
             <dt>Subtotal</dt>
-            <dd>{formatKes(order.subtotal)}</dd>
+            <dd>
+              <Money amount={order.subtotal} />
+            </dd>
           </div>
           {Number(order.delivery_fee) > 0 && (
             <div>
               <dt>Delivery</dt>
-              <dd>{formatKes(order.delivery_fee)}</dd>
+              <dd>
+                <Money amount={order.delivery_fee} />
+              </dd>
             </div>
           )}
           <div className="receipt-total">
             <dt>Total</dt>
-            <dd>{formatKes(order.total)}</dd>
+            <dd>
+              <Money amount={order.total} />
+            </dd>
           </div>
           <div>
             <dt>Payment reference</dt>
