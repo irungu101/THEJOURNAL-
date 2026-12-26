@@ -232,7 +232,7 @@ function StudioScanPage() {
   const actionLabel = result?.kind === 'ticket' ? 'Check in' : 'Mark collected'
 
   return (
-    <main className="scan-page">
+    <div className="scan-page">
       <header className="studio-page-heading">
         <span className="studio-eyebrow">Studio</span>
         <h1>Scan</h1>
@@ -371,7 +371,7 @@ function StudioScanPage() {
           )}
         </section>
       )}
-    </main>
+    </div>
   )
 }
 

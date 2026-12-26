@@ -23,7 +23,7 @@ export function PaymentHoldingPanel({
   }
 
   return (
-    <main className="membership-return-page">
+    <div className="membership-return-page">
       <section className="membership-return-panel" role="status">
         <Clock3 size={25} aria-hidden="true" />
         <h1>We are confirming your payment</h1>
@@ -50,6 +50,6 @@ export function PaymentHoldingPanel({
           </button>
         )}
       </section>
-    </main>
+    </div>
   )
 }

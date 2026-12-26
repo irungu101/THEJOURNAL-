@@ -19,10 +19,13 @@ function SiteLayout() {
         <ReaderAccessProvider>
           <ParticipationGateProvider>
             <QalaDeskWidget />
+            <a className="skip-link" href="#main-content">
+              Skip to main content
+            </a>
             <div className="site-shell">
               <AnnouncementBanner />
               <SiteHeader />
-              <main className="page-main">
+              <main className="page-main" id="main-content" tabIndex={-1}>
                 <Outlet />
               </main>
               <SiteFooter />

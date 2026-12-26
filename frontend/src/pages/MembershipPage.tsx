@@ -57,7 +57,7 @@ function MembershipPage() {
   }
 
   return (
-    <main className="membership-page">
+    <div className="membership-page">
       {user && (() => {
         const active = membershipsQuery.data?.results?.find((m) => m.isCurrentlyActive)
         if (!active) return null
@@ -249,7 +249,7 @@ function MembershipPage() {
           </aside>
         )}
       </section>
-    </main>
+    </div>
   )
 }
 

@@ -67,7 +67,7 @@ function NotificationsPage() {
   }
 
   return (
-    <main className="notifications-page">
+    <div className="notifications-page">
       <header className="notifications-header">
         <div>
           <span className="eyebrow">Account</span>
@@ -111,7 +111,7 @@ function NotificationsPage() {
           {loading ? 'Loading…' : 'Load more'}
         </button>
       )}
-    </main>
+    </div>
   )
 }
 

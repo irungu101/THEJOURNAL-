@@ -10,12 +10,17 @@ import {
   redeemAccountInvitation,
 } from '../features/auth/authApi'
 import { MIN_PASSWORD_LENGTH } from '../features/auth/validation'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 interface AccountActionPageProps {
   action: 'setup' | 'reset'
 }
 
 function AccountActionPage({ action }: AccountActionPageProps) {
+  usePageMeta(
+    action === 'reset' ? 'Choose a new password — The Journal' : 'Set up your account — The Journal',
+    'Complete your Journal account action.',
+  )
   const { hash, pathname } = useLocation()
   const navigate = useNavigate()
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))

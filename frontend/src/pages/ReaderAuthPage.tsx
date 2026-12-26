@@ -10,6 +10,7 @@ import { useAuth } from '../features/auth/useAuth'
 import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../features/auth/validation'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 interface ReaderAuthPageProps {
   mode: 'login' | 'register'
@@ -56,6 +57,12 @@ function passwordStrength(value: string): { score: number; label: string; percen
 
 function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const isRegister = mode === 'register'
+  usePageMeta(
+    isRegister ? 'Create your account — The Journal' : 'Log in — The Journal',
+    isRegister
+      ? 'Join The Journal to read, comment and support independent writing.'
+      : 'Log in to your Journal account.',
+  )
   const [searchParams] = useSearchParams()
   const returnTo = getSafeReturnPath(searchParams.get('next'))
   const siteSettings = useSiteSettings()

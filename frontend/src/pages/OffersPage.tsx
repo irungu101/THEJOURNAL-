@@ -12,7 +12,7 @@ function OffersPage() {
   const promotions = promotionsQuery.data?.results ?? []
 
   return (
-    <main className="offers-page">
+    <div className="offers-page">
       <section aria-labelledby="offers-title" className="offers-intro">
         <span className="eyebrow">From the creator</span>
         <h1 id="offers-title">Books, events and other offerings.</h1>
@@ -75,7 +75,7 @@ function OffersPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   )
 }
 

@@ -21,7 +21,7 @@ function ProductsPage() {
 
   if (!shopEnabled) {
     return (
-      <main className="public-products-page">
+      <div className="public-products-page">
         <header className="public-products-header">
           <span className="eyebrow">Shop</span>
           <h1>The shop is paused.</h1>
@@ -30,12 +30,12 @@ function ProductsPage() {
             Return home <ArrowRight aria-hidden="true" size={15} />
           </Link>
         </header>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="public-products-page">
+    <div className="public-products-page">
       <header className="public-products-header">
         <span className="eyebrow">From the publication</span>
         <h1>Shop</h1>
@@ -114,7 +114,7 @@ function ProductsPage() {
           ))}
         </div>
       )}
-    </main>
+    </div>
   )
 }
 

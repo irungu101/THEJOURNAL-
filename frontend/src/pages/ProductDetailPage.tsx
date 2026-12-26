@@ -50,7 +50,7 @@ function ProductDetailPage() {
 
   if (!shopEnabled) {
     return (
-      <main className="public-product-detail">
+      <div className="public-product-detail">
         <div className="public-products-state">
           <h1>The shop is paused.</h1>
           <p>Check back soon for new books and editions.</p>
@@ -58,17 +58,17 @@ function ProductDetailPage() {
             <ArrowLeft aria-hidden="true" size={14} /> Return home
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
   if (productQuery.isLoading) {
     return (
-      <main className="public-product-detail">
+      <div className="public-product-detail">
         <p className="public-products-state" role="status">
           Loading product…
         </p>
-      </main>
+      </div>
     )
   }
 
@@ -76,7 +76,7 @@ function ProductDetailPage() {
     const notFound =
       productQuery.error instanceof ApiError && productQuery.error.status === 404
     return (
-      <main className="public-product-detail">
+      <div className="public-product-detail">
         <div className="public-products-state" role="alert">
           <h1>{notFound ? 'Product not found' : 'Product unavailable'}</h1>
           <p>
@@ -88,7 +88,7 @@ function ProductDetailPage() {
             <ArrowLeft aria-hidden="true" size={14} /> Back to the shop
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -158,7 +158,7 @@ function ProductDetailPage() {
   const loginPath = `/login?next=${encodeURIComponent(`/products/${product.slug}`)}`
 
   return (
-    <main className="product-detail-page">
+    <div className="product-detail-page">
       <Link className="text-link product-detail-back" to="/products">
         <ArrowLeft aria-hidden="true" size={14} /> All products
       </Link>
@@ -329,7 +329,7 @@ function ProductDetailPage() {
           )}
         </section>
       </div>
-    </main>
+    </div>
   )
 }
 

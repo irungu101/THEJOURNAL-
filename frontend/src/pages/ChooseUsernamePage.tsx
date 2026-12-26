@@ -7,6 +7,7 @@ import { ApiError } from '../features/auth/apiClient'
 import { checkUsernameAvailability } from '../features/auth/authApi'
 import { getSafeReturnPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/
 
@@ -30,6 +31,7 @@ type AvailabilityState =
   | { status: 'error'; message: string }
 
 function ChooseUsernamePage() {
+  usePageMeta('Choose your username — The Journal', 'Pick the username readers will see.')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const nextPath = getSafeReturnPath(searchParams.get('next'))

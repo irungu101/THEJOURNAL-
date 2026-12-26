@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Gift, Search } from 'lucide-react'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, getJson } from '../features/auth/apiClient'
@@ -282,6 +282,44 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
   const [moderationError, setModerationError] = useState('')
   const [moderationNotice, setModerationNotice] = useState('')
   const [moderationBusy, setModerationBusy] = useState(false)
+  const moderationDialogRef = useRef<HTMLDivElement>(null)
+  const moderationReasonRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!moderationDialog) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    moderationReasonRef.current?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setModerationDialog('')
+        return
+      }
+      if (event.key !== 'Tab') return
+      const dialog = moderationDialogRef.current
+      if (!dialog) return
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null || element === document.activeElement)
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus?.()
+    }
+  }, [moderationDialog])
   const queries = { memberships, purchases, transactions, entitlements }
   const activeQuery = queries[tab]
 
@@ -521,6 +559,7 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
                 aria-labelledby="studio-moderation-dialog-title"
                 aria-modal="true"
                 className="studio-moderation-dialog"
+                ref={moderationDialogRef}
                 role="dialog"
               >
                 <h3 id="studio-moderation-dialog-title">
@@ -544,6 +583,7 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
                   <textarea
                     id="studio-moderation-reason"
                     onChange={(event) => setModerationReason(event.target.value)}
+                    ref={moderationReasonRef}
                     rows={3}
                     value={moderationReason}
                   />

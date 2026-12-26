@@ -182,7 +182,7 @@ function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty">
           <h1>Your cart is empty.</h1>
           <p>Add something from the shop before checking out.</p>
@@ -190,7 +190,7 @@ function CheckoutPage() {
             Visit the shop
           </button>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -200,7 +200,7 @@ function CheckoutPage() {
       : `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`
 
   return (
-    <main className="shop-page checkout-page">
+    <div className="shop-page checkout-page">
       <header className="shop-page-header">
         <span className="eyebrow">Shop checkout</span>
         <h1>Checkout</h1>
@@ -476,7 +476,7 @@ function CheckoutPage() {
           )}
         </aside>
       </div>
-    </main>
+    </div>
   )
 }
 

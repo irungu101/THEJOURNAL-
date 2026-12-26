@@ -24,6 +24,7 @@ import { Card, CardGrid, PageContainer, PageHeader } from '../components/ui/Layo
 import { ApiError } from '../features/auth/apiClient'
 import { changePassword, updateDisplayName } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
+import { usePageMeta } from '../hooks/usePageMeta'
 import {
   useReaderEntitlements,
   useReaderMemberships,
@@ -305,6 +306,7 @@ const primaryTabs: NavTab[] = [
 const moreTabIds = ['orders', 'tickets', 'payments', 'settings']
 
 function ReaderAccountPage() {
+  usePageMeta('Your account — The Journal', 'Your library, pass, rewards, orders and account settings.')
   const { chooseUsername, logout, retrySession, user } = useAuth()
   const { eventsEnabled, shopEnabled } = useSiteSettings()
   const navigate = useNavigate()

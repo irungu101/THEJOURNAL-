@@ -73,7 +73,7 @@ function VerifyPage() {
         : 'Not valid'
 
   return (
-    <main className="verify-page">
+    <div className="verify-page">
       <section className="verify-panel" aria-live="polite">
         <h1>Code verification</h1>
         {loading ? (
@@ -101,7 +101,7 @@ function VerifyPage() {
           Back to The Journal
         </Link>
       </section>
-    </main>
+    </div>
   )
 }
 

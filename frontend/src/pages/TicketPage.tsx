@@ -67,21 +67,21 @@ function TicketPage() {
 
   if (loading) {
     return (
-      <main className="ticket-page">
+      <div className="ticket-page">
         <p role="status">Loading your ticket…</p>
-      </main>
+      </div>
     )
   }
 
   if (error || !order) {
     return (
-      <main className="ticket-page">
+      <div className="ticket-page">
         <div className="ticket-empty" role="alert">
           <h1>Ticket unavailable</h1>
           <p>{error || 'Ticket not found.'}</p>
           <Link className="button button-outline" to="/account?tab=tickets">Back to my tickets</Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -90,7 +90,7 @@ function TicketPage() {
     : [order.eventVenue, order.eventLocation].filter(Boolean).join(', ') || 'Venue to be announced'
 
   return (
-    <main className="ticket-page">
+    <div className="ticket-page">
       <Link className="ticket-back" to="/account?tab=tickets">
         <ArrowLeft aria-hidden="true" size={15} /> My tickets
       </Link>
@@ -160,7 +160,7 @@ function TicketPage() {
       </div>
       {message && <p className="ticket-note" role="status">{message}</p>}
       <p className="ticket-note">Reference: <code>{order.transactionReference}</code></p>
-    </main>
+    </div>
   )
 }
 

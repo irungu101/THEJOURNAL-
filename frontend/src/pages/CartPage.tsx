@@ -15,7 +15,7 @@ function CartPage() {
 
   if (!shopEnabled) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty">
           <h1>The shop is paused.</h1>
           <p>Check back soon. Your cart is saved on this device.</p>
@@ -23,12 +23,12 @@ function CartPage() {
             Return home
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="shop-page">
+    <div className="shop-page">
       <header className="shop-page-header">
         <span className="eyebrow">Shop</span>
         <h1>Your cart</h1>
@@ -154,7 +154,7 @@ function CartPage() {
           </aside>
         </div>
       )}
-    </main>
+    </div>
   )
 }
 

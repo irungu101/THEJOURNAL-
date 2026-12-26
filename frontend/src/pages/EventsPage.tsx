@@ -34,7 +34,7 @@ function EventsPage() {
 
   if (!eventsEnabled) {
     return (
-      <main className="public-events-page">
+      <div className="public-events-page">
         <header className="public-events-header">
           <span className="eyebrow">Events</span>
           <h1>Events are taking a break.</h1>
@@ -43,12 +43,12 @@ function EventsPage() {
             Return home <ArrowRight aria-hidden="true" size={15} />
           </Link>
         </header>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="public-events-page">
+    <div className="public-events-page">
       <header className="public-events-header">
         <span className="eyebrow">Gatherings and conversations</span>
         <h1>Events</h1>
@@ -121,7 +121,7 @@ function EventsPage() {
           ))}
         </div>
       )}
-    </main>
+    </div>
   )
 }
 

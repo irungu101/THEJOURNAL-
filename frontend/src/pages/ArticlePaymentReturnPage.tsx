@@ -28,7 +28,7 @@ function ArticlePaymentReturnPage() {
 
   if (!user) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel">
           <h1>Sign in to check your payment</h1>
           <p>
@@ -42,13 +42,13 @@ function ArticlePaymentReturnPage() {
             Log in <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (user.role !== 'READER') {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel">
           <h1>Reader account required</h1>
           <p>
@@ -59,13 +59,13 @@ function ArticlePaymentReturnPage() {
             Return to the writing
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (!reference) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="alert">
           <XCircle size={25} aria-hidden="true" />
           <h1>Payment reference missing</h1>
@@ -77,19 +77,19 @@ function ArticlePaymentReturnPage() {
             View your account
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (verification.isIdle || verification.isPending) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
           <h1>Confirming your payment…</h1>
           <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -112,17 +112,17 @@ function ArticlePaymentReturnPage() {
 
     if (!terminalPayment) {
       return (
-        <main className="membership-return-page">
+        <div className="membership-return-page">
           <section className="membership-return-panel" role="status">
             <Clock3 size={25} aria-hidden="true" />
             <h1>Confirming your payment…</h1>
             <p>We are checking your payment with Paystack. This can take a few seconds.</p>
           </section>
-        </main>
+        </div>
       )
     }
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="alert">
           <XCircle size={25} aria-hidden="true" />
           <h1>Payment was not completed</h1>
@@ -134,26 +134,26 @@ function ArticlePaymentReturnPage() {
             View your account
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (verification.data.status === 'pending') {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
           <h1>Confirming your payment…</h1>
           <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
-      </main>
+      </div>
     )
   }
 
   const purchase = verification.data.purchase
 
   return (
-    <main className="membership-return-page">
+    <div className="membership-return-page">
       <section className="membership-return-panel membership-return-success">
         <CheckCircle2 size={26} aria-hidden="true" />
         <span className="eyebrow">Payment confirmed</span>
@@ -198,7 +198,7 @@ function ArticlePaymentReturnPage() {
           </Link>
         </div>
       </section>
-    </main>
+    </div>
   )
 }
 

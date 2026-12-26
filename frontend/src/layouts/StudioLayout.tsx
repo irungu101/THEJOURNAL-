@@ -82,10 +82,19 @@ const navigation: StudioNavigationItem[] = [
 ]
 
 function StudioLayout() {
-  usePageMeta('Studio — The Journal', 'Manage stories, payments and readers for The Journal.')
   const { logout, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const activeStudioItem = [...navigation]
+    .sort((a, b) => b.path.length - a.path.length)
+    .find(
+      (item) =>
+        location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+    )
+  usePageMeta(
+    activeStudioItem ? `${activeStudioItem.label} — Studio — The Journal` : 'Studio — The Journal',
+    'Manage stories, payments and readers for The Journal.',
+  )
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [communityUnread, setCommunityUnread] = useState(0)
@@ -184,6 +193,9 @@ function StudioLayout() {
 
   return (
     <div className="studio-shell" style={shellStyle}>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <header className="studio-mobile-header">
         <Link aria-label="Creator Studio overview" className="studio-brand" to="/studio">
           <span className="studio-brand-mark" aria-hidden="true">C</span>
@@ -311,7 +323,7 @@ function StudioLayout() {
             <Link className="studio-topbar-public-link" onMouseEnter={() => prefetchRoute('/')} onTouchStart={() => prefetchRoute('/')} to="/">View site ↗</Link>
           </div>
         </header>
-        <main className="studio-content">
+        <main className="studio-content" id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
         <footer className="studio-footer">

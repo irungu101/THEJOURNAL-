@@ -81,15 +81,15 @@ function OrderReceiptPage() {
 
   if (loading) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <p role="status">Loading your order receipt…</p>
-      </main>
+      </div>
     )
   }
 
   if (error || !order) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty" role="alert">
           <h1>Order unavailable</h1>
           <p>{error || 'Order not found.'}</p>
@@ -97,7 +97,7 @@ function OrderReceiptPage() {
             Back to my orders
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -108,7 +108,7 @@ function OrderReceiptPage() {
   const paid = order.status !== 'PENDING' && order.status !== 'CANCELLED'
 
   return (
-    <main className="shop-page receipt-page">
+    <div className="shop-page receipt-page">
       <Link className="receipt-back" to="/account?tab=orders">
         <ArrowLeft size={15} aria-hidden="true" /> My orders
       </Link>
@@ -300,7 +300,7 @@ function OrderReceiptPage() {
           {resendMessage}
         </p>
       )}
-    </main>
+    </div>
   )
 }
 

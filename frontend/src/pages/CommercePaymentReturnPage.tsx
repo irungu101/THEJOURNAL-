@@ -92,7 +92,7 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
 
   if (!user) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel">
           <h1>Sign in to check your payment</h1>
           <p>
@@ -103,13 +103,13 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             Log in <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (user.role !== 'READER') {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel">
           <h1>Reader account required</h1>
           <p>This payment can only be verified by the reader account that initiated it.</p>
@@ -117,13 +117,13 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             Return to the publication
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (!reference) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="alert">
           <XCircle size={25} aria-hidden="true" />
           <h1>Payment reference missing</h1>
@@ -135,19 +135,19 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             View your account
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (active.isIdle || active.isPending) {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
           <h1>Confirming your payment…</h1>
           <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -166,17 +166,17 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
     const terminal = [400, 402, 404, 409].includes(status ?? -1)
     if (!terminal) {
       return (
-        <main className="membership-return-page">
+        <div className="membership-return-page">
           <section className="membership-return-panel" role="status">
             <Clock3 size={25} aria-hidden="true" />
             <h1>Confirming your payment…</h1>
             <p>We are checking your payment with Paystack. This can take a few seconds.</p>
           </section>
-        </main>
+        </div>
       )
     }
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="alert">
           <XCircle size={25} aria-hidden="true" />
           <h1>Payment was not completed</h1>
@@ -188,25 +188,25 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             View your account
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (active.data?.status === 'pending') {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="status">
           <Clock3 size={25} aria-hidden="true" />
           <h1>Confirming your payment…</h1>
           <p>We are checking your payment with Paystack. This can take a few seconds.</p>
         </section>
-      </main>
+      </div>
     )
   }
 
   if (active.data?.status !== 'successful') {
     return (
-      <main className="membership-return-page">
+      <div className="membership-return-page">
         <section className="membership-return-panel" role="alert">
           <XCircle size={25} aria-hidden="true" />
           <h1>Payment was not confirmed</h1>
@@ -215,12 +215,12 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             View your account
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="membership-return-page">
+    <div className="membership-return-page">
       <section className="membership-return-panel membership-return-success">
         {kind === 'product' ? (
           <ProductReturnContent
@@ -232,7 +232,7 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
           />
         )}
       </section>
-    </main>
+    </div>
   )
 }
 

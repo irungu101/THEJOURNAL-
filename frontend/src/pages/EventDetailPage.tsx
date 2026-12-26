@@ -57,11 +57,11 @@ function EventDetailPage() {
 
   if (eventQuery.isLoading) {
     return (
-      <main className="public-event-detail">
+      <div className="public-event-detail">
         <p className="public-events-state" role="status">
           Loading event…
         </p>
-      </main>
+      </div>
     )
   }
 
@@ -69,7 +69,7 @@ function EventDetailPage() {
     const notFound =
       eventQuery.error instanceof ApiError && eventQuery.error.status === 404
     return (
-      <main className="public-event-detail">
+      <div className="public-event-detail">
         <div className="public-events-state" role="alert">
           <h1>{notFound ? 'Event not found' : 'Event unavailable'}</h1>
           <p>
@@ -81,7 +81,7 @@ function EventDetailPage() {
             <ArrowLeft aria-hidden="true" size={14} /> Back to events
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -181,7 +181,7 @@ function EventDetailPage() {
   }
 
   return (
-    <main className="public-event-detail">
+    <div className="public-event-detail">
       <Link className="text-link" to="/events">
         <ArrowLeft aria-hidden="true" size={14} /> All events
       </Link>
@@ -381,7 +381,7 @@ function EventDetailPage() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   )
 }
 
