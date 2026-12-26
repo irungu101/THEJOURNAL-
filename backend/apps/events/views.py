@@ -1,4 +1,5 @@
 from django.db.models import Q
+from apps.core.security.sanitize import SafeCsvWriter
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -389,7 +390,7 @@ class StudioEventAttendeesView(APIView):
 
             response = HttpResponse(content_type="text/csv")
             response["Content-Disposition"] = f'attachment; filename="attendees-{event.slug}.csv"'
-            writer = csv.writer(response)
+            writer = SafeCsvWriter(csv.writer(response))
             writer.writerow(["Code", "Holder", "Ticket type", "Checked in at"])
             for row in rows:
                 writer.writerow(

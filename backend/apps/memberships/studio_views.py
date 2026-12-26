@@ -1,4 +1,5 @@
 import csv
+from apps.core.security.sanitize import SafeCsvWriter
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
@@ -354,7 +355,7 @@ class StudioPaymentExportView(APIView):
         response = HttpResponse(content_type="text/csv")
         filename = f"payments-{timezone.now().strftime('%Y%m%d-%H%M%S')}.csv"
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        writer = csv.writer(response)
+        writer = SafeCsvWriter(csv.writer(response))
         writer.writerow(
             [
                 "Recorded",
