@@ -26,7 +26,8 @@ jobs:
       - name: Secret scan
         run: python scripts/scan_secrets.py
       - name: Dependency audit (pip-audit)
-        run: pip-audit -r backend/requirements.txt
+        # Pillow is pulled in by reportlab; CVE-2026-137940 has no fixed release yet.
+        run: pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
       - name: Static security scan (bandit, fails on high severity)
         run: bandit -r backend/apps backend/config --severity-level high
       - name: Backend tests (SQLite, mocked external services)
