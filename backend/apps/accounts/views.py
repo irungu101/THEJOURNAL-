@@ -118,8 +118,24 @@ class RegistrationView(APIView):
     throttle_scope = "account_registration"
 
     def post(self, request):
+        from .lockout import clear_failures, client_ip, ip_key, is_locked, register_failure
+
+        ip = client_ip(request)
+        if is_locked("register", ip_key(ip)):
+            return Response(
+                {"detail": "Too many attempts. Try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         serializer = RegistrationSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            attempts = register_failure("register", ip_key(ip), limit=20)
+            if attempts >= 20:
+                return Response(
+                    {"detail": "Too many attempts. Try again later."},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        clear_failures("register", ip_key(ip))
 
         from .terms import CURRENT_TERMS_VERSION
 
@@ -158,8 +174,16 @@ class UsernameAvailabilityView(APIView):
     throttle_scope = "account_username_check"
 
     def get(self, request):
+        from .lockout import client_ip, ip_key, is_locked, register_failure
         from .usernames import TAKEN_MESSAGE, username_taken, validate_username
 
+        ip = client_ip(request)
+        if is_locked("username_check", ip_key(ip)):
+            return Response(
+                {"available": False, "detail": "Too many checks. Try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        register_failure("username_check", ip_key(ip), limit=60)
         username = str(request.query_params.get("username", "")).strip()
         error = validate_username(username)
         if error:
@@ -252,25 +276,51 @@ class LoginView(APIView):
     throttle_scope = "account_login"
 
     def post(self, request):
+        from .lockout import (
+            account_key,
+            clear_failures,
+            client_ip,
+            ip_key,
+            is_locked,
+            progressive_delay,
+            register_failure,
+        )
+
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip().lower()
+        ip = client_ip(request)
+        locked_message = "Too many attempts. Try again later."
+        if is_locked("login", account_key(email)) or is_locked("login", ip_key(ip)):
+            return Response(
+                {"detail": locked_message},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         user = authenticate(
             request,
-            username=serializer.validated_data["email"],
+            username=email,
             password=serializer.validated_data["password"],
         )
-        if user is None:
-            return Response(
-                {"detail": "The email or password is incorrect."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        if user is None or not user.is_active:
+            attempts = register_failure("login", account_key(email))
+            register_failure("login", ip_key(ip), limit=20)
+            delay = progressive_delay(attempts)
+            if delay:
+                import time
 
-        if not user.is_active:
+                time.sleep(delay)
+            if attempts >= 8:
+                return Response(
+                    {"detail": locked_message},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             return Response(
                 {"detail": "The email or password is incorrect."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        clear_failures("login", account_key(email))
+        clear_failures("login", ip_key(ip))
 
         if user.banned_at:
             from .moderation import BANNED_MESSAGE
@@ -282,8 +332,15 @@ class LoginView(APIView):
 
         login(request, user)
         enforce_session_limit(user, request.session.session_key)
+        from .permissions import is_publication_manager
+
         if not serializer.validated_data["remember_me"]:
             request.session.set_expiry(0)
+        elif is_publication_manager(user):
+            # Owner and staff sessions expire after 12 hours of inactivity.
+            request.session.set_expiry(12 * 60 * 60)
+        else:
+            request.session.set_expiry(14 * 24 * 60 * 60)
         return Response({"user": UserProfileSerializer(user).data})
 
 
@@ -770,9 +827,33 @@ class PasswordResetRequestView(APIView):
     throttle_scope = "account_password_reset_request"
 
     def post(self, request):
+        from .lockout import (
+            account_key,
+            client_ip,
+            ip_key,
+            is_locked,
+            register_failure,
+        )
+
         serializer = EmailRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
+        ip = client_ip(request)
+        generic = {
+            "detail": "If an active account matches that email, reset instructions will be sent."
+        }
+        if is_locked("reset", ip_key(ip)):
+            return Response(
+                {"detail": "Too many attempts. Try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        if is_locked("reset", account_key(email)):
+            # Stay generic so a lock never reveals whether the email exists.
+            return Response(generic)
+        register_failure("reset", ip_key(ip), limit=20)
+        attempts = register_failure("reset", account_key(email))
+        if attempts >= 8:
+            return Response(generic)
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if user:
             action_token, raw_token = create_action_token(
@@ -793,9 +874,7 @@ class PasswordResetRequestView(APIView):
             except (ImproperlyConfigured, OSError, RuntimeError, smtplib.SMTPException) as exc:
                 _email_delivery_failed(action_token)
                 return _generic_reset_response(exc)
-        return Response(
-            {"detail": "If an active account matches that email, reset instructions will be sent."}
-        )
+        return Response(generic)
 
 
 def _generic_reset_response(exc):
@@ -875,6 +954,11 @@ def _safe_next_path(value):
         return "/"
     value = value.strip()
     if not value or not value.startswith("/") or value.startswith("//"):
+        return "/"
+    if "\\" in value or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        return "/"
+    lowered = value.lower()
+    if lowered.startswith("/javascript:") or lowered.startswith("/data:"):
         return "/"
     parsed = urlsplit(value)
     if parsed.scheme or parsed.netloc:

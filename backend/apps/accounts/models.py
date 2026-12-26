@@ -84,6 +84,9 @@ class User(AbstractUser):
         db_index=True,
     )
     owner_note = models.TextField(blank=True, default="")
+    totp_secret = models.CharField(max_length=64, blank=True, default="")
+    totp_enabled_at = models.DateTimeField(null=True, blank=True)
+    mfa_recovery_codes = models.TextField(blank=True, default="")
     avatar_url = models.URLField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -374,6 +377,10 @@ class AccountModerationAuditLog(models.Model):
         REVOKE_MEMBERSHIP = "REVOKE_MEMBERSHIP", "Membership revoked"
         BAN_ACCOUNT = "BAN_ACCOUNT", "Account suspended"
         UNBAN_ACCOUNT = "UNBAN_ACCOUNT", "Account restored"
+        ENABLE_2FA = "ENABLE_2FA", "Two-factor authentication enabled"
+        DISABLE_2FA = "DISABLE_2FA", "Two-factor authentication disabled"
+        FAILED_2FA = "FAILED_2FA", "Two-factor verification failed"
+        RECOVERY_CODE_USED = "RECOVERY_CODE_USED", "Recovery code used"
 
     action = models.CharField(max_length=24, choices=Action.choices)
     actor = models.ForeignKey(

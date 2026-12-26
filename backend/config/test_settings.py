@@ -28,3 +28,4 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 PAYSTACK_PUBLIC_KEY = "pk_test_local"
 PAYSTACK_SECRET_KEY = "sk_test_local"
 PAYSTACK_BASE_URL = "https://api.paystack.co"
+AUTH_PROGRESSIVE_DELAY_BASE = 0.0

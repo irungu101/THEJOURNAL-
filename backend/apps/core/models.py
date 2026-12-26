@@ -34,6 +34,7 @@ class SiteSettings(models.Model):
         help_text=("Shown as an estimate only. Payments are always charged in KES."),
     )
     usd_display_enabled = models.BooleanField(default=True)
+    require_staff_2fa = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

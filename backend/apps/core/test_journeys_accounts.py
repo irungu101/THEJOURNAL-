@@ -190,10 +190,12 @@ class AccountJourneyTests(TestCase):
     def test_login_and_reset_rate_limits(self):
         self.register()
         self.client.post(reverse("accounts:logout"))
-        for _ in range(10):
-            self.assertEqual(
-                self.login(password="Wrong-password-999!").status_code, 400
-            )
+        for index in range(10):
+            status_code = self.login(password="Wrong-password-999!").status_code
+            if index < 7:
+                self.assertEqual(status_code, 400)
+            else:
+                self.assertEqual(status_code, 429)
         limited = self.login()
         self.assertEqual(limited.status_code, 429)
 

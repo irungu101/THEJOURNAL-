@@ -64,6 +64,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "usd_rate_kes",
             "usd_markup_percent",
             "usd_display_enabled",
+            "require_staff_2fa",
             "updated_at",
         )
         read_only_fields = ("updated_at",)

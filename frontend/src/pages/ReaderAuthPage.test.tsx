@@ -109,7 +109,7 @@ describe('ReaderAuthPage authenticated redirects', () => {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Reader-pass-123!' } })
     expect(screen.getByRole('progressbar', { name: 'Password strength' })).toBeInTheDocument()
-    expect(screen.getByText('At least 8 characters')).toBeInTheDocument()
+    expect(screen.getByText('At least 10 characters')).toBeInTheDocument()
     expect(create).toBeDisabled()
 
     fireEvent.click(screen.getByRole('checkbox'))

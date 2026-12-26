@@ -10,6 +10,7 @@ import StudioLayout from './layouts/StudioLayout'
 import { AuthProvider } from './features/auth/AuthContext'
 import RequireAuth from './features/auth/RequireAuth'
 import { RequireUsername } from './features/auth/RequireUsername'
+import TwoFactorGate from './features/auth/TwoFactorGate'
 import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -99,6 +100,7 @@ function App() {
         <RouteScrollManager />
         <WakingNotice />
         <AuthProvider>
+          <TwoFactorGate>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route element={<RequireStudioManager />}>
@@ -206,6 +208,7 @@ function App() {
               </Route>
             </Routes>
           </Suspense>
+          </TwoFactorGate>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

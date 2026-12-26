@@ -14,6 +14,7 @@ import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import type { PublicSiteSettings, StudioSiteSettings } from '../features/site/siteSettingsApi'
 import { usePageMeta } from '../hooks/usePageMeta'
+import TwoFactorSettings from '../features/auth/TwoFactorSettings'
 import './StudioMemberships.css'
 
 function toLocalInput(value: string | null): string {
@@ -402,6 +403,7 @@ function StudioSettingsPage() {
           </ActionBar>
         </form>
       )}
+      <TwoFactorSettings />
     </section>
   )
 }
