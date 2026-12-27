@@ -85,6 +85,7 @@ if not SECRET_KEY or SECRET_KEY == "replace-with-a-secret-key":
     )
 
 DEBUG = get_bool_setting("DEBUG", False)
+OWNER_STEP_UP_REQUIRED = get_bool_setting("OWNER_STEP_UP_REQUIRED", True)
 
 ALLOWED_HOSTS = [
     host.strip()

@@ -377,6 +377,11 @@ class StudioReaderRevokeMembershipView(APIView):
             ModerationError,
             revoke_reader_membership,
         )
+        from apps.accounts.step_up import check_step_up
+
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
 
         reader = get_object_or_404(
             User.objects.filter(role=User.Role.READER), pk=reader_id
@@ -407,7 +412,11 @@ class StudioReaderBanView(APIView):
 
     def post(self, request, reader_id):
         from apps.accounts.moderation import ModerationError, ban_account
+        from apps.accounts.step_up import check_step_up
 
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         reader = User.objects.filter(pk=reader_id).first()
         if reader is None:
             return Response({"detail": "Reader not found."}, status=404)
@@ -429,7 +438,11 @@ class StudioReaderUnbanView(APIView):
 
     def post(self, request, reader_id):
         from apps.accounts.moderation import ModerationError, unban_account
+        from apps.accounts.step_up import check_step_up
 
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         reader = User.objects.filter(pk=reader_id).first()
         if reader is None:
             return Response({"detail": "Reader not found."}, status=404)
@@ -613,6 +626,49 @@ class StudioComplimentaryRevokeView(APIView):
         return Response(
             {"detail": "Provide membership_id or purchase_id."}, status=400
         )
+
+
+class StudioAccountActionsLogView(ListAPIView):
+    """Owner-only log of bans, unbans, revocations and 2FA events."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+    pagination_class = StudioPagination
+    serializer_class = None
+
+    def list(self, request, *args, **kwargs):
+        from apps.accounts.models import AccountModerationAuditLog
+
+        rows = AccountModerationAuditLog.objects.select_related(
+            "actor", "target"
+        ).order_by("-created_at", "-id")
+        action = str(request.query_params.get("action", "")).strip().upper()
+        if action and action in AccountModerationAuditLog.Action.values:
+            rows = rows.filter(action=action)
+        search = str(request.query_params.get("search", "")).strip()[:100]
+        if search:
+            rows = rows.filter(
+                Q(target_email__icontains=search)
+                | Q(reason__icontains=search)
+                | Q(actor__email__icontains=search)
+            )
+        page = self.paginate_queryset(rows)
+        items = page if page is not None else list(rows)
+        data = [
+            {
+                "id": row.pk,
+                "action": row.action,
+                "action_label": row.get_action_display(),
+                "actor_email": row.actor.email if row.actor_id else "",
+                "target_email": row.target_email,
+                "target_id": row.target_id,
+                "reason": row.reason,
+                "created_at": row.created_at,
+            }
+            for row in items
+        ]
+        if page is not None:
+            return self.get_paginated_response(data)
+        return Response({"count": len(data), "results": data})
 
 
 class StudioReaderHistoryListView(ListAPIView):

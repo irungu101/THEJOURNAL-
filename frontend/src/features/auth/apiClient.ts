@@ -9,30 +9,37 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: Record<string, string>
+  readonly stepUpRequired: boolean
 
   constructor(
     message: string,
     status: number,
     fieldErrors: Record<string, string> = {},
+    stepUpRequired = false,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.stepUpRequired = stepUpRequired
   }
 }
 
 function getErrorDetails(
   payload: unknown,
-): { message: string; fieldErrors: Record<string, string> } {
+): { message: string; fieldErrors: Record<string, string>; stepUpRequired: boolean } {
   if (!payload || typeof payload !== 'object') {
-    return { message: 'The request could not be completed.', fieldErrors: {} }
+    return {
+      message: 'The request could not be completed.',
+      fieldErrors: {},
+      stepUpRequired: false,
+    }
   }
 
   const body = payload as Record<string, unknown>
   const fieldErrors: Record<string, string> = {}
   for (const [field, value] of Object.entries(body)) {
-    if (field === 'detail' || field === 'non_field_errors') continue
+    if (field === 'detail' || field === 'non_field_errors' || field === 'step_up_required') continue
     const message = Array.isArray(value) ? value[0] : value
     if (typeof message === 'string') fieldErrors[field] = message
   }
@@ -48,6 +55,7 @@ function getErrorDetails(
           ? firstFieldError
           : 'Please correct the highlighted fields and try again.',
     fieldErrors,
+    stepUpRequired: body.step_up_required === true,
   }
 }
 
@@ -126,7 +134,12 @@ async function request<T>(
       unauthorizedHandler?.()
     }
     const details = getErrorDetails(payload)
-    throw new ApiError(details.message, response.status, details.fieldErrors)
+    throw new ApiError(
+      details.message,
+      response.status,
+      details.fieldErrors,
+      details.stepUpRequired,
+    )
   }
 
   return payload as T

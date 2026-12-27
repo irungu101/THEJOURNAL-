@@ -60,7 +60,9 @@ export const siteSettingsApi = {
   getStudio(): Promise<StudioSiteSettings> {
     return getJson<StudioSiteSettings>('/studio/settings/')
   },
-  updateStudio(data: Partial<StudioSiteSettings>): Promise<StudioSiteSettings> {
+  updateStudio(
+    data: Partial<StudioSiteSettings> & { current_password?: string },
+  ): Promise<StudioSiteSettings> {
     return patchJson<StudioSiteSettings>('/studio/settings/', data)
   },
   uploadStudioBanner(file: File): Promise<{ url: string }> {

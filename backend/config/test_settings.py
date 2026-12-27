@@ -29,3 +29,6 @@ PAYSTACK_PUBLIC_KEY = "pk_test_local"
 PAYSTACK_SECRET_KEY = "sk_test_local"
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 AUTH_PROGRESSIVE_DELAY_BASE = 0.0
+# Existing moderation tests exercise the action paths directly; step-up gate
+# itself is tested with override_settings(OWNER_STEP_UP_REQUIRED=True).
+OWNER_STEP_UP_REQUIRED = False

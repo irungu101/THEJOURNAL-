@@ -513,6 +513,11 @@ class StudioPaymentManualResolveView(APIView):
     throttle_scope = "studio_payment_reverify"
 
     def post(self, request, pk):
+        from apps.accounts.step_up import check_step_up
+
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         from apps.events.services import (
             TicketPaymentStateError,
             TicketPaymentVerificationError,

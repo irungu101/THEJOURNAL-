@@ -63,6 +63,9 @@ const StudioPromotionsPage = lazy(() => import('./pages/StudioPromotionsPage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
 const StudioDashboardPage = lazy(() => import('./pages/StudioDashboardPage'))
 const StudioReadersPage = lazy(() => import('./pages/StudioReadersPage'))
+const StudioAccountActionsLogPage = lazy(() =>
+  import('./pages/StudioAccountActionsLogPage'),
+)
 const StudioCommunityPage = lazy(() => import('./pages/StudioCommunityPage'))
 const TermsOfServicePage = lazy(() =>
   import('./pages/LegalPages').then((module) => ({ default: module.TermsOfServicePage })),
@@ -116,6 +119,7 @@ function App() {
                   <Route element={<StudioFinancePage />} path="finance" />
                   <Route element={<StudioReadersPage />} path="readers" />
                   <Route element={<StudioReaderDetailRoute />} path="readers/:readerId" />
+                  <Route element={<StudioAccountActionsLogPage />} path="account-actions" />
                   <Route element={<StudioCommunityPage />} path="community" />
                   <Route element={<StudioRewardsPage />} path="rewards" />
                   <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />

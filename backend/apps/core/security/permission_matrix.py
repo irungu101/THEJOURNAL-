@@ -178,6 +178,8 @@ ROUTE_ROLES = {
     "/api/v1/studio/newsletter/subscribers/export/": "owner_only",
     "/api/v1/studio/payments/": "owner_only",
     "/api/v1/studio/payments/1/resolve/": "owner_only",
+    "/api/v1/studio/account-actions/": "owner_only",
+    "/api/v1/studio/step-up/": "owner_only",
     "/api/v1/studio/payments/1/reverify/": "owner_only",
     "/api/v1/studio/payments/export/": "owner_only",
     "/api/v1/studio/payments/reconcile-all/": "owner_only",

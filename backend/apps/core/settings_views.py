@@ -140,6 +140,14 @@ class StudioSiteSettingsView(APIView):
 
     def patch(self, request):
         instance = SiteSettings.load()
+        if "owner_notification_email" in request.data:
+            requested = str(request.data.get("owner_notification_email") or "").strip()
+            if requested != instance.owner_notification_email:
+                from apps.accounts.step_up import check_step_up
+
+                gate = check_step_up(request)
+                if gate is not None:
+                    return gate
         serializer = SiteSettingsSerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
