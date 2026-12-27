@@ -1,0 +1,39 @@
+"""Local browser-test settings.
+
+Runs the real Django app against a local SQLite file, with the built frontend
+served by Django/WhiteNoise the same way production does. Never use this on
+Render or with the live database.
+"""
+import os
+
+os.environ.setdefault("SECRET_KEY", "e2e-local-secret-key-not-for-production-0123456789")
+os.environ.setdefault("DEBUG", "True")
+os.environ["FRONTEND_URL"] = os.getenv("E2E_FRONTEND_URL", "http://127.0.0.1:8000")
+os.environ["PAYSTACK_CALLBACK_URL"] = (
+    f"{os.environ['FRONTEND_URL']}/membership/payment/return"
+)
+os.environ.setdefault("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
+os.environ.setdefault("DATABASE_URL", "postgresql://e2e:e2e@localhost:5432/e2e_local")
+os.environ.setdefault(
+    "EMAIL_BACKEND", "django.core.mail.backends.locmem.EmailBackend"
+)
+
+from .settings import *  # noqa: E402,F401,F403
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": os.getenv("E2E_DB_PATH", str(BASE_DIR / "e2e.sqlite3")),
+        "OPTIONS": {"timeout": 20},
+    }
+}
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "e2e-cache",
+    }
+}
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+PAYSTACK_PUBLIC_KEY = "pk_test_local"
+PAYSTACK_SECRET_KEY = "sk_test_local"
+AUTH_PROGRESSIVE_DELAY_BASE = 0.0

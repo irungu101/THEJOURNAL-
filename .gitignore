@@ -41,3 +41,9 @@ reports/
 screenshots/
 coverage/
 htmlcov/
+
+# Playwright browser tests
+e2e/screenshots/
+e2e/test-results/
+e2e/playwright-report/
+backend/e2e.sqlite3*
