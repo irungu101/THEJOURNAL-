@@ -23,9 +23,11 @@ from django.urls import include, path, re_path
 
 from apps.core.settings_views import PublicSiteSettingsView
 from apps.core.verification_views import (
+    OrderPassPdfView,
     PublicVerifyView,
     ReceiptPdfView,
     TicketPdfView,
+    TicketPngView,
     VerifyQrView,
 )
 from apps.core.views import (
@@ -58,6 +60,8 @@ urlpatterns = [
     path("api/v1/verify/<str:code>/", PublicVerifyView.as_view(), name="public-verify"),
     path("api/v1/receipts/<str:reference>/pdf/", ReceiptPdfView.as_view(), name="receipt-pdf"),
     path("api/v1/tickets/<int:pk>/pdf/", TicketPdfView.as_view(), name="ticket-pdf"),
+    path("api/v1/tickets/<int:pk>/png/", TicketPngView.as_view(), name="ticket-png"),
+    path("api/v1/orders/<int:pk>/pass-pdf/", OrderPassPdfView.as_view(), name="order-pass-pdf"),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/newsletter/", include("apps.studio.newsletter_urls")),
     path("api/v1/payments/", include("apps.memberships.payment_urls")),

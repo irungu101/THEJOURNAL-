@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Download, FileText, MapPin, Printer, Send, Ticket } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Download, FileText, MapPin, Printer, Send, Ticket, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -19,6 +19,76 @@ function formatDate(value: string | null) {
   }).format(date)
 }
 
+type TicketItem = ReaderTicket['tickets'][number]
+
+function TicketPassCard({
+  order,
+  ticket,
+  venue,
+  onShow,
+}: {
+  order: ReaderTicket
+  ticket: TicketItem
+  venue: string
+  onShow: () => void
+}) {
+  const qrSrc = ticket.qrUrl || `/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`
+  return (
+    <article className="ticket-pass">
+      <div className="ticket-pass-head">
+        <span className="ticket-brand">
+          <img alt="The Journal" className="ticket-brand-logo" height={30} src="/favicon.svg" width={30} />
+          <span>The Journal</span>
+        </span>
+        <span className="ticket-admit-strip">Admit one</span>
+      </div>
+      <h2 className="ticket-pass-title">{order.eventTitle}</h2>
+      <p className="ticket-pass-line">
+        <CalendarDays aria-hidden="true" size={15} /> {formatDate(order.eventStartAt)}
+      </p>
+      <p className="ticket-pass-line">
+        <MapPin aria-hidden="true" size={15} /> {venue}
+      </p>
+      <dl className="ticket-pass-meta">
+        <div>
+          <dt>Attendee</dt>
+          <dd>{ticket.holderName}</dd>
+        </div>
+        <div>
+          <dt>Ticket</dt>
+          <dd>
+            {order.ticketTypeName} · No. {ticket.ticketIndex + 1}
+          </dd>
+        </div>
+      </dl>
+      <div className="ticket-qr-tile">
+        <img
+          alt={`QR code for ticket ${ticket.ticketIndex + 1}`}
+          className="qr-image ticket-qr"
+          height={300}
+          src={qrSrc}
+          width={300}
+        />
+        <strong className="ticket-code">{ticket.code}</strong>
+        {ticket.checkedInAt && <span className="ticket-checked">Checked in</span>}
+      </div>
+      <div className="ticket-pass-actions">
+        <button className="button button-primary" onClick={onShow} type="button">
+          Show ticket
+        </button>
+        <a
+          className="button button-outline"
+          download
+          href={`/api/v1/tickets/${order.id}/png/?ticket=${ticket.id}`}
+        >
+          <Download aria-hidden="true" size={15} /> Download ticket (PNG)
+        </a>
+      </div>
+      <div className="ticket-admit-strip ticket-admit-footer">Admit one</div>
+    </article>
+  )
+}
+
 function TicketPage() {
   usePageMeta('Your ticket — The Journal', 'Your event ticket and entry code.')
   const { ticketId } = useParams()
@@ -28,6 +98,7 @@ function TicketPage() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [resending, setResending] = useState(false)
+  const [showTicket, setShowTicket] = useState<TicketItem | null>(null)
 
   useEffect(() => {
     let active = true
@@ -51,6 +122,15 @@ function TicketPage() {
       active = false
     }
   }, [id])
+
+  useEffect(() => {
+    if (!showTicket) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setShowTicket(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showTicket])
 
   async function resend() {
     setMessage('')
@@ -100,30 +180,16 @@ function TicketPage() {
         <p className={`ticket-status is-${order.status.toLowerCase()}`}>{order.status}</p>
       </header>
 
-      <section className="ticket-card">
-        <p><CalendarDays aria-hidden="true" size={15} /> {formatDate(order.eventStartAt)}</p>
-        <p><MapPin aria-hidden="true" size={15} /> {venue}</p>
-        <p><Ticket aria-hidden="true" size={15} /> {order.ticketTypeName} · {order.quantity} ticket{order.quantity === 1 ? '' : 's'}</p>
-        <p>Attendee: <strong>{order.holderName}</strong></p>
-      </section>
-
       {order.tickets.length > 0 ? (
         <section className="ticket-codes">
           {order.tickets.map((ticket) => (
-            <article className="ticket-code-card" key={ticket.id}>
-              <span className="ticket-code-label">
-                Ticket {ticket.ticketIndex + 1} · {ticket.holderName}
-              </span>
-              <img
-                alt={`QR code for ticket ${ticket.ticketIndex + 1}`}
-                className="qr-image"
-                height={240}
-                src={ticket.qrUrl || `/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`}
-                width={240}
-              />
-              <strong className="ticket-code">{ticket.code}</strong>
-              {ticket.checkedInAt && <span className="ticket-checked">Checked in</span>}
-            </article>
+            <TicketPassCard
+              key={ticket.id}
+              onShow={() => setShowTicket(ticket)}
+              order={order}
+              ticket={ticket}
+              venue={venue}
+            />
           ))}
         </section>
       ) : (
@@ -159,7 +225,36 @@ function TicketPage() {
         )}
       </div>
       {message && <p className="ticket-note" role="status">{message}</p>}
-      <p className="ticket-note">Reference: <code>{order.transactionReference}</code></p>
+      <p className="ticket-note">
+        <Ticket aria-hidden="true" size={14} /> Reference: <code>{order.transactionReference}</code>
+      </p>
+
+      {showTicket && (
+        <div
+          aria-label="Show ticket"
+          aria-modal="true"
+          className="show-pass-overlay"
+          role="dialog"
+        >
+          <button
+            aria-label="Close"
+            className="show-pass-close"
+            onClick={() => setShowTicket(null)}
+            type="button"
+          >
+            <X aria-hidden="true" size={24} />
+          </button>
+          <div className="show-pass-card">
+            <img
+              alt={`QR code for ticket ${showTicket.ticketIndex + 1}`}
+              className="show-pass-qr"
+              src={showTicket.qrUrl || `/api/v1/verify/${encodeURIComponent(showTicket.code)}/qr/`}
+            />
+            <p className="show-pass-code">{showTicket.code}</p>
+            <p className="show-pass-tip">Raise your screen brightness for easier scanning.</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

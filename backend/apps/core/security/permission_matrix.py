@@ -203,6 +203,8 @@ ROUTE_ROLES = {
     "/api/v1/studio/verify/": "staff_scan_only",
     "/api/v1/tags/": "public",
     "/api/v1/tickets/1/pdf/": "authenticated",
+    "/api/v1/tickets/1/png/": "authenticated",
+    "/api/v1/orders/1/pass-pdf/": "authenticated",
     "/api/v1/verify/sample/": "public",
     "/api/v1/verify/sample/qr/": "public",
 }

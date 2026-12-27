@@ -203,7 +203,7 @@ class Part6VerificationTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(second.status_code, 409)
-        self.assertIn("Already used at", second.json()["detail"])
+        self.assertIn("Already completed at", second.json()["detail"])
 
     def test_public_collection_verify_never_exposes_buyer_details(self):
         response = self.client.get(f"/api/v1/verify/{self.order.collection_code}/")

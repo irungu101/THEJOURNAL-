@@ -325,7 +325,9 @@ class StudioEventCheckInView(APIView):
     def post(self, request, event_id):
         from django.utils import timezone
 
-        code = str(request.data.get("code", "")).strip().upper()
+        from apps.core.verification import extract_verification_code
+
+        code = extract_verification_code(request.data.get("code", "")).upper()
         if not code:
             return Response({"detail": "Enter a ticket code."}, status=400)
         ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(

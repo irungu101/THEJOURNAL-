@@ -26,54 +26,133 @@
   margin: 0;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--color-surface-soft);
-  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
   font-size: 11px;
   font-weight: 700;
 }
 
-.ticket-card {
+.ticket-codes {
   display: grid;
-  gap: 8px;
+  gap: 20px;
   margin-top: 18px;
-  padding: 18px;
-  border: 1px solid var(--color-line, var(--color-line));
-  border-radius: 16px;
-  background: var(--color-surface);
 }
 
-.ticket-card p {
+.ticket-pass {
+  display: grid;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--color-shadow);
+}
+
+.ticket-pass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ticket-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-heading);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ticket-brand-logo {
+  border-radius: 7px;
+}
+
+.ticket-admit-strip {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ticket-admit-footer {
+  justify-content: center;
+  width: 100%;
+  border-top: 1px dashed var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  padding-top: 12px;
+}
+
+.ticket-pass-title {
+  margin: 0;
+  color: var(--color-heading);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.ticket-pass-line {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
+  color: var(--color-ink-soft);
   font-size: 14px;
 }
 
-.ticket-codes {
+.ticket-pass-meta {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 4px 0 0;
 }
 
-.ticket-code-card {
+.ticket-pass-meta dt {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ticket-pass-meta dd {
+  margin: 2px 0 0;
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ticket-qr-tile {
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 8px;
   padding: 16px;
-  border: 1px dashed #b79be0;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--color-surface-soft);
 }
 
-.ticket-code-label {
-  color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+.ticket-qr {
+  width: min(300px, 100%);
+  padding: 14px;
+  border-radius: 18px;
+  background: #ffffff;
 }
 
 .ticket-code {
   color: var(--color-heading);
   font-family: var(--font-display, Georgia, serif);
-  font-size: 30px;
+  font-size: clamp(18px, 4vw, 28px);
   letter-spacing: 0.08em;
   word-break: break-all;
 }
@@ -82,6 +161,13 @@
   color: var(--color-success);
   font-size: 12px;
   font-weight: 700;
+}
+
+.ticket-pass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
 }
 
 .ticket-actions {
@@ -93,7 +179,7 @@
 
 .ticket-note {
   margin: 10px 0 0;
-  color: var(--color-muted, var(--color-muted));
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -102,7 +188,7 @@
   justify-items: start;
   gap: 10px;
   padding: 28px;
-  border: 1px solid var(--color-line, var(--color-line));
+  border: 1px solid var(--color-line);
   border-radius: 16px;
   background: var(--color-surface);
 }
@@ -112,19 +198,76 @@
     width: min(100% - 32px, 760px);
     padding: 24px 0 72px;
   }
+
+  .ticket-pass {
+    padding: 16px;
+  }
 }
 
 @media print {
+  @page {
+    size: A5 portrait;
+    margin: 8mm;
+  }
+
   .site-header,
   .site-footer,
   .announcement-banner,
   .ticket-actions,
-  .ticket-back {
+  .ticket-back,
+  .ticket-header,
+  .ticket-pass-actions,
+  .ticket-note {
     display: none !important;
   }
 
   .ticket-page {
     width: 100%;
     padding: 0;
+  }
+
+  .ticket-codes {
+    display: block;
+    margin: 0;
+  }
+
+  .ticket-pass {
+    break-after: page;
+    page-break-after: always;
+    border: 1px solid #402044;
+    background: #ffffff;
+    box-shadow: none;
+    padding: 14px;
+  }
+
+  .ticket-pass:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .ticket-qr-tile {
+    background: #ffffff;
+    padding: 4px;
+  }
+
+  .ticket-qr {
+    width: 62mm;
+    padding: 4px;
+  }
+
+  .ticket-admit-strip {
+    background: #e9dff1;
+    color: #402044;
+  }
+
+  .ticket-pass-title,
+  .ticket-code,
+  .ticket-brand {
+    color: #402044;
+  }
+
+  .ticket-pass-line,
+  .ticket-pass-meta dd {
+    color: #242126;
   }
 }

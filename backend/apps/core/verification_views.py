@@ -1,7 +1,4 @@
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpResponse
-from django.utils import timezone
-from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -11,10 +8,13 @@ from apps.accounts.permissions import IsPublicationManager
 
 from .verification import (
     STAFF_CHECK_NOTICE,
+    build_order_pass_pdf,
     build_receipt_pdf,
     build_ticket_pdf,
+    build_ticket_png,
     is_staff_checker,
     qr_svg,
+    receipt_owned_by,
     resolve_public_code,
     staff_action,
     staff_lookup,
@@ -32,7 +32,7 @@ class PublicVerifyView(APIView):
         if result is None:
             return Response(
                 {"valid": False, "detail": "Not found", "message": "Not found"},
-                status=status.HTTP_404_NOT_FOUND,
+                status=404,
             )
         can_check = is_staff_checker(request.user)
         result["can_check"] = can_check
@@ -93,7 +93,6 @@ class TicketPdfView(APIView):
 
     def get(self, request, pk):
         from apps.events.models import EventTicketOrder
-        from apps.core.verification import receipt_owned_by
 
         order = (
             EventTicketOrder.objects.select_related("event", "ticket_type")
@@ -107,6 +106,56 @@ class TicketPdfView(APIView):
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = (
             f'attachment; filename="ticket-{order.pk}.pdf"'
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class TicketPngView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, pk):
+        from apps.events.models import EventTicketOrder
+
+        order = (
+            EventTicketOrder.objects.select_related("event", "ticket_type")
+            .prefetch_related("tickets")
+            .filter(pk=pk)
+            .first()
+        )
+        if order is None or not receipt_owned_by(order, request.user):
+            return Response({"detail": "Ticket not found."}, status=404)
+        ticket = None
+        ticket_id = request.query_params.get("ticket")
+        if ticket_id:
+            ticket = order.tickets.filter(pk=ticket_id).first()
+        if ticket is None:
+            ticket = order.tickets.order_by("ticket_index").first()
+        png_bytes = build_ticket_png(order, request, ticket)
+        response = HttpResponse(png_bytes, content_type="image/png")
+        index = (ticket.ticket_index + 1) if ticket else 1
+        response["Content-Disposition"] = (
+            f'attachment; filename="ticket-{order.pk}-{index}.png"'
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class OrderPassPdfView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, pk):
+        from apps.products.models import Order
+
+        order = (
+            Order.objects.prefetch_related("items").filter(pk=pk).first()
+        )
+        if order is None or not receipt_owned_by(order, request.user):
+            return Response({"detail": "Order not found."}, status=404)
+        pdf_bytes = build_order_pass_pdf(order, request)
+        response = HttpResponse(pdf_bytes, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="pass-{order.order_number}.pdf"'
         )
         response["Cache-Control"] = "private, no-store"
         return response

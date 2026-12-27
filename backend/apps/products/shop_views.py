@@ -530,61 +530,9 @@ class StudioShopOrderPackingSlipView(APIView):
         order = Order.objects.prefetch_related("items").filter(pk=pk).first()
         if order is None:
             return Response({"detail": "Order not found."}, status=404)
-        from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas
-        import io
+        from apps.core.verification import build_packing_slip_pdf
 
-        buffer = io.BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=A4)
-        pdf.setFont("Helvetica-Bold", 16)
-        pdf.drawString(50, 800, "Packing slip")
-        pdf.setFont("Helvetica", 11)
-        y = 770
-        rows = [
-            ("Order", order.order_number),
-            ("Placed", str(order.created_at)),
-            ("Buyer", order.customer_name),
-            ("Phone", order.phone),
-            ("Email", order.email),
-            ("Method", "Pick up" if order.fulfilment_method == "COLLECTION" else "Delivery"),
-        ]
-        if order.fulfilment_method == "COLLECTION":
-            rows.append(("Pickup point", order.pickup_point_name))
-            if order.pickup_point_address:
-                rows.append(("Address", order.pickup_point_address))
-        else:
-            rows.append(("Delivery area", order.delivery_area_name))
-        if order.note:
-            rows.append(("Buyer note", order.note))
-        if order.owner_note:
-            rows.append(("Owner note", order.owner_note))
-        for label, value in rows:
-            pdf.setFont("Helvetica-Bold", 10)
-            pdf.drawString(50, y, str(label).upper())
-            pdf.setFont("Helvetica", 11)
-            text = str(value)
-            if len(text) > 90:
-                text = text[:87] + "..."
-            pdf.drawString(170, y, text)
-            y -= 22
-        y -= 8
-        pdf.setFont("Helvetica-Bold", 11)
-        pdf.drawString(50, y, "Items")
-        y -= 20
-        for item in order.items.all():
-            pdf.setFont("Helvetica", 10)
-            line = f"{item.quantity} x {item.product_name}"
-            if item.variant_name:
-                line += f" ({item.variant_name})"
-            pdf.drawString(50, y, line)
-            pdf.drawRightString(550, y, f"KES {item.line_total}")
-            y -= 18
-        y -= 8
-        pdf.setFont("Helvetica-Bold", 11)
-        pdf.drawString(50, y, f"Total: KES {order.total}")
-        pdf.showPage()
-        pdf.save()
-        pdf_bytes = buffer.getvalue()
+        pdf_bytes = build_packing_slip_pdf(order)
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = (
             f'attachment; filename="packing-slip-{order.order_number}.pdf"'
