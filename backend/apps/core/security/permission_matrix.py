@@ -85,6 +85,8 @@ ROUTE_ROLES = {
     "/api/v1/events/me/tickets/1/": "authenticated",
     "/api/v1/events/me/tickets/1/resend/": "authenticated",
     "/api/v1/events/sample/": "public",
+    "/api/v1/events/sample/calendar.ics/": "public",
+    "/api/v1/events/sample/ics/": "public",
     "/api/v1/memberships/creator/memberships/": "owner_or_staff",
     "/api/v1/memberships/creator/plans/": "owner_or_staff",
     "/api/v1/memberships/creator/plans/1/": "owner_or_staff",

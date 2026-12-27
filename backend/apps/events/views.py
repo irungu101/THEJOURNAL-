@@ -1,5 +1,6 @@
 from django.db.models import Q
 from apps.core.security.sanitize import SafeCsvWriter
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -412,6 +413,83 @@ class StudioEventCancelView(APIView):
         event = get_object_or_404(Event, pk=pk)
         if event.status == Event.Status.ARCHIVED:
             return Response({"detail": "Event is already cancelled."}, status=409)
+        paid_orders = EventTicketOrder.objects.filter(
+            event=event, status=EventTicketOrder.Status.SUCCESSFUL
+        ).select_related("reader")
+        holder_ids = set()
+        for order in paid_orders:
+            if order.reader_id:
+                holder_ids.add(order.reader_id)
         event.status = Event.Status.ARCHIVED
         event.save(update_fields=("status", "updated_at"))
+        from apps.core.notifications import notify
+
+        for user_id in holder_ids:
+            from django.contrib.auth import get_user_model
+
+            user = get_user_model().objects.filter(pk=user_id).first()
+            notify(
+                user,
+                "EVENT_CANCELLED",
+                f"{event.title} has been cancelled.",
+                f"/events/{event.slug}/",
+            )
         return Response({"status": "cancelled"})
+
+
+def _ics_escape(value):
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace(";", "\;")
+        .replace(",", "\,")
+        .replace("\n", "\n")
+        .replace("\r", "")
+    )
+
+
+class PublicEventCalendarView(APIView):
+    permission_classes = (AllowAny,)
+
+    def get(self, request, slug):
+        event = get_object_or_404(Event, slug=slug)
+        start = event.start_at
+        from datetime import timedelta
+
+        end = event.effective_end_at or event.end_at or (start + timedelta(hours=1))
+        from datetime import timezone as dt_timezone
+
+        start_utc = start.astimezone(dt_timezone.utc)
+        end_utc = end.astimezone(dt_timezone.utc)
+        title = _ics_escape(event.title)
+        location = _ics_escape(
+            "Online event" if event.delivery_mode == Event.DeliveryMode.ONLINE else (event.venue or event.location or "")
+        )
+        description = _ics_escape(
+            f"{event.description or ''}\n\nEvent page: /events/{event.slug}/"
+        )
+        uid = f"event-{event.pk}@thejournal"
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//The Journal//Events//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+            "BEGIN:VEVENT",
+            f"UID:{uid}",
+            f"DTSTAMP:{timezone.now().astimezone(dt_timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
+            f"DTSTART:{start_utc.strftime('%Y%m%dT%H%M%SZ')}",
+            f"DTEND:{end_utc.strftime('%Y%m%dT%H%M%SZ')}",
+            f"SUMMARY:{title}",
+            f"DESCRIPTION:{description}",
+            f"LOCATION:{location}",
+            f"URL:/events/{event.slug}/",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]
+        body = "\r\n".join(lines) + "\r\n"
+        response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="{event.slug}.ics"'
+        )
+        return response

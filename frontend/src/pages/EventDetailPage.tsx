@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, LoaderCircle, MapPin, Ticket } from 'lucide-react'
+import { ArrowLeft, CalendarDays, LoaderCircle, MapPin, Share2, Ticket } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -189,6 +189,11 @@ function EventDetailPage() {
         {event.deliveryMode === 'ONLINE' ? 'Online event' : 'In person'}
       </span>
       <h1>{event.title}</h1>
+      {event.salesStatus === 'CANCELLED' && (
+        <p className="public-events-state" role="alert">
+          This event has been cancelled.
+        </p>
+      )}
       <div className="public-event-meta">
         <CalendarDays aria-hidden="true" size={14} />{' '}
         {formatEventDate(event.startAt)} –{' '}
@@ -209,6 +214,36 @@ function EventDetailPage() {
           Organised by {event.organizerName}, hosted on this publication.
         </p>
       )}
+      <div className="public-event-actions">
+        <a
+          className="studio-secondary-action"
+          href={`/api/v1/events/${encodeURIComponent(event.slug)}/calendar.ics/`}
+        >
+          <CalendarDays aria-hidden="true" size={14} /> Add to calendar
+        </a>
+        <button
+          className="studio-secondary-action"
+          onClick={async () => {
+            const url = `${window.location.origin}/events/${encodeURIComponent(event.slug)}`
+            if (navigator.share) {
+              try {
+                await navigator.share({ title: event.title, url })
+                return
+              } catch {
+                /* fall through */
+              }
+            }
+            try {
+              await navigator.clipboard.writeText(url)
+            } catch {
+              /* ignore */
+            }
+          }}
+          type="button"
+        >
+          <Share2 aria-hidden="true" size={14} /> Share
+        </button>
+      </div>
       {event.coverImageUrl && (
         <img
           alt=""

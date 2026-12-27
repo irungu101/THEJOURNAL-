@@ -147,6 +147,7 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     timezone: event.timezone,
     organizerType: event.organizer_type ?? 'CREATOR',
     organizerName: event.organizer_name ?? '',
+    status: event.status ?? 'PUBLISHED',
     publishedAt: event.published_at,
   }
 }

@@ -109,6 +109,7 @@ export interface PublicEvent {
   salesEndAt?: string | null
   stopSalesAtStart?: boolean
   salesStatus?: string
+  status?: string
   timezone: string
   organizerType?: EventOrganizerType
   organizerName?: string
