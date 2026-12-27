@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import HasConfirmedUsername, IsPublicationOwnerOrSuperuser
 from apps.articles.models import Article
 from apps.memberships.models import Membership, MembershipPlan
+from apps.core.query_params import clean_search
 from .models import GiftCode, RewardGrant
 from .services import (
     CreditError,
@@ -211,7 +212,7 @@ class OwnerReadersView(APIView):
                 {"detail": "Choose all, not yet rewarded, rewarded, or members only."},
                 status=400,
             )
-        search = (request.query_params.get("search") or "").strip().lstrip("@").lower()
+        search = clean_search(request, strip_at=True, lower=True)
         now = timezone.now()
         user_model = get_user_model()
         users = list(

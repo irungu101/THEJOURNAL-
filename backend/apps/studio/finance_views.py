@@ -1,9 +1,11 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from apps.core.query_params import clean_search, ensure_date_span
 from apps.core.security.sanitize import SafeCsvWriter
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -168,6 +170,9 @@ def _range_bounds(range_key, start=None, end=None):
         end_local = start_local.replace(year=start_local.year + 1)
     elif range_key == "custom" and start and end:
         try:
+            start_date = date.fromisoformat(start)
+            end_date = date.fromisoformat(end)
+            ensure_date_span(start_date, end_date)
             s = datetime.fromisoformat(start).replace(tzinfo=NAIROBI)
             e = datetime.fromisoformat(end).replace(tzinfo=NAIROBI) + timedelta(days=1)
             start_local, end_local = s, e
@@ -217,11 +222,23 @@ class StudioFinanceDashboardView(APIView):
             "events": Decimal("0"),
         }
         source_counts = {"articles": 0, "memberships": 0, "shop": 0, "events": 0}
-        for payment in successful.only("transaction_type", "amount"):
-            src = _source_for_payment(payment)
+        source_map = {
+            PaymentTransaction.TransactionType.ARTICLE_PURCHASE: "articles",
+            PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE: "memberships",
+            PaymentTransaction.TransactionType.PRODUCT_PURCHASE: "shop",
+            PaymentTransaction.TransactionType.EVENT_TICKET: "events",
+        }
+        successful_rows = list(
+            successful.values_list("transaction_type", "amount", "created_at")
+        )
+        daily = {}
+        for transaction_type, amount, created_at in successful_rows:
+            src = source_map.get(transaction_type)
             if src in source_totals:
-                source_totals[src] += payment.amount or Decimal("0")
+                source_totals[src] += amount or Decimal("0")
                 source_counts[src] += 1
+            day = created_at.astimezone(NAIROBI).date().isoformat()
+            daily[day] = daily.get(day, Decimal("0")) + (amount or Decimal("0"))
         total_revenue = sum(source_totals.values(), Decimal("0"))
 
         sources = []
@@ -244,15 +261,6 @@ class StudioFinanceDashboardView(APIView):
                 }
             )
 
-        pending_total = (
-            PaymentTransaction.objects.filter(
-                status=PaymentTransaction.Status.PENDING,
-                created_at__gte=range_start,
-                created_at__lt=range_end,
-            ).aggregate(total=Sum("amount"))["total"]
-            or Decimal("0")
-        )
-
         top_readers = (
             successful.values("reader__id", "reader__email", "reader__display_name")
             .annotate(total=Sum("amount"), count=Count("pk"))
@@ -269,10 +277,6 @@ class StudioFinanceDashboardView(APIView):
             for r in top_readers
         ]
 
-        daily = {}
-        for payment in successful.only("created_at", "amount"):
-            d = payment.created_at.astimezone(NAIROBI).date().isoformat()
-            daily[d] = daily.get(d, Decimal("0")) + (payment.amount or Decimal("0"))
         chart = []
         current = range_start.astimezone(NAIROBI).date()
         end_day = range_end.astimezone(NAIROBI).date()
@@ -286,43 +290,61 @@ class StudioFinanceDashboardView(APIView):
             current = current + timedelta(days=1)
 
         today_s, today_e = _nairobi_day_bounds()
-        cards = {
-            "today": money(
-                PaymentTransaction.objects.filter(
+        week_s, week_e = _range_bounds("7d")
+        month_s, month_e = _range_bounds("this_month")
+        payment_cards = PaymentTransaction.objects.aggregate(
+            today=Sum(
+                "amount",
+                filter=Q(
                     status=PaymentTransaction.Status.SUCCESSFUL,
                     created_at__gte=today_s,
                     created_at__lt=today_e,
-                ).aggregate(total=Sum("amount"))["total"]
+                ),
             ),
-            "this_week": money(
-                PaymentTransaction.objects.filter(
+            this_week=Sum(
+                "amount",
+                filter=Q(
                     status=PaymentTransaction.Status.SUCCESSFUL,
-                    created_at__gte=_range_bounds("7d")[0],
-                    created_at__lt=_range_bounds("7d")[1],
-                ).aggregate(total=Sum("amount"))["total"]
+                    created_at__gte=week_s,
+                    created_at__lt=week_e,
+                ),
             ),
-            "this_month": money(
-                PaymentTransaction.objects.filter(
+            this_month=Sum(
+                "amount",
+                filter=Q(
                     status=PaymentTransaction.Status.SUCCESSFUL,
-                    created_at__gte=_range_bounds("this_month")[0],
-                    created_at__lt=_range_bounds("this_month")[1],
-                ).aggregate(total=Sum("amount"))["total"]
+                    created_at__gte=month_s,
+                    created_at__lt=month_e,
+                ),
             ),
-            "all_time": money(
-                PaymentTransaction.objects.filter(
-                    status=PaymentTransaction.Status.SUCCESSFUL,
-                ).aggregate(total=Sum("amount"))["total"]
+            all_time=Sum(
+                "amount",
+                filter=Q(status=PaymentTransaction.Status.SUCCESSFUL),
             ),
-            "net_after_refunds": money(
-                PaymentTransaction.objects.filter(
-                    status=PaymentTransaction.Status.SUCCESSFUL
-                ).aggregate(total=Sum("amount"))["total"]
+            pending_all=Sum(
+                "amount",
+                filter=Q(status=PaymentTransaction.Status.PENDING),
             ),
-            "pending": money(
-                PaymentTransaction.objects.filter(
+            pending_range=Sum(
+                "amount",
+                filter=Q(
                     status=PaymentTransaction.Status.PENDING,
-                ).aggregate(total=Sum("amount"))["total"]
+                    created_at__gte=range_start,
+                    created_at__lt=range_end,
+                ),
             ),
+            successful_all=Count(
+                "pk", filter=Q(status=PaymentTransaction.Status.SUCCESSFUL)
+            ),
+        )
+        pending_total = payment_cards["pending_range"] or Decimal("0")
+        cards = {
+            "today": money(payment_cards["today"]),
+            "this_week": money(payment_cards["this_week"]),
+            "this_month": money(payment_cards["this_month"]),
+            "all_time": money(payment_cards["all_time"]),
+            "net_after_refunds": money(payment_cards["all_time"]),
+            "pending": money(payment_cards["pending_all"]),
         }
 
         try:
@@ -352,7 +374,7 @@ class StudioFinanceDashboardView(APIView):
             .annotate(count=Count("id"), amount=Sum("amount"))
             .order_by("-amount")[:5]
         ]
-        paid_order_ids = ShopOrder.objects.filter(
+        paid_orders = ShopOrder.objects.filter(
             status__in=(
                 ShopOrder.Status.PAID,
                 ShopOrder.Status.READY,
@@ -361,14 +383,14 @@ class StudioFinanceDashboardView(APIView):
             ),
             paid_at__gte=range_start,
             paid_at__lt=range_end,
-        ).values_list("id", flat=True)
+        ).values("id")
         top_products = [
             {
                 "name": row["product_name"] or "Product",
                 "quantity": row["quantity"] or 0,
                 "amount": money(row["amount"]),
             }
-            for row in OrderItem.objects.filter(order_id__in=list(paid_order_ids))
+            for row in OrderItem.objects.filter(order_id__in=paid_orders)
             .values("product_name")
             .annotate(quantity=Sum("quantity"), amount=Sum("line_total"))
             .order_by("-amount")[:5]
@@ -389,24 +411,28 @@ class StudioFinanceDashboardView(APIView):
             .annotate(orders=Count("id"), tickets=Sum("quantity"), amount=Sum("amount"))
             .order_by("-amount")[:5]
         ]
-        upcoming = []
-        for event in Event.objects.filter(start_at__gte=timezone.now()).exclude(
-            status="CANCELLED"
-        ).order_by("start_at")[:5]:
-            tickets_sold = (
-                EventTicketOrder.objects.filter(
-                    event=event, status=EventTicketOrder.Status.SUCCESSFUL
-                ).aggregate(total=Sum("quantity"))["total"]
-                or 0
+        upcoming = [
+            {
+                "id": event.id,
+                "title": event.title or "",
+                "start_at": event.start_at,
+                "tickets_sold": event.tickets_sold or 0,
+            }
+            for event in Event.objects.filter(start_at__gte=timezone.now())
+            .exclude(status="CANCELLED")
+            .annotate(
+                tickets_sold=Coalesce(
+                    Sum(
+                        "ticket_orders__quantity",
+                        filter=Q(
+                            ticket_orders__status=EventTicketOrder.Status.SUCCESSFUL
+                        ),
+                    ),
+                    Value(0),
+                )
             )
-            upcoming.append(
-                {
-                    "id": event.id,
-                    "title": event.title or "",
-                    "start_at": event.start_at,
-                    "tickets_sold": tickets_sold or 0,
-                }
-            )
+            .order_by("start_at")[:5]
+        ]
         from apps.rewards.services import value_given_away
 
         return Response(
@@ -437,10 +463,7 @@ class StudioFinanceDashboardView(APIView):
                     "upcoming_events": upcoming,
                     "value_given_away": money(value_given_away()),
                     "has_data": bool(
-                        total_revenue
-                        or PaymentTransaction.objects.filter(
-                            status=PaymentTransaction.Status.SUCCESSFUL
-                        ).exists()
+                        total_revenue or payment_cards["successful_all"]
                     ),
                 },
             }
@@ -455,7 +478,14 @@ def _transaction_rows(range_key, start, end, search="", tx_type=""):
             created_at__gte=range_start,
             created_at__lt=range_end,
         )
-        .select_related("reader", "related_article", "related_membership_plan", "related_shop_order", "related_ticket_order")
+        .select_related(
+            "reader",
+            "related_article",
+            "related_purchase__article",
+            "related_membership_plan",
+            "related_shop_order",
+            "related_ticket_order",
+        )
         .order_by("-created_at", "-id")
     )
     rows = []
@@ -516,7 +546,7 @@ class StudioFinanceTransactionsView(APIView):
         range_key = request.query_params.get("range", "30d")
         start = request.query_params.get("start")
         end = request.query_params.get("end")
-        search = request.query_params.get("search", "")
+        search = clean_search(request)
         tx_type = request.query_params.get("type", "all")
         rows = _transaction_rows(range_key, start, end, search, tx_type)
         if request.query_params.get("export") == "csv":

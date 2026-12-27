@@ -1,4 +1,7 @@
 from django.db.models import Q
+from zoneinfo import ZoneInfo
+
+from apps.core.query_params import clean_search
 from apps.core.security.sanitize import SafeCsvWriter
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -51,7 +54,7 @@ class StudioEventListCreateView(APIView):
         if status_filter:
             queryset = queryset.filter(status=status_filter)
 
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(
                 Q(title__icontains=search)
@@ -299,12 +302,19 @@ class PublicEventListView(ListAPIView):
 
     def get_queryset(self):
         now = timezone.now()
-        events = (
+        local_now = now.astimezone(ZoneInfo("Africa/Nairobi"))
+        today_start = local_now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).astimezone(now.tzinfo)
+        return (
             Event.objects.filter(status=Event.Status.PUBLISHED)
+            .filter(
+                Q(end_at__gt=now)
+                | Q(end_at__isnull=True, start_at__gte=today_start)
+            )
             .prefetch_related("ticket_types")
             .order_by("start_at", "pk")
         )
-        return [event for event in events if not event.has_ended(now)]
 
 
 class PublicEventDetailView(RetrieveAPIView):
@@ -371,7 +381,7 @@ class StudioEventAttendeesView(APIView):
     def get(self, request, event_id):
         event = get_object_or_404(Event, pk=event_id)
         tickets = IssuedTicket.objects.filter(event=event).select_related("ticket_type", "order")
-        search = request.query_params.get("search", "").strip().lower()
+        search = clean_search(request, lower=True)
         if search:
             tickets = tickets.filter(
                 Q(holder_name__icontains=search) | Q(code__icontains=search)

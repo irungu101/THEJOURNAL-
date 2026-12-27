@@ -83,6 +83,7 @@ class Product(models.Model):
         ordering = ("-updated_at", "-pk")
         indexes = [
             models.Index(fields=("status", "availability")),
+            models.Index(fields=("status", "published_at"), name="prod_status_published"),
         ]
 
     def __str__(self):
@@ -237,6 +238,10 @@ class ProductOrder(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="porder_status_created"),
+            models.Index(fields=("reader", "created_at"), name="porder_reader_created"),
+        ]
 
     def __str__(self):
         return self.transaction_reference
@@ -477,6 +482,10 @@ class Order(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="order_status_created"),
+            models.Index(fields=("reader", "created_at"), name="order_reader_created"),
+        ]
 
     def __str__(self):
         return self.order_number

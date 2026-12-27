@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager, IsAuthenticatedReader
+from apps.core.query_params import clean_search
 from apps.products.models import (
     DeliveryArea,
     Order,
@@ -29,6 +30,7 @@ from apps.products.shop_services import (
     find_order_by_code,
     low_stock_products,
     stock_available,
+    with_reserved_quantities,
     transition_order,
 )
 from apps.products.serializers import (
@@ -66,15 +68,19 @@ class PublicProductListView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request):
-        queryset = Product.objects.filter(
-            status=Product.Status.PUBLISHED,
-            published_at__isnull=False,
-            published_at__lte=timezone.now(),
-        ).select_related("category")
+        queryset = with_reserved_quantities(
+            Product.objects.filter(
+                status=Product.Status.PUBLISHED,
+                published_at__isnull=False,
+                published_at__lte=timezone.now(),
+            )
+            .select_related("category")
+            .prefetch_related("images", "variants", "pickup_points")
+        )
         category_slug = request.query_params.get("category")
         if category_slug:
             queryset = queryset.filter(category__slug=category_slug, category__is_active=True)
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(
                 Q(name__icontains=search)
@@ -99,17 +105,16 @@ class PublicProductDetailView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request, slug):
-        product = (
+        product = with_reserved_quantities(
             Product.objects.select_related("category")
-            .prefetch_related("images", "variants")
+            .prefetch_related("images", "variants", "pickup_points")
             .filter(
                 slug=slug,
                 status=Product.Status.PUBLISHED,
                 published_at__isnull=False,
                 published_at__lte=timezone.now(),
             )
-            .first()
-        )
+        ).first()
         if product is None:
             return Response({"detail": "Product not found."}, status=404)
         serializer = PublicProductSerializer(product, context={"request": request})
@@ -307,7 +312,7 @@ class StudioShopOrderListView(APIView):
         area_filter = request.query_params.get("delivery_area")
         if area_filter:
             queryset = queryset.filter(delivery_area_name__iexact=area_filter.strip())
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             filters = (
                 Q(order_number__icontains=search)

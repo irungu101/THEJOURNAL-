@@ -65,6 +65,10 @@ def parse_database_url(database_url: str) -> dict[str, object]:
     options["sslmode"] = sslmode
     options.setdefault("connect_timeout", "5")
 
+    # Supabase's transaction pooler (port 6543) must not keep session state or
+    # server-side cursors between requests. Session pooler/direct (5432) can
+    # reuse connections for a minute.
+    using_transaction_pooler = port == 6543
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": database_name,
@@ -73,8 +77,9 @@ def parse_database_url(database_url: str) -> dict[str, object]:
         "HOST": parsed.hostname,
         "PORT": port or 5432,
         "OPTIONS": options,
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": 0 if using_transaction_pooler else 60,
         "CONN_HEALTH_CHECKS": True,
+        "DISABLE_SERVER_SIDE_CURSORS": using_transaction_pooler,
     }
 
 
@@ -222,6 +227,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "apps.core.middleware.DeliverySecurityMiddleware",
+    "apps.core.middleware.ServiceUnavailableMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

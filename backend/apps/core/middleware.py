@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import gzip
+import logging
 from pathlib import Path
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.db import InterfaceError, OperationalError
+from django.http import HttpResponse, JsonResponse
+
+logger = logging.getLogger(__name__)
 
 try:  # Optional brotli support (installed through whitenoise[brotli]).
     import brotli
@@ -24,6 +28,33 @@ COMPRESSIBLE_TYPES = {
     "text/plain",
     "text/xml",
 }
+
+
+class ServiceUnavailableMiddleware:
+    """Turn database overload/outage errors into a calm retryable 503."""
+
+    RETRY_AFTER_SECONDS = 5
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        try:
+            return self.get_response(request)
+        except (OperationalError, InterfaceError):
+            logger.exception("Database unavailable while handling %s", request.path)
+            response = JsonResponse(
+                {
+                    "detail": (
+                        "The service is busy right now. Please try again in a "
+                        "moment. Your work was saved where possible."
+                    ),
+                    "retry_after": self.RETRY_AFTER_SECONDS,
+                },
+                status=503,
+            )
+            response["Retry-After"] = str(self.RETRY_AFTER_SECONDS)
+            return response
 
 
 class DeliverySecurityMiddleware:

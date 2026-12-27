@@ -16,6 +16,9 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.studio.views import StudioPagination
 
+from apps.core.query_params import clean_search, ensure_date_span
+from rest_framework.exceptions import ValidationError
+
 from .models import PaymentAuditLog, PaymentTransaction
 from .paystack import (
     PaystackError,
@@ -264,7 +267,7 @@ def _filtered_studio_payments(request):
             )
         queryset = queryset.filter(transaction_type=transaction_type)
 
-    search = request.query_params.get("search", "").strip()
+    search = clean_search(request)
     if search:
         if search.startswith("@"):
             username = search[1:].strip()
@@ -295,6 +298,10 @@ def _filtered_studio_payments(request):
         return None, Response(
             {"date_to": "The end date must be on or after the start date."}, status=400
         )
+    try:
+        ensure_date_span(date_from, date_to)
+    except ValidationError as error:
+        return None, Response(error.detail, status=400)
     if date_from:
         queryset = queryset.filter(created_at__gte=date_from)
     if date_to:

@@ -65,6 +65,12 @@ function announceWaking(active: boolean): void {
   }
 }
 
+function announceBusy(active: boolean): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('api-busy', { detail: active }))
+  }
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -77,10 +83,11 @@ async function request<T>(
   const retryDelays = method === 'GET' ? [0, 400, 1200] : [0]
   let response: Response | undefined
   let lastError: unknown
+  let busy = false
 
   for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
     if (retryDelays[attempt] > 0) {
-      announceWaking(true)
+      if (!busy) announceWaking(true)
       await wait(retryDelays[attempt])
     }
     const slowTimer = setTimeout(() => announceWaking(true), 4500)
@@ -94,6 +101,21 @@ async function request<T>(
         },
       })
       clearTimeout(slowTimer)
+      const retryAfter = response.headers?.get?.('Retry-After')
+      if (
+        response.status === 503 &&
+        retryAfter !== null &&
+        retryAfter !== undefined &&
+        method === 'GET' &&
+        attempt < retryDelays.length - 1
+      ) {
+        // The server is busy and asked us to retry. Keep the calm notice visible.
+        busy = true
+        announceWaking(false)
+        announceBusy(true)
+        response = undefined
+        continue
+      }
       break
     } catch (error) {
       clearTimeout(slowTimer)
@@ -103,10 +125,12 @@ async function request<T>(
         (error instanceof DOMException && error.name === 'AbortError')
       ) {
         announceWaking(false)
+        announceBusy(false)
         throw new ApiError('The request was cancelled.', 0)
       }
       if (attempt === retryDelays.length - 1) {
         announceWaking(false)
+        announceBusy(false)
         throw new ApiError(
           'The reader service could not be reached. Please check your connection and try again.',
           0,
@@ -116,6 +140,7 @@ async function request<T>(
   }
 
   announceWaking(false)
+  announceBusy(false)
   if (!response) {
     throw lastError instanceof Error
       ? lastError

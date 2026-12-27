@@ -13,13 +13,8 @@ class BanEnforcementMiddleware:
         session = getattr(request, "session", None)
         user_id = session.get("_auth_user_id") if session is not None else None
         if user_id:
-            from .models import User
-
-            banned = (
-                User.objects.filter(pk=user_id, banned_at__isnull=False)
-                .values_list("banned_at", flat=True)
-                .first()
-            )
+            user = getattr(request, "user", None)
+            banned = getattr(user, "banned_at", None) if user is not None else None
             if banned is not None:
                 session.flush()
                 if request.path.startswith("/api/"):

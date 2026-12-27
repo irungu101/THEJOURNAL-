@@ -347,7 +347,14 @@ class ProductOrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_payment_fees(self, obj):
-        payment = obj.payment_transactions.first()
+        cached = getattr(obj, "_prefetched_objects_cache", {}).get(
+            "payment_transactions"
+        )
+        if cached is not None:
+            payments = list(cached)
+            payment = payments[0] if payments else None
+        else:
+            payment = obj.payment_transactions.first()
         return str(payment.provider_fees) if payment else "0.00"
 
 
@@ -469,6 +476,9 @@ class PublicProductSerializer(serializers.ModelSerializer):
         return is_product_on_sale(obj)
 
     def get_stock_available(self, obj):
+        if hasattr(obj, "reserved_quantity_cached"):
+            base = obj.stock_quantity if obj.stock_quantity is not None else 0
+            return max(0, base - obj.reserved_quantity_cached)
         from apps.products.shop_services import stock_available
 
         return stock_available(product=obj)

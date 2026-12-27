@@ -15,19 +15,36 @@ def is_platform_owner(user):
     )
 
 
+def _publication_manager_for(user):
+    """Read the reverse one-to-one once per user instance."""
+    if hasattr(user, "_publication_manager_cache"):
+        return user._publication_manager_cache
+    try:
+        manager = user.publication_manager
+    except Exception:
+        manager = None
+    user._publication_manager_cache = manager
+    return manager
+
+
 def is_publication_manager(user):
     if not user or not user.is_authenticated or not user.is_active:
         return False
     if is_platform_owner(user):
         return True
-    manager = getattr(user, "publication_manager", None)
+    # Active publication managers must be creators/admins/superusers.
+    if getattr(user, "role", None) == "READER":
+        return False
+    manager = _publication_manager_for(user)
     return bool(manager and manager.is_active)
 
 
 def is_primary_publication_owner(user):
     if not user or not user.is_authenticated or not user.is_active:
         return False
-    manager = getattr(user, "publication_manager", None)
+    if getattr(user, "role", None) == "READER":
+        return False
+    manager = _publication_manager_for(user)
     return bool(manager and manager.is_active and manager.is_primary_owner)
 
 

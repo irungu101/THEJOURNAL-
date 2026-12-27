@@ -1,5 +1,6 @@
-from django.db import models
-from django.db.models import Count
+from django.db import IntegrityError, models
+from django.db.models import Count, Exists, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from datetime import timedelta
 from django.utils import timezone
 from rest_framework import status
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import is_publication_manager
+from apps.core.query_params import clean_search
 from .models import (
     CommunityChannel,
     CommunityMessage,
@@ -34,23 +36,37 @@ def get_or_create_state(user):
 
 
 def ensure_channels():
-    CommunityChannel.objects.get_or_create(
-        slug="announcements",
-        defaults={"name": "Announcements", "kind": CommunityChannel.Kind.ANNOUNCEMENTS, "owner_only_post": True},
+    existing = set(
+        CommunityChannel.objects.filter(
+            slug__in=("announcements", "general")
+        ).values_list("slug", flat=True)
     )
-    CommunityChannel.objects.get_or_create(
-        slug="general",
-        defaults={"name": "General", "kind": CommunityChannel.Kind.GENERAL, "owner_only_post": False},
-    )
+    if "announcements" not in existing:
+        CommunityChannel.objects.get_or_create(
+            slug="announcements",
+            defaults={"name": "Announcements", "kind": CommunityChannel.Kind.ANNOUNCEMENTS, "owner_only_post": True},
+        )
+    if "general" not in existing:
+        CommunityChannel.objects.get_or_create(
+            slug="general",
+            defaults={"name": "General", "kind": CommunityChannel.Kind.GENERAL, "owner_only_post": False},
+        )
 
 
 def get_direct_channel(user):
     slug = f"direct-{user.id}"
-    channel, _ = CommunityChannel.objects.get_or_create(
-        slug=slug,
-        defaults={"name": f"Message the creator: {user.username or user.display_name or 'Reader'}", "kind": CommunityChannel.Kind.DIRECT, "owner_only_post": False},
-    )
-    return channel
+    channel = CommunityChannel.objects.filter(slug=slug).first()
+    if channel is not None:
+        return channel
+    try:
+        return CommunityChannel.objects.create(
+            slug=slug,
+            name=f"Message the creator: {user.username or user.display_name or 'Reader'}",
+            kind=CommunityChannel.Kind.DIRECT,
+            owner_only_post=False,
+        )
+    except IntegrityError:
+        return CommunityChannel.objects.get(slug=slug)
 
 
 def channel_queryset_for_user(user):
@@ -78,22 +94,56 @@ class CommunityChannelListView(APIView):
 
     def get(self, request):
         user = request.user
-        channels = channel_queryset_for_user(user)
-        data = []
-        for channel in channels:
-            read_state = CommunityChannelReadState.objects.filter(user=user, channel=channel).first()
-            last_read = read_state.last_read_message_id if read_state else 0
-            unread = channel.messages.filter(id__gt=last_read, deleted_at__isnull=True).count()
-            serializer = CommunityChannelSerializer(channel)
-            payload = serializer.data
-            payload["unread_count"] = unread
-            data.append(payload)
-        if has_active_membership(user) and not is_publication_manager(user):
+        is_manager = is_publication_manager(user)
+        # IsCommunityMember already verified an active pass for non-managers.
+        active_member = True
+        last_read_subquery = CommunityChannelReadState.objects.filter(
+            user=user, channel=OuterRef("pk")
+        ).values("last_read_message_id")[:1]
+        channels = (
+            channel_queryset_for_user(user)
+            .annotate(
+                last_read_id=Coalesce(
+                    Subquery(last_read_subquery, output_field=models.BigIntegerField()),
+                    Value(0),
+                )
+            )
+            .annotate(
+                unread_count=Count(
+                    "messages",
+                    filter=Q(
+                        messages__id__gt=models.F("last_read_id"),
+                        messages__deleted_at__isnull=True,
+                    ),
+                )
+            )
+        )
+        data = [CommunityChannelSerializer(channel).data for channel in channels]
+        if active_member and not is_manager:
             direct = get_direct_channel(user)
-            read_state = CommunityChannelReadState.objects.filter(user=user, channel=direct).first()
-            last_read = read_state.last_read_message_id if read_state else 0
-            unread = direct.messages.filter(id__gt=last_read, deleted_at__isnull=True).count()
-            data.append({"id": direct.id, "slug": direct.slug, "name": "Message the creator", "kind": direct.kind, "description": direct.description, "emoji": direct.emoji, "owner_only_post": False, "display_order": direct.display_order, "is_archived": False, "unread_count": unread})
+            direct_payload = (
+                CommunityChannel.objects.filter(pk=direct.pk)
+                .annotate(
+                    last_read_id=Coalesce(
+                        Subquery(
+                            last_read_subquery,
+                            output_field=models.BigIntegerField(),
+                        ),
+                        Value(0),
+                    )
+                )
+                .annotate(
+                    unread_count=Count(
+                        "messages",
+                        filter=Q(
+                            messages__id__gt=models.F("last_read_id"),
+                            messages__deleted_at__isnull=True,
+                        ),
+                    )
+                )
+                .first()
+            )
+            data.append({"id": direct.id, "slug": direct.slug, "name": "Message the creator", "kind": direct.kind, "description": direct.description, "emoji": direct.emoji, "owner_only_post": False, "display_order": direct.display_order, "is_archived": False, "unread_count": direct_payload.unread_count if direct_payload else 0})
         return Response({"results": data})
 
 
@@ -102,24 +152,48 @@ class CommunityMessageListView(APIView):
 
     def get(self, request, slug):
         user = request.user
-        ensure_channels()
+        from apps.memberships.models import Membership
+
+        now = timezone.now()
+        active_memberships = Membership.objects.filter(
+            reader=user,
+            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+            period_end__gt=now,
+        ).filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
+        channels = CommunityChannel.objects.annotate(
+            _has_active_membership=Exists(active_memberships),
+            _has_pinned=Exists(
+                CommunityMessage.objects.filter(
+                    channel=OuterRef("pk"), pinned=True, deleted_at__isnull=True
+                )
+            ),
+        )
         if slug.startswith("direct-"):
             owner_id = slug.split("-", 1)[1]
             if str(user.id) != owner_id and not is_publication_manager(user):
                 return Response({"detail": "You cannot view this conversation."}, status=403)
-            channel = CommunityChannel.objects.filter(slug=slug).first()
+            channel = channels.filter(slug=slug).first()
             if channel is None:
                 return Response({"detail": "Conversation not found."}, status=404)
         else:
-            channel = CommunityChannel.objects.filter(slug=slug).first()
+            channel = channels.filter(slug=slug).first()
+            if channel is None:
+                ensure_channels()
+                channel = channels.filter(slug=slug).first()
         if channel is None:
             return Response({"detail": "Channel not found."}, status=404)
-        if not is_channel_allowed(user, channel):
-            return Response({"detail": "Your pass has ended. Renew to rejoin the community."}, status=403)
+        if not is_publication_manager(user):
+            if not channel._has_active_membership or (
+                channel.kind == CommunityChannel.Kind.DIRECT
+                and channel.slug != f"direct-{user.id}"
+            ):
+                return Response({"detail": "Your pass has ended. Renew to rejoin the community."}, status=403)
 
         after = request.query_params.get("after")
         before = request.query_params.get("before")
-        queryset = channel.messages.select_related("author", "reply_to").prefetch_related("reactions")
+        queryset = channel.messages.select_related(
+            "author__publication_manager", "reply_to"
+        ).prefetch_related("reactions")
         has_more = False
         pinned = []
         if after:
@@ -140,12 +214,13 @@ class CommunityMessageListView(APIView):
             latest = list(queryset.order_by("-id")[:51])
             has_more = len(latest) > 50
             messages = list(reversed(latest[:50]))
-            pinned = list(
-                channel.messages.filter(pinned=True, deleted_at__isnull=True)
-                .select_related("author", "reply_to")
-                .prefetch_related("reactions")
-                .order_by("-id")[:10]
-            )
+            if channel._has_pinned:
+                pinned = list(
+                    channel.messages.filter(pinned=True, deleted_at__isnull=True)
+                    .select_related("author__publication_manager", "reply_to")
+                    .prefetch_related("reactions")
+                    .order_by("-id")[:10]
+                )
 
         context = {"request": request}
         return Response(
@@ -531,7 +606,7 @@ class CommunityOwnerInboxView(APIView):
                 }
             )
         data.sort(key=lambda item: item["last_message_id"], reverse=True)
-        search = request.query_params.get("search", "").strip().lower()
+        search = clean_search(request, lower=True)
         if search:
             data = [
                 item
@@ -602,19 +677,27 @@ class CommunityMembersView(APIView):
         from apps.memberships.models import Membership
 
         now = timezone.now()
-        memberships = Membership.objects.filter(
-            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
-            period_start__lte=now,
-            period_end__gt=now,
-        ).select_related("reader")
-        search = request.query_params.get("search", "").strip().lower()
+        memberships = list(
+            Membership.objects.filter(
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_start__lte=now,
+                period_end__gt=now,
+            ).select_related("reader")
+        )
+        states = {
+            state.user_id: state
+            for state in CommunityMembershipState.objects.filter(
+                user_id__in=[membership.reader_id for membership in memberships]
+            )
+        }
+        search = clean_search(request, lower=True)
         data = []
         for membership in memberships:
             user = membership.reader
             names = [(user.display_name or "").lower(), (user.username or "").lower()]
             if search and not any(search in value for value in names):
                 continue
-            state = CommunityMembershipState.objects.filter(user=user).first()
+            state = states.get(user.id)
             data.append(
                 {
                     "user_id": user.id,

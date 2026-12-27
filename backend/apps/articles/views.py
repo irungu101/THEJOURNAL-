@@ -29,6 +29,7 @@ from .serializers import (
     TagSerializer,
 )
 from apps.accounts.permissions import is_publication_manager
+from apps.core.query_params import clean_search
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -117,7 +118,7 @@ class ArticleListView(ListAPIView):
         if tag_slug:
             queryset = queryset.filter(tags__slug=tag_slug)
 
-        search = self.request.query_params.get("search")
+        search = clean_search(self.request)
         if search:
             # Only public metadata and free article bodies are searchable. Paid
             # bodies must never be discoverable through a search oracle.
@@ -292,7 +293,7 @@ class CreatorArticleListCreateView(APIView):
     def get(self, request):
         queryset = Article.objects.for_creator(request.user)
 
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(title__icontains=search)
 

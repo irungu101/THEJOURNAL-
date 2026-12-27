@@ -274,7 +274,9 @@ class CommunityMemberSearchView(APIView):
     permission_classes = [IsCommunityMember]
 
     def get(self, request):
-        query = request.query_params.get("q", "").strip().lower()[:60]
+        from apps.core.query_params import clean_search
+
+        query = clean_search(request, key="q", lower=True)
         if not query:
             return Response({"results": []})
         User = get_user_model()

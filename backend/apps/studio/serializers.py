@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Count
 from rest_framework import serializers
 
 from apps.articles.models import ArticleComment
@@ -10,6 +11,38 @@ from apps.memberships.models import (
 )
 
 User = get_user_model()
+
+
+def annotate_reader_stats(queryset, now=None):
+    """Add active pass expiry and purchase count without per-row queries."""
+    from django.db.models import IntegerField, OuterRef, Q, Subquery, Value
+    from django.db.models.functions import Coalesce
+    from django.utils import timezone
+
+    now = now or timezone.now()
+    active = (
+        Membership.objects.filter(
+            reader=OuterRef("pk"),
+            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+            period_end__gt=now,
+        )
+        .filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
+        .order_by("-period_end")
+    )
+    purchases = (
+        ArticlePurchase.objects.filter(
+            reader=OuterRef("pk"), status=ArticlePurchase.Status.SUCCESSFUL
+        )
+        .values("reader")
+        .annotate(total=Count("pk"))
+        .values("total")
+    )
+    return queryset.annotate(
+        studio_membership_end=Subquery(active.values("period_end")[:1]),
+        studio_articles_bought=Coalesce(
+            Subquery(purchases, output_field=IntegerField()), Value(0)
+        ),
+    )
 
 
 class StudioReaderSerializer(serializers.ModelSerializer):
@@ -60,18 +93,24 @@ class StudioReaderSerializer(serializers.ModelSerializer):
         )
 
     def get_account_type(self, user):
+        if hasattr(user, "studio_membership_end"):
+            return "Member" if user.studio_membership_end is not None else "Reader"
         active = getattr(user, "_studio_active_membership", None)
         if active is None:
             active = self._active_membership(user)
         return "Member" if active is not None else "Reader"
 
     def get_pass_expires_at(self, user):
+        if hasattr(user, "studio_membership_end"):
+            return user.studio_membership_end
         active = getattr(user, "_studio_active_membership", None)
         if active is None:
             active = self._active_membership(user)
         return active.period_end if active is not None else None
 
     def get_articles_bought(self, user):
+        if hasattr(user, "studio_articles_bought"):
+            return user.studio_articles_bought
         return ArticlePurchase.objects.filter(
             reader=user, status=ArticlePurchase.Status.SUCCESSFUL
         ).count()

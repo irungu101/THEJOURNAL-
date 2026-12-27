@@ -1,3 +1,4 @@
+from django.db import models
 from rest_framework.permissions import BasePermission
 
 from apps.accounts.permissions import is_publication_manager
@@ -14,9 +15,26 @@ class IsCommunityMember(BasePermission):
             return False
         if is_publication_manager(user):
             return True
+
+        from django.utils import timezone
+
+        from apps.memberships.models import Membership
         from .models import CommunityMembershipState
 
-        state = CommunityMembershipState.objects.filter(user=user).first()
-        if state and state.removed:
-            return False
-        return has_active_membership(user)
+        now = timezone.now()
+        removed_ids = CommunityMembershipState.objects.filter(
+            removed=True
+        ).values("user_id")
+        return (
+            Membership.objects.filter(
+                reader=user,
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__gt=now,
+            )
+            .filter(
+                models.Q(period_start__isnull=True)
+                | models.Q(period_start__lte=now)
+            )
+            .exclude(reader_id__in=removed_ids)
+            .exists()
+        )

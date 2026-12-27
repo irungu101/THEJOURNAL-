@@ -91,6 +91,30 @@ def reserved_quantity_for(*, product, variant=None, at=None, exclude_order_id=No
     return queryset.aggregate(total=Sum("quantity"))["total"] or 0
 
 
+def with_reserved_quantities(queryset, at=None):
+    """Annotate product querysets with pending reserved units in one query."""
+    from django.db.models import IntegerField, OuterRef, Subquery, Value
+    from django.db.models.functions import Coalesce
+
+    at = at or timezone.now()
+    reserved = (
+        OrderItem.objects.filter(
+            product=OuterRef("pk"),
+            variant__isnull=True,
+            order__status=Order.Status.PENDING,
+            order__reservation_expires_at__gt=at,
+        )
+        .values("product")
+        .annotate(total=Sum("quantity"))
+        .values("total")
+    )
+    return queryset.annotate(
+        reserved_quantity_cached=Coalesce(
+            Subquery(reserved, output_field=IntegerField()), Value(0)
+        )
+    )
+
+
 def stock_available(*, product, variant=None, at=None, exclude_order_id=None) -> int:
     if variant is not None and variant.stock_quantity is not None:
         base = variant.stock_quantity
