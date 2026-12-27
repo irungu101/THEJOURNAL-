@@ -32,6 +32,8 @@ interface ProductResponse {
   is_featured: boolean
   sale_price?: string | null
   pickup_point_ids?: number[]
+  pickup_enabled?: boolean
+  delivery_enabled?: boolean
   variants?: Array<{
     id: number
     name: string
@@ -83,6 +85,8 @@ function toCreatorProduct(product: ProductResponse): CreatorProduct {
     isFeatured: product.is_featured,
     salePrice: product.sale_price ?? null,
     pickupPointIds: product.pickup_point_ids ?? [],
+    pickupEnabled: product.pickup_enabled !== false,
+    deliveryEnabled: product.delivery_enabled !== false,
     variants: (product.variants ?? []).map((variant) => ({
       name: variant.name,
       value: variant.value,
@@ -139,6 +143,8 @@ function toPublicProduct(input: ProductResponse): PublicProduct {
     compareAtPrice: product.compare_at_price ?? null,
     effectivePrice: product.effective_price ?? product.price,
     isOnSale: Boolean(product.is_on_sale),
+    pickupEnabled: product.pickup_enabled !== false,
+    deliveryEnabled: product.delivery_enabled !== false,
     variants: (product.variants ?? []).map((variant) => ({
       id: variant.id,
       name: variant.name,
@@ -230,6 +236,8 @@ function toProductPayload(payload: Partial<ProductPayload>): Record<string, unkn
     isFeatured: 'is_featured',
     salePrice: 'sale_price',
     pickupPointIds: 'pickup_point_ids',
+    pickupEnabled: 'pickup_enabled',
+    deliveryEnabled: 'delivery_enabled',
     variants: 'variants',
   }
   const result: Record<string, unknown> = {}

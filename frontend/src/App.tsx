@@ -8,6 +8,7 @@ import WakingNotice from './components/common/WakingNotice'
 import SiteLayout from './layouts/SiteLayout'
 import StudioLayout from './layouts/StudioLayout'
 import { AuthProvider } from './features/auth/AuthContext'
+import { CartSync } from './features/cart/CartContext'
 import RequireAuth from './features/auth/RequireAuth'
 import { RequireUsername } from './features/auth/RequireUsername'
 import TwoFactorGate from './features/auth/TwoFactorGate'
@@ -100,6 +101,7 @@ function App() {
         <RouteScrollManager />
         <WakingNotice />
         <AuthProvider>
+          <CartSync />
           <TwoFactorGate>
           <Suspense fallback={<RouteLoading />}>
             <Routes>

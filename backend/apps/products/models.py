@@ -72,6 +72,10 @@ class Product(models.Model):
     pickup_points = models.ManyToManyField(
         "PickupPoint", blank=True, related_name="products"
     )
+    # How customers get this product. Both default to on so older products keep
+    # working; a published product must allow at least one way to receive it.
+    pickup_enabled = models.BooleanField(default=True)
+    delivery_enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -128,6 +132,12 @@ class Product(models.Model):
                 errors["compare_at_price"] = "Enter a valid was-price."
         if self.sale_start_at and self.sale_end_at and self.sale_end_at <= self.sale_start_at:
             errors["sale_end_at"] = "The sale must end after it starts."
+        if self.status == self.Status.PUBLISHED and not (
+            self.pickup_enabled or self.delivery_enabled
+        ):
+            errors["pickup_enabled"] = (
+                "Turn on pickup or delivery before publishing this product."
+            )
         if errors:
             raise ValidationError(errors)
 
@@ -309,6 +319,13 @@ class ShopSettings(models.Model):
     )
     delivery_enabled = models.BooleanField(default=False)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # Optional order-level rules. Blank means "no rule".
+    free_delivery_threshold = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    minimum_order = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
     low_stock_threshold = models.PositiveIntegerField(default=3)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -324,12 +341,33 @@ class ShopSettings(models.Model):
         obj, _created = cls.objects.get_or_create(pk=1)
         return obj
 
+    def clean(self):
+        super().clean()
+        errors = {}
+        for field in ("free_delivery_threshold", "minimum_order", "delivery_fee"):
+            value = getattr(self, field)
+            if value is None:
+                continue
+            try:
+                amount = Decimal(str(value))
+            except (InvalidOperation, TypeError, ValueError):
+                errors[field] = "Enter a whole number of shillings."
+                continue
+            if amount < 0:
+                errors[field] = "This amount cannot be negative."
+            elif amount != amount.to_integral_value():
+                errors[field] = "Enter a whole number of shillings."
+        if errors:
+            raise ValidationError(errors)
+
 
 class PickupPoint(models.Model):
     """A place where buyers can collect a paid order."""
 
     name = models.CharField(max_length=150)
     address = models.TextField(blank=True)
+    phone = models.CharField(max_length=40, blank=True, default="")
+    map_url = models.URLField(max_length=500, blank=True, default="")
     hours = models.CharField(max_length=200, blank=True, default="")
     notes = models.TextField(blank=True, default="")
     is_active = models.BooleanField(default=True, db_index=True)
@@ -349,6 +387,7 @@ class DeliveryArea(models.Model):
 
     name = models.CharField(max_length=150)
     fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    estimated_time = models.CharField(max_length=120, blank=True, default="")
     is_active = models.BooleanField(default=True, db_index=True)
     display_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -406,7 +445,9 @@ class Order(models.Model):
     pickup_point_name = models.CharField(max_length=150, blank=True, default="")
     pickup_point_address = models.TextField(blank=True, default="")
     pickup_point_hours = models.CharField(max_length=200, blank=True, default="")
+    pickup_point_phone = models.CharField(max_length=40, blank=True, default="")
     delivery_area_name = models.CharField(max_length=150, blank=True, default="")
+    delivery_area_estimated_time = models.CharField(max_length=120, blank=True, default="")
     delivery_area_fee = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True
     )
@@ -439,6 +480,21 @@ class Order(models.Model):
 
     def __str__(self):
         return self.order_number
+
+
+class SavedCart(models.Model):
+    """A signed-in reader's cart, so it follows them across devices."""
+
+    reader = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_cart",
+    )
+    items = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Cart for user {self.reader_id}"
 
 
 class OrderItem(models.Model):

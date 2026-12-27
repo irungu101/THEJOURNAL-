@@ -1,9 +1,11 @@
-import { getJson, patchJson, postJson } from '../auth/apiClient'
+import { getJson, patchJson, postJson, putJson } from '../auth/apiClient'
 
 export interface PickupPoint {
   id: number
   name: string
   address: string
+  phone?: string
+  map_url?: string
   hours: string
   notes: string
   is_active: boolean
@@ -17,6 +19,7 @@ export interface DeliveryArea {
   id: number
   name: string
   fee: string
+  estimated_time?: string
   is_active: boolean
   display_order: number
 }
@@ -28,8 +31,24 @@ export interface PublicShopSettings {
   confirmation_time_message: string
   delivery_enabled: boolean
   delivery_fee: string
+  free_delivery_threshold?: string | null
+  minimum_order?: string | null
   pickup_points?: PickupPoint[]
   delivery_areas?: DeliveryArea[]
+}
+
+export interface SavedCartItem {
+  productId: number
+  variantId?: number | null
+  slug?: string
+  name: string
+  variantName?: string
+  price: number
+  imageUrl?: string
+  quantity: number
+  stock?: number | null
+  pickupEnabled?: boolean
+  deliveryEnabled?: boolean
 }
 
 export interface StudioShopSetup {
@@ -46,6 +65,8 @@ export interface StudioShopSettings {
   confirmation_time_message: string
   delivery_enabled: boolean
   delivery_fee: string
+  free_delivery_threshold: string | null
+  minimum_order: string | null
   low_stock_threshold: number
   updated_at: string
 }
@@ -80,7 +101,9 @@ export interface ShopOrder {
   pickup_point_name: string
   pickup_point_address: string
   pickup_point_hours: string
+  pickup_point_phone?: string
   delivery_area_name: string
+  delivery_area_estimated_time?: string
   delivery_area_fee: string | null
   subtotal: string
   delivery_fee: string
@@ -147,6 +170,12 @@ export const shopApi = {
       reference: response.reference,
       orderNumber: response.order_number,
     }
+  },
+  getCart(): Promise<{ items: SavedCartItem[] }> {
+    return getJson<{ items: SavedCartItem[] }>('/shop/me/cart/')
+  },
+  saveCart(items: SavedCartItem[]): Promise<{ items: SavedCartItem[] }> {
+    return putJson<{ items: SavedCartItem[] }>('/shop/me/cart/', { items })
   },
   getOrders(): Promise<ShopOrder[]> {
     return getJson<ShopOrder[]>('/shop/me/orders/')

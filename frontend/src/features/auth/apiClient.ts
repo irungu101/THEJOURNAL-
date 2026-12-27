@@ -162,6 +162,21 @@ export async function patchJson<T>(
   })
 }
 
+export async function putJson<T>(
+  path: string,
+  data: Record<string, unknown>,
+): Promise<T> {
+  const csrf = await request<{ csrf_token: string }>('/auth/csrf/')
+  return request<T>(path, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrf.csrf_token,
+    },
+    body: JSON.stringify(data),
+  })
+}
+
 export async function postForm<T>(path: string, formData: FormData): Promise<T> {
   const csrf = await request<{ csrf_token: string }>('/auth/csrf/')
   return request<T>(path, {

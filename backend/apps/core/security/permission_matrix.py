@@ -134,6 +134,7 @@ ROUTE_ROLES = {
     "/api/v1/rewards/owner/top-members/": "owner_only",
     "/api/v1/rewards/redeem/": "authenticated",
     "/api/v1/shop/categories/": "public",
+    "/api/v1/shop/me/cart/": "authenticated",
     "/api/v1/shop/me/orders/": "authenticated",
     "/api/v1/shop/me/orders/1/": "authenticated",
     "/api/v1/shop/me/orders/1/resend-receipt/": "authenticated",

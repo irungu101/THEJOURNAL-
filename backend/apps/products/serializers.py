@@ -64,6 +64,8 @@ class ProductSerializer(serializers.ModelSerializer):
     pickup_point_ids = serializers.PrimaryKeyRelatedField(
         source="pickup_points", many=True, queryset=PickupPoint.objects.all(), required=False
     )
+    delivery_enabled = serializers.BooleanField(read_only=True)
+    pickup_enabled = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Product
@@ -91,6 +93,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "sale_start_at",
             "sale_end_at",
             "pickup_point_ids",
+            "pickup_enabled",
+            "delivery_enabled",
             "variants",
             "images",
             "created_at",
@@ -147,6 +151,14 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     )
     sale_start_at = serializers.DateTimeField(required=False, allow_null=True)
     sale_end_at = serializers.DateTimeField(required=False, allow_null=True)
+    pickup_enabled = serializers.BooleanField(required=False, default=True)
+    delivery_enabled = serializers.BooleanField(required=False, default=True)
+    pickup_point_ids = serializers.PrimaryKeyRelatedField(
+        source="pickup_points",
+        many=True,
+        queryset=PickupPoint.objects.all(),
+        required=False,
+    )
     variants = ProductVariantSerializer(many=True, required=False)
     images = ProductImageSerializer(many=True, required=False)
 
@@ -171,6 +183,9 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "compare_at_price",
             "sale_start_at",
             "sale_end_at",
+            "pickup_enabled",
+            "delivery_enabled",
+            "pickup_point_ids",
             "variants",
             "images",
         )
@@ -178,15 +193,21 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         variants = validated_data.pop("variants", None)
         images = validated_data.pop("images", None)
+        points = validated_data.pop("pickup_points", None)
         product = super().create(validated_data)
         self._sync_children(product, variants, images)
+        if points is not None:
+            product.pickup_points.set(points)
         return product
 
     def update(self, instance, validated_data):
         variants = validated_data.pop("variants", None)
         images = validated_data.pop("images", None)
+        points = validated_data.pop("pickup_points", None)
         product = super().update(instance, validated_data)
         self._sync_children(product, variants, images)
+        if points is not None:
+            product.pickup_points.set(points)
         return product
 
     def _sync_children(self, product, variants, images):
@@ -232,7 +253,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         instance = self.instance or Product()
         for field, value in attrs.items():
-            if field in ("variants", "images"):
+            if field in ("variants", "images", "pickup_points"):
                 continue
             setattr(instance, field, value)
         product_type = attrs.get(
@@ -357,10 +378,24 @@ class ShopSettingsSerializer(serializers.ModelSerializer):
             "confirmation_time_message",
             "delivery_enabled",
             "delivery_fee",
+            "free_delivery_threshold",
+            "minimum_order",
             "low_stock_threshold",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
+
+    def validate(self, attrs):
+        instance = self.instance or ShopSettings()
+        for field, value in attrs.items():
+            setattr(instance, field, value)
+        try:
+            instance.clean()
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(
+                getattr(error, "message_dict", str(error))
+            ) from error
+        return attrs
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -381,6 +416,9 @@ class PublicProductSerializer(serializers.ModelSerializer):
     stock_available = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
     variants = ProductVariantSerializer(many=True, read_only=True)
+    pickup_point_ids = serializers.PrimaryKeyRelatedField(
+        source="pickup_points", many=True, read_only=True
+    )
     category_slug = serializers.CharField(source="category.slug", read_only=True, default="")
     category_name = serializers.CharField(source="category.name", read_only=True, default="")
 
@@ -409,6 +447,9 @@ class PublicProductSerializer(serializers.ModelSerializer):
             "sale_start_at",
             "sale_end_at",
             "weight_notes",
+            "pickup_enabled",
+            "delivery_enabled",
+            "pickup_point_ids",
             "effective_price",
             "is_on_sale",
             "stock_available",
@@ -480,7 +521,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "pickup_point_name",
             "pickup_point_address",
             "pickup_point_hours",
+            "pickup_point_phone",
             "delivery_area_name",
+            "delivery_area_estimated_time",
             "delivery_area_fee",
             "subtotal",
             "delivery_fee",
@@ -528,6 +571,8 @@ class PickupPointSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "address",
+            "phone",
+            "map_url",
             "hours",
             "notes",
             "is_active",
@@ -548,6 +593,12 @@ class PickupPointSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Enter the pickup address.")
         return value.strip()
 
+    def validate_map_url(self, value):
+        value = (value or "").strip()
+        if value and not value.lower().startswith(("https://", "http://")):
+            raise serializers.ValidationError("Enter a map link that starts with https://.")
+        return value
+
 
 class DeliveryAreaSerializer(serializers.ModelSerializer):
     class Meta:
@@ -556,12 +607,16 @@ class DeliveryAreaSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "fee",
+            "estimated_time",
             "is_active",
             "display_order",
             "created_at",
             "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate_estimated_time(self, value):
+        return (value or "").strip()[:120]
 
     def validate_name(self, value):
         if not (value or "").strip():

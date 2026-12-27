@@ -143,6 +143,8 @@ function ProductDetailPage() {
         price: Number.isFinite(currentPrice) ? currentPrice : 0,
         imageUrl: product.coverImageUrl || gallery[0]?.url || '',
         stock: typeof stock === 'number' ? stock : null,
+        pickupEnabled: product.pickupEnabled !== false,
+        deliveryEnabled: product.deliveryEnabled !== false,
       },
       quantityNumber,
     )

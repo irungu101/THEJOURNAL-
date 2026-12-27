@@ -147,6 +147,16 @@ class PublicShopSettingsView(APIView):
                 "confirmation_time_message": settings_obj.confirmation_time_message,
                 "delivery_enabled": settings_obj.delivery_enabled,
                 "delivery_fee": str(settings_obj.delivery_fee),
+                "free_delivery_threshold": (
+                    str(settings_obj.free_delivery_threshold)
+                    if settings_obj.free_delivery_threshold is not None
+                    else None
+                ),
+                "minimum_order": (
+                    str(settings_obj.minimum_order)
+                    if settings_obj.minimum_order is not None
+                    else None
+                ),
                 "pickup_points": PickupPointSerializer(
                     PickupPoint.objects.filter(is_active=True), many=True
                 ).data,
@@ -185,6 +195,26 @@ class ReaderResendOrderReceiptView(APIView):
                 status=503,
             )
         return Response({"sent": True})
+
+
+class ReaderCartView(APIView):
+    permission_classes = (IsAuthenticatedReader,)
+
+    def get(self, request):
+        from apps.products.shop_services import load_reader_cart
+
+        return Response({"items": load_reader_cart(request.user)})
+
+    def put(self, request):
+        from apps.products.shop_services import save_reader_cart
+
+        items = request.data.get("items") if isinstance(request.data, dict) else None
+        if not isinstance(items, list):
+            return Response({"detail": "Send the cart as a list of items."}, status=400)
+        if len(items) > 50:
+            return Response({"detail": "Too many items in one cart."}, status=400)
+        cart = save_reader_cart(request.user, items)
+        return Response({"items": cart.items})
 
 
 class StudioShopSettingsView(APIView):
