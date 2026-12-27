@@ -941,12 +941,37 @@ import hashlib
 import json
 import secrets
 from urllib.parse import urlencode, urlsplit, quote
-from urllib.request import Request as UrlRequest, urlopen
+from urllib.request import HTTPRedirectHandler, Request as UrlRequest, build_opener
 from urllib.error import HTTPError, URLError
 
 from django.http import HttpResponseRedirect
 
 GOOGLE_STATE_MAX_AGE_SECONDS = 600
+
+
+class _GoogleNoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        return None
+
+
+def _open_google_https(request_or_url, timeout=10):
+    """Open only fixed https Google endpoints, with timeouts and no redirects."""
+    request = (
+        request_or_url
+        if isinstance(request_or_url, UrlRequest)
+        else UrlRequest(request_or_url)
+    )
+    parsed = urlsplit(request.full_url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "oauth2.googleapis.com"
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+    ):
+        raise URLError("Unsupported Google endpoint.")
+    opener = build_opener(_GoogleNoRedirectHandler)
+    return opener.open(request, timeout=timeout)
 
 
 def _safe_next_path(value):
@@ -983,7 +1008,7 @@ def _verify_google_id_token(id_token):
     if not isinstance(id_token, str) or not id_token.strip():
         return None, "invalid_id_token"
     try:
-        with urlopen(
+        with _open_google_https(
             "https://oauth2.googleapis.com/tokeninfo?id_token="
             + quote(id_token.strip(), safe=""),
             timeout=10,
@@ -1028,7 +1053,7 @@ def _exchange_google_code(code, verifier):
         method="POST",
     )
     try:
-        with urlopen(request, timeout=10) as response:
+        with _open_google_https(request, timeout=10) as response:
             result = json.loads(response.read(100000))
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
         return None

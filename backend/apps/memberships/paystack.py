@@ -1,12 +1,14 @@
 import hashlib
 import hmac
+import http.client
 import json
 import re
+import time
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
 
@@ -19,7 +21,11 @@ PAYSTACK_CURRENCY_MINIMUMS = {
     "KES": Decimal("3.00"),
     "XOF": Decimal("1.00"),
 }
-PAYSTACK_TIMEOUT_SECONDS = 10
+PAYSTACK_CONNECT_TIMEOUT_SECONDS = 3
+PAYSTACK_READ_TIMEOUT_SECONDS = 10
+PAYSTACK_TIMEOUT_SECONDS = PAYSTACK_READ_TIMEOUT_SECONDS
+PAYSTACK_VERIFY_RETRIES = 2
+PAYSTACK_RETRY_BACKOFF_SECONDS = (0.25, 0.5)
 _REFERENCE_PATTERN = re.compile(r"^[A-Za-z0-9.=-]+$")
 _SHA512_HEX_PATTERN = re.compile(r"^[0-9a-f]{128}$")
 
@@ -50,6 +56,10 @@ class PaystackTransportError(PaystackError):
 class PaystackProviderError(PaystackError):
     public_message = "The payment provider rejected the initialization request."
     reason_code = "verify_http_error"
+
+
+class PaystackTransientProviderError(PaystackProviderError):
+    """A provider 5xx response that is safe to retry on an idempotent GET."""
 
 
 class PaystackResponseError(PaystackError):
@@ -176,8 +186,39 @@ class _NoRedirectHandler(HTTPRedirectHandler):
         return None
 
 
+class _TimeoutHTTPSConnection(http.client.HTTPSConnection):
+    """Connect quickly (3 seconds), then allow 10 seconds to read the reply."""
+
+    def __init__(self, host, port=None, timeout=None, **kwargs):
+        super().__init__(
+            host,
+            port,
+            timeout=PAYSTACK_CONNECT_TIMEOUT_SECONDS,
+            **kwargs,
+        )
+
+    def connect(self):
+        super().connect()
+        if self.sock is not None:
+            self.sock.settimeout(PAYSTACK_READ_TIMEOUT_SECONDS)
+
+
+class _TimeoutHTTPSHandler(HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_TimeoutHTTPSConnection, req, context=self._context)
+
+
 def _open_request(request, timeout):
-    opener = build_opener(_NoRedirectHandler)
+    parsed = urlsplit(request.full_url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "api.paystack.co"
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+    ):
+        raise URLError("Unsupported Paystack endpoint.")
+    opener = build_opener(_NoRedirectHandler, _TimeoutHTTPSHandler)
     return opener.open(request, timeout=timeout)
 
 
@@ -190,10 +231,15 @@ def _request_json(request):
                 or response_status < 200
                 or response_status >= 300
             ):
+                if isinstance(response_status, int) and response_status >= 500:
+                    raise PaystackTransientProviderError
                 raise PaystackProviderError
             response_body = response.read(1_048_577)
     except HTTPError as error:
+        status_code = error.code
         error.close()
+        if isinstance(status_code, int) and status_code >= 500:
+            raise PaystackTransientProviderError from None
         raise PaystackProviderError from None
     except (TimeoutError, URLError, OSError):
         raise PaystackTransportError from None
@@ -207,6 +253,22 @@ def _request_json(request):
     if not isinstance(result, dict):
         raise PaystackResponseError
     return result
+
+
+def _request_json_with_retry(request):
+    """Retry only idempotent GET verification requests on transient failures."""
+    attempt = 0
+    while True:
+        try:
+            return _request_json(request)
+        except (PaystackTransportError, PaystackTransientProviderError):
+            if attempt >= PAYSTACK_VERIFY_RETRIES:
+                raise
+            delay = PAYSTACK_RETRY_BACKOFF_SECONDS[
+                min(attempt, len(PAYSTACK_RETRY_BACKOFF_SECONDS) - 1)
+            ]
+            time.sleep(delay)
+            attempt += 1
 
 
 def _is_authorization_url(value):
@@ -359,7 +421,7 @@ def verify_paystack_transaction(reference):
         },
         method="GET",
     )
-    result = _request_json(request)
+    result = _request_json_with_retry(request)
     if result.get("status") is not True:
         raise PaystackProviderError
     data = result.get("data")

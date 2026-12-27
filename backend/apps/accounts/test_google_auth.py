@@ -64,7 +64,7 @@ class GoogleAuthTests(TestCase):
         if state is None:
             state = self.start_google(client)
         with patch(
-            "apps.accounts.views.urlopen",
+            "apps.accounts.views._open_google_https",
             side_effect=[
                 FakeResponse({"id_token": "fake-id-token"}),
                 FakeResponse(claims),
