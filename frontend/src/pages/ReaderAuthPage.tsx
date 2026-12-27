@@ -278,19 +278,8 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
         { label: 'Membership', to: '/membership' },
         { label: 'Community guidelines', to: '/community-guidelines' },
       ]}
-      intro={
-        isRegister
-          ? 'Email, password and a username. That is all you need.'
-          : 'Use your email address and password to continue.'
-      }
       title={isRegister ? 'Join the journal.' : 'Log in.'}
     >
-      {returnTo && (
-        <p className="auth-return-note">
-          After signing in, you’ll return to the page that brought you here.
-        </p>
-      )}
-
       <form className="auth-form" noValidate onSubmit={handleSubmit}>
         {isRegister && siteSettings.googleEnabled && (
           <>

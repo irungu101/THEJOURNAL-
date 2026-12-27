@@ -53,7 +53,7 @@ function ForgotPasswordPage() {
         { label: 'About The Journal', to: '/about' },
         { label: 'Privacy policy', to: '/privacy-policy' },
       ]}
-      intro="Enter the email address associated with your account. If it is registered, we’ll send instructions to reset your password."
+      intro="Enter your email and we’ll send a reset link."
       title="A way back to your account."
       titleId="account-heading"
     >

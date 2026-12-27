@@ -93,10 +93,8 @@ function AccountActionPage({ action }: AccountActionPageProps) {
       ]}
       intro={
         isSetup
-          ? invitationPurpose === 'manager'
-            ? 'Create a password for your separate publication manager account.'
-            : 'Create a password for the publication owner account.'
-          : 'Choose a new password for your account. The reset link can only be used once.'
+          ? 'Create a password to finish setting up.'
+          : 'Choose a new password for your account.'
       }
       title={title}
       titleId="account-heading"

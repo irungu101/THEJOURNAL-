@@ -154,7 +154,7 @@ function ChooseUsernamePage() {
         { label: 'About The Journal', to: '/about' },
         { label: 'Community guidelines', to: '/community-guidelines' },
       ]}
-      intro="Your username is how you appear in the community. Keep the suggestion or choose your own."
+      intro="This is how other readers will see you."
       title="Choose your username"
       titleId="choose-username-heading"
     >

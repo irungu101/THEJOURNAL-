@@ -114,10 +114,7 @@ function TwoFactorGate({ children }: { children: ReactNode }) {
       <main className="twofactor-gate" id="main-content">
         <div className="twofactor-card">
           <h1>Two-factor authentication is on</h1>
-          <p>
-            Save these recovery codes somewhere safe. Each code works once if you
-            lose your authenticator app.
-          </p>
+          <p>Save these recovery codes somewhere safe.</p>
           <ul className="twofactor-codes">
             {recoveryCodes.map((recoveryCode) => (
               <li key={recoveryCode}>{recoveryCode}</li>
@@ -145,11 +142,7 @@ function TwoFactorGate({ children }: { children: ReactNode }) {
         </h1>
         {needsSetup ? (
           <>
-            <p>
-              Your publication requires two-factor authentication for owner and staff
-              accounts. Scan this QR code with your authenticator app, then enter the
-              6-digit code it shows.
-            </p>
+            <p>Scan this QR code with your authenticator app, then enter the 6-digit code.</p>
             {setup ? (
               <>
                 <img
