@@ -1,6 +1,7 @@
 import { ArrowRight, Eye, EyeOff, Search } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
@@ -23,6 +24,8 @@ function errorText(error: unknown) {
 }
 
 function StudioCommunityPage() {
+  const [searchParams] = useSearchParams()
+  const view = searchParams.get('view')
   const [status, setStatus] = useState<StudioCommentStatus | ''>('')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -71,9 +74,11 @@ function StudioCommunityPage() {
         <p>Review and hide or restore persisted article comments. Moderation is reversible and does not delete records.</p>
       </header>
 
-      <StudioChatPanel />
+      <StudioChatPanel initialMode={view === 'inbox' ? 'inbox' : undefined} />
 
-      <StudioCommunityManagePanel />
+      <StudioCommunityManagePanel
+        initialTab={view === 'members' || view === 'reports' ? view : undefined}
+      />
 
       <aside className="studio-community-notice">
         <strong>Article comment moderation</strong>

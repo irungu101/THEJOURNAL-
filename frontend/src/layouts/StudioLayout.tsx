@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  BookOpen,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
@@ -8,11 +7,16 @@ import {
   CreditCard,
   FileText,
   Gift,
+  Inbox,
+  LayoutDashboard,
   Mail,
   Menu,
   MessageCircle,
   ScanLine,
+  ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
+  UserCog,
   Users,
   X,
 } from 'lucide-react'
@@ -24,15 +28,24 @@ import { ApiError } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { communityApi } from '../features/community/communityApi'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
+import { studioApi } from '../features/studio/studioApi'
 import ThemeToggle from '../components/common/ThemeToggle'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
 import './StudioLayout.css'
 
+type StudioBadgeKey = 'orders' | 'payments' | 'messages' | 'reports'
+
 interface StudioNavigationItem {
   label: string
   path: string
   icon: LucideIcon
+  badge?: StudioBadgeKey
+}
+
+interface StudioNavigationGroup {
+  label: string
+  items: StudioNavigationItem[]
 }
 
 const DEFAULT_STUDIO_BACKDROP = '/images/owner-studio.jpg'
@@ -50,47 +63,87 @@ function safeBackdropUrl(value: string): string {
   return DEFAULT_STUDIO_BACKDROP
 }
 
-const navigation: StudioNavigationItem[] = [
-  { label: 'Overview', path: '/studio', icon: BookOpen },
-  { label: 'Scan', path: '/studio/scan', icon: ScanLine },
-  { label: 'Articles', path: '/studio/articles', icon: FileText },
-  { label: 'Memberships', path: '/studio/memberships', icon: Users },
-  { label: 'Transactions', path: '/studio/transactions', icon: CreditCard },
-  { label: 'Finances', path: '/studio/finance', icon: ChartNoAxesColumnIncreasing },
-  { label: 'Readers', path: '/studio/readers', icon: Users },
-  { label: 'Demo checklist', path: '/studio/demo', icon: BookOpen },
+const navigationGroups: StudioNavigationGroup[] = [
   {
-    label: 'Community',
-    path: '/studio/community',
-    icon: MessageCircle,
+    label: 'Overview',
+    items: [{ label: 'Overview', path: '/studio', icon: LayoutDashboard }],
+  },
+  {
+    label: 'Writing',
+    items: [{ label: 'Articles', path: '/studio/articles', icon: FileText }],
+  },
+  {
+    label: 'Shop',
+    items: [
+      { label: 'Orders', path: '/studio/shop/orders', icon: ShoppingBag, badge: 'orders' },
+      { label: 'Products', path: '/studio/products', icon: Gift },
+      { label: 'Pickup and delivery', path: '/studio/shop/settings', icon: Cog },
+      { label: 'Scan', path: '/studio/scan', icon: ScanLine },
+    ],
   },
   {
     label: 'Events',
-    path: '/studio/events',
-    icon: CalendarDays,
+    items: [
+      { label: 'Events', path: '/studio/events', icon: CalendarDays },
+      { label: 'Scan', path: '/studio/scan', icon: ScanLine },
+    ],
   },
-  { label: 'Rewards', path: '/studio/rewards', icon: Gift },
-  { label: 'Shop', path: '/studio/shop', icon: ShoppingBag },
-  { label: 'Products', path: '/studio/products', icon: Gift },
   {
-    label: 'Promotions',
-    path: '/studio/promotions',
-    icon: Gift,
+    label: 'Community',
+    items: [
+      { label: 'Chat', path: '/studio/community', icon: MessageCircle, badge: 'messages' },
+      { label: 'Inbox', path: '/studio/community?view=inbox', icon: Inbox },
+      { label: 'Members', path: '/studio/community?view=members', icon: Users },
+      { label: 'Reports', path: '/studio/community?view=reports', icon: ShieldAlert, badge: 'reports' },
+      { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
+    ],
   },
-  { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
-  { label: 'Settings', path: '/studio/settings', icon: Cog },
+  {
+    label: 'People',
+    items: [
+      { label: 'Readers', path: '/studio/readers', icon: Users },
+      { label: 'Memberships', path: '/studio/memberships', icon: Gift },
+      { label: 'Rewards', path: '/studio/rewards', icon: Gift },
+    ],
+  },
+  {
+    label: 'Money',
+    items: [
+      { label: 'Finance', path: '/studio/finance', icon: ChartNoAxesColumnIncreasing },
+      { label: 'Payments', path: '/studio/transactions', icon: CreditCard, badge: 'payments' },
+    ],
+  },
+  {
+    label: 'Settings',
+    items: [
+      { label: 'Site', path: '/studio/settings', icon: Cog },
+      { label: 'Security', path: '/studio/security', icon: ShieldCheck },
+      { label: 'Team', path: '/studio/team', icon: UserCog },
+    ],
+  },
 ]
+
+const navigation = navigationGroups.flatMap((group) => group.items)
+const mobileNavigation = navigation.filter(
+  (item, index, all) => all.findIndex((other) => other.path.split('?')[0] === item.path.split('?')[0]) === index,
+)
+
+function groupId(label: string) {
+  return `studio-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+}
 
 function StudioLayout() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const current = `${location.pathname}${location.search}`
   const activeStudioItem = [...navigation]
     .sort((a, b) => b.path.length - a.path.length)
-    .find(
-      (item) =>
-        location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
-    )
+    .find((item) => {
+      const [itemPath] = item.path.split('?')
+      if (item.path.includes('?')) return current === item.path
+      return location.pathname === itemPath || location.pathname.startsWith(`${itemPath}/`)
+    })
   usePageMeta(
     activeStudioItem ? `${activeStudioItem.label} — Studio — The Journal` : 'Studio — The Journal',
     'Manage stories, payments and readers for The Journal.',
@@ -98,12 +151,15 @@ function StudioLayout() {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [communityUnread, setCommunityUnread] = useState(0)
+  const [attentionBadges, setAttentionBadges] = useState({ orders: 0, payments: 0, reports: 0 })
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [studioBackdrop, setStudioBackdrop] = useState(DEFAULT_STUDIO_BACKDROP)
   const stripRef = useRef<HTMLElement>(null)
   const stripItemsRef = useRef<Map<string, HTMLAnchorElement>>(new Map())
   const canManageCommunity = Boolean(
     user && (user.isPublicationManager || user.isPlatformOwner || user.isPrimaryOwner),
   )
+  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
 
   // Use the Studio banner image as the backdrop of the whole Studio area.
   useEffect(() => {
@@ -119,7 +175,7 @@ function StudioLayout() {
     }
   }, [])
 
-  // Combined unread badge for the Community sidebar link: channel and inbox unread messages.
+  // Combined unread badge for the Community chat link: channel and inbox unread messages.
   useEffect(() => {
     if (!canManageCommunity) return
     let cancelled = false
@@ -147,11 +203,37 @@ function StudioLayout() {
     }
   }, [canManageCommunity])
 
+  // Attention badges for the owner: orders to do, payments waiting, open reports.
+  useEffect(() => {
+    if (!isOwner) return
+    let cancelled = false
+    async function loadBadges() {
+      if (document.hidden) return
+      try {
+        const dashboard = await studioApi.getDashboard()
+        if (cancelled) return
+        setAttentionBadges({
+          orders: dashboard.summaryExtra?.ordersToPrepare ?? 0,
+          payments: dashboard.summaryExtra?.pendingPayments ?? 0,
+          reports: dashboard.summaryExtra?.openCommunityReports ?? 0,
+        })
+      } catch {
+        // Badges are a quiet hint; the pages still load normally.
+      }
+    }
+    void loadBadges()
+    const timer = window.setInterval(() => void loadBadges(), 30000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [isOwner])
+
   useEffect(() => {
     return installIdlePrefetch([
       '/studio/articles',
       '/studio/events',
-      '/studio/shop',
+      '/studio/shop/orders',
       '/studio/products',
       '/studio/finance',
       '/studio/readers',
@@ -163,7 +245,7 @@ function StudioLayout() {
     const container = stripRef.current
     if (!container) return
     let activePath = '/studio'
-    for (const item of navigation) {
+    for (const item of mobileNavigation) {
       if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
         if (activePath === '/studio' || item.path !== '/studio') activePath = item.path
       }
@@ -187,6 +269,29 @@ function StudioLayout() {
     }
   }
 
+  function badgeValue(key: StudioBadgeKey) {
+    if (key === 'messages') return communityUnread
+    return attentionBadges[key]
+  }
+
+  function badgeLabel(key: StudioBadgeKey, value: number) {
+    if (key === 'messages') return `${value} unread community messages`
+    if (key === 'orders') return `${value} orders to do`
+    if (key === 'payments') return `${value} payments needing attention`
+    return `${value} open reports`
+  }
+
+  function toggleGroup(label: string) {
+    setCollapsedGroups((currentState) => ({
+      ...currentState,
+      [label]: !currentState[label],
+    }))
+  }
+
+  function groupHasActiveItem(group: StudioNavigationGroup) {
+    return Boolean(activeStudioItem && group.items.some((item) => item === activeStudioItem))
+  }
+
   const shellStyle = {
     '--studio-backdrop-image': `url("${studioBackdrop.replace(/["\\\n\r]/g, '')}")`,
   } as CSSProperties
@@ -204,13 +309,13 @@ function StudioLayout() {
         <div className="studio-mobile-actions">
           <ThemeToggle />
           <button
-          aria-controls="studio-navigation"
-          aria-expanded={isNavigationOpen}
-          aria-label={isNavigationOpen ? 'Close navigation' : 'Open navigation'}
-          className="studio-menu-toggle"
-          onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
-          type="button"
-        >
+            aria-controls="studio-navigation"
+            aria-expanded={isNavigationOpen}
+            aria-label={isNavigationOpen ? 'Close navigation' : 'Open navigation'}
+            className="studio-menu-toggle"
+            onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
+            type="button"
+          >
             {isNavigationOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
@@ -230,30 +335,56 @@ function StudioLayout() {
         </Link>
 
         <nav aria-label="Studio sections" className="studio-navigation">
-          {navigation.map(({ icon: Icon, label, path }) => (
-            <NavLink
-              className={({ isActive }) =>
-                `studio-nav-link${isActive ? ' is-active' : ''}`
-              }
-              end={path === '/studio'}
-              key={path}
-              onClick={() => setIsNavigationOpen(false)}
-              onMouseEnter={() => prefetchRoute(path)}
-              onTouchStart={() => prefetchRoute(path)}
-              to={path}
-            >
-              <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
-              <span>{label}</span>
-              {path === '/studio/community' && communityUnread > 0 && (
-                <span
-                  aria-label={`${communityUnread} unread community messages`}
-                  className="studio-nav-badge"
+          {navigationGroups.map((group) => {
+            const collapsed = Boolean(collapsedGroups[group.label])
+            const itemsId = groupId(group.label)
+            return (
+              <div
+                className={`studio-nav-group${groupHasActiveItem(group) ? ' has-active' : ''}`}
+                key={group.label}
+              >
+                <button
+                  aria-controls={itemsId}
+                  aria-expanded={!collapsed}
+                  className="studio-nav-group-toggle"
+                  onClick={() => toggleGroup(group.label)}
+                  type="button"
                 >
-                  {communityUnread > 99 ? '99+' : communityUnread}
-                </span>
-              )}
-            </NavLink>
-          ))}
+                  <span>{group.label}</span>
+                  <ChevronDown aria-hidden="true" size={15} />
+                </button>
+                <div hidden={collapsed} id={itemsId} className="studio-nav-group-items">
+                  {group.items.map(({ badge, icon: Icon, label, path }) => {
+                    const value = badge ? badgeValue(badge) : 0
+                    return (
+                      <NavLink
+                        className={({ isActive }) =>
+                          `studio-nav-link${isActive ? ' is-active' : ''}`
+                        }
+                        end={path === '/studio'}
+                        key={`${group.label}-${path}`}
+                        onClick={() => setIsNavigationOpen(false)}
+                        onMouseEnter={() => prefetchRoute(path.split('?')[0])}
+                        onTouchStart={() => prefetchRoute(path.split('?')[0])}
+                        to={path}
+                      >
+                        <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
+                        <span>{label}</span>
+                        {badge && value > 0 && (
+                          <span
+                            aria-label={badgeLabel(badge, value)}
+                            className="studio-nav-badge"
+                          >
+                            {value > 99 ? '99+' : value}
+                          </span>
+                        )}
+                      </NavLink>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
         </nav>
 
         <div className="studio-sidebar-footer">
@@ -293,7 +424,7 @@ function StudioLayout() {
 
       <div className="studio-main-column">
         <nav aria-label="Studio tabs" className="studio-tab-strip" ref={stripRef}>
-          {navigation.map(({ label, path }) => (
+          {mobileNavigation.map(({ label, path }) => (
             <NavLink
               className={({ isActive }) =>
                 `studio-tab${isActive ? ' is-active' : ''}`
@@ -301,8 +432,8 @@ function StudioLayout() {
               end={path === '/studio'}
               key={path}
               onClick={() => setIsNavigationOpen(false)}
-              onMouseEnter={() => prefetchRoute(path)}
-              onTouchStart={() => prefetchRoute(path)}
+              onMouseEnter={() => prefetchRoute(path.split('?')[0])}
+              onTouchStart={() => prefetchRoute(path.split('?')[0])}
               ref={(node) => {
                 if (node) stripItemsRef.current.set(path, node)
                 else stripItemsRef.current.delete(path)

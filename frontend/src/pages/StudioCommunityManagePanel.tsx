@@ -25,8 +25,8 @@ function errorText(error: unknown) {
   return error instanceof ApiError ? error.message : 'Community records are temporarily unavailable.'
 }
 
-export default function StudioCommunityManagePanel() {
-  const [tab, setTab] = useState<ManageTab>('members')
+export default function StudioCommunityManagePanel({ initialTab }: { initialTab?: ManageTab } = {}) {
+  const [tab, setTab] = useState<ManageTab>(initialTab ?? 'members')
   const [members, setMembers] = useState<CommunityOwnerMember[]>([])
   const [reports, setReports] = useState<CommunityReportItem[]>([])
   const [audit, setAudit] = useState<CommunityAuditRow[]>([])
@@ -58,6 +58,10 @@ export default function StudioCommunityManagePanel() {
   useEffect(() => {
     void loadTab()
   }, [loadTab])
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab)
+  }, [initialTab])
 
   useEffect(() => {
     if (!notice) return

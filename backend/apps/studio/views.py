@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q, Sum
@@ -105,10 +107,58 @@ class StudioDashboardView(APIView):
             .order_by("-created_at", "-pk")[:5]
         )
 
-        from apps.community.models import MessageReport
-        from apps.events.models import Event
+        from apps.community.models import (
+            CommunityChannel,
+            CommunityChannelReadState,
+            CommunityMessage,
+            MessageReport,
+        )
+        from apps.events.models import Event, EventTicketOrder
         from apps.memberships.models import MembershipPlan
         from apps.products.models import Product
+        from apps.products.shop_services import low_stock_products
+
+        read_states = dict(
+            CommunityChannelReadState.objects.filter(user=request.user).values_list(
+                "channel_id", "last_read_message_id"
+            )
+        )
+        unread_messages = 0
+        for channel in CommunityChannel.objects.only("id"):
+            last_read = read_states.get(channel.id, 0)
+            unread_messages += (
+                CommunityMessage.objects.filter(
+                    channel=channel,
+                    id__gt=last_read,
+                    deleted_at__isnull=True,
+                )
+                .exclude(author=request.user)
+                .count()
+            )
+
+        week_end = now + timedelta(days=7)
+        week_events = (
+            Event.objects.filter(start_at__gte=now, start_at__lte=week_end)
+            .exclude(status=Event.Status.ARCHIVED)
+            .order_by("start_at")[:5]
+        )
+        events_this_week = []
+        for event in week_events:
+            sold = (
+                EventTicketOrder.objects.filter(
+                    event=event, status=EventTicketOrder.Status.SUCCESSFUL
+                ).aggregate(total=Sum("quantity"))["total"]
+                or 0
+            )
+            events_this_week.append(
+                {
+                    "id": event.id,
+                    "title": event.title,
+                    "slug": event.slug,
+                    "start_at": event.start_at,
+                    "tickets_sold": sold,
+                }
+            )
 
         summary = {
             "scheduled_articles": Article.objects.filter(
@@ -136,6 +186,9 @@ class StudioDashboardView(APIView):
             "orders_to_prepare": ShopOrder.objects.filter(
                 status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
             ).count(),
+            "unread_messages": unread_messages,
+            "events_this_week": events_this_week,
+            "low_stock_count": low_stock_products().count(),
             "has_membership_plans": MembershipPlan.objects.filter(
                 is_active=True, price__gt=0
             ).exists(),

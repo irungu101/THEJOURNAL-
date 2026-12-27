@@ -8,7 +8,6 @@ import {
   FormSection,
   Input,
   Switch,
-  Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
@@ -426,35 +425,6 @@ function StudioShopSettingsPage() {
                 value={settings.low_stock_threshold}
               />
             </FormField>
-          </FormSection>
-
-          <FormSection title="Old collection details (kept for older orders)">
-            <div className="studio-form-grid">
-              <FormField label="Collection address" wide>
-                <Textarea
-                  aria-label="Collection address"
-                  onChange={(event) => update('collection_address', event.target.value)}
-                  rows={2}
-                  value={settings.collection_address}
-                />
-              </FormField>
-              <FormField label="Collection hours">
-                <Input
-                  aria-label="Collection hours"
-                  onChange={(event) => update('collection_hours', event.target.value)}
-                  type="text"
-                  value={settings.collection_hours}
-                />
-              </FormField>
-              <FormField label="Instructions (optional)">
-                <Input
-                  aria-label="Collection instructions"
-                  onChange={(event) => update('instructions', event.target.value)}
-                  type="text"
-                  value={settings.instructions}
-                />
-              </FormField>
-            </div>
           </FormSection>
 
           <ActionBar>

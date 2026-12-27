@@ -33,8 +33,8 @@ function authorLabel(message: CommunityMessage) {
   return message.author.is_creator ? `${username} · Creator` : username
 }
 
-export function StudioChatPanel() {
-  const [mode, setMode] = useState<HubMode>('channels')
+export function StudioChatPanel({ initialMode }: { initialMode?: HubMode } = {}) {
+  const [mode, setMode] = useState<HubMode>(initialMode ?? 'channels')
   const [channels, setChannels] = useState<CommunityChannel[]>([])
   const [inbox, setInbox] = useState<CommunityInboxItem[]>([])
   const [listLoading, setListLoading] = useState(true)
@@ -159,6 +159,15 @@ export function StudioChatPanel() {
       if (timer) window.clearTimeout(timer)
     }
   }, [activeSlug, mode, threadOpen, scrollToEnd])
+
+  useEffect(() => {
+    if (!initialMode) return
+    setMode(initialMode)
+    setThreadOpen(false)
+    setDraft('')
+    setMentionResults([])
+    setMentionIds([])
+  }, [initialMode])
 
   function chooseMode(next: HubMode) {
     setMode(next)

@@ -135,6 +135,15 @@ interface DashboardResponse {
     new_readers_this_month: number
     revenue_today?: string
     orders_to_prepare?: number
+    unread_messages?: number
+    low_stock_count?: number
+    events_this_week?: Array<{
+      id: number
+      title: string
+      slug: string
+      start_at: string
+      tickets_sold: number
+    }>
     has_membership_plans?: boolean
     has_products?: boolean
     has_events?: boolean
@@ -295,6 +304,15 @@ export const studioApi = {
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
           revenueToday: response.summary_extra.revenue_today,
           ordersToPrepare: response.summary_extra.orders_to_prepare,
+          unreadMessages: response.summary_extra.unread_messages ?? 0,
+          lowStockCount: response.summary_extra.low_stock_count ?? 0,
+          eventsThisWeek: (response.summary_extra.events_this_week ?? []).map((event) => ({
+            id: event.id,
+            title: event.title,
+            slug: event.slug,
+            startAt: event.start_at,
+            ticketsSold: event.tickets_sold,
+          })),
           hasMembershipPlans: response.summary_extra.has_membership_plans,
           hasProducts: response.summary_extra.has_products,
           hasEvents: response.summary_extra.has_events,
