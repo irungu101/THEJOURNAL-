@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from django.db.models import Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
@@ -280,6 +281,21 @@ class StudioShopOrderListView(APIView):
         status_filter = request.query_params.get("status")
         if status_filter:
             queryset = queryset.filter(status=status_filter.upper())
+        tab = (request.query_params.get("tab") or "").strip().lower()
+        if tab == "todo":
+            queryset = queryset.filter(status__in=[Order.Status.PAID, Order.Status.CONFIRMED])
+        elif tab == "in_progress":
+            queryset = queryset.filter(
+                status__in=[Order.Status.READY, Order.Status.OUT_FOR_DELIVERY]
+            )
+        elif tab == "done":
+            queryset = queryset.filter(
+                status__in=[
+                    Order.Status.COLLECTED,
+                    Order.Status.DELIVERED,
+                    Order.Status.CANCELLED,
+                ]
+            )
         point_filter = request.query_params.get("pickup_point")
         if point_filter:
             try:
@@ -288,6 +304,9 @@ class StudioShopOrderListView(APIView):
                 )
             except (TypeError, ValueError):
                 pass
+        area_filter = request.query_params.get("delivery_area")
+        if area_filter:
+            queryset = queryset.filter(delivery_area_name__iexact=area_filter.strip())
         search = request.query_params.get("search", "").strip()
         if search:
             filters = (
@@ -311,6 +330,15 @@ class StudioShopOrderSummaryView(APIView):
         return Response(
             {
                 "unread_count": Order.objects.filter(status=Order.Status.PAID).count(),
+                "to_prepare_count": Order.objects.filter(
+                    status__in=[Order.Status.PAID, Order.Status.CONFIRMED]
+                ).count(),
+                "ready_for_pickup_count": Order.objects.filter(
+                    status=Order.Status.READY
+                ).count(),
+                "out_for_delivery_count": Order.objects.filter(
+                    status=Order.Status.OUT_FOR_DELIVERY
+                ).count(),
                 "needs_attention_count": Order.objects.filter(
                     status=Order.Status.NEEDS_ATTENTION
                 ).count(),
@@ -493,3 +521,73 @@ class StudioShopSetupView(APIView):
                 "complete": has_pickup_point and has_product and shop_enabled,
             }
         )
+
+
+class StudioShopOrderPackingSlipView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request, pk):
+        order = Order.objects.prefetch_related("items").filter(pk=pk).first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        from reportlab.lib.pagesizes import A4
+        from reportlab.pdfgen import canvas
+        import io
+
+        buffer = io.BytesIO()
+        pdf = canvas.Canvas(buffer, pagesize=A4)
+        pdf.setFont("Helvetica-Bold", 16)
+        pdf.drawString(50, 800, "Packing slip")
+        pdf.setFont("Helvetica", 11)
+        y = 770
+        rows = [
+            ("Order", order.order_number),
+            ("Placed", str(order.created_at)),
+            ("Buyer", order.customer_name),
+            ("Phone", order.phone),
+            ("Email", order.email),
+            ("Method", "Pick up" if order.fulfilment_method == "COLLECTION" else "Delivery"),
+        ]
+        if order.fulfilment_method == "COLLECTION":
+            rows.append(("Pickup point", order.pickup_point_name))
+            if order.pickup_point_address:
+                rows.append(("Address", order.pickup_point_address))
+        else:
+            rows.append(("Delivery area", order.delivery_area_name))
+        if order.note:
+            rows.append(("Buyer note", order.note))
+        if order.owner_note:
+            rows.append(("Owner note", order.owner_note))
+        for label, value in rows:
+            pdf.setFont("Helvetica-Bold", 10)
+            pdf.drawString(50, y, str(label).upper())
+            pdf.setFont("Helvetica", 11)
+            text = str(value)
+            if len(text) > 90:
+                text = text[:87] + "..."
+            pdf.drawString(170, y, text)
+            y -= 22
+        y -= 8
+        pdf.setFont("Helvetica-Bold", 11)
+        pdf.drawString(50, y, "Items")
+        y -= 20
+        for item in order.items.all():
+            pdf.setFont("Helvetica", 10)
+            line = f"{item.quantity} x {item.product_name}"
+            if item.variant_name:
+                line += f" ({item.variant_name})"
+            pdf.drawString(50, y, line)
+            pdf.drawRightString(550, y, f"KES {item.line_total}")
+            y -= 18
+        y -= 8
+        pdf.setFont("Helvetica-Bold", 11)
+        pdf.drawString(50, y, f"Total: KES {order.total}")
+        pdf.showPage()
+        pdf.save()
+        pdf_bytes = buffer.getvalue()
+        response = HttpResponse(pdf_bytes, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="packing-slip-{order.order_number}.pdf"'
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response

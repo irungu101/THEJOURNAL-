@@ -649,3 +649,45 @@
   font-size: 0.9rem;
   line-height: 1.45;
 }
+
+.show-pass-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  padding: 24px;
+}
+.show-pass-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+.show-pass-card {
+  text-align: center;
+  max-width: 100%;
+}
+.show-pass-qr {
+  width: min(80vw, 80vh, 480px);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.show-pass-code {
+  font-family: monospace;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+  letter-spacing: 0.12em;
+}
+.show-pass-tip {
+  color: #555;
+  font-size: 14px;
+}

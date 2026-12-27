@@ -150,6 +150,7 @@ ROUTE_ROLES = {
     "/api/v1/shop/studio/low-stock/": "owner_or_staff",
     "/api/v1/shop/studio/orders/": "owner_or_staff",
     "/api/v1/shop/studio/orders/1/": "owner_or_staff",
+    "/api/v1/shop/studio/orders/1/packing-slip/": "owner_or_staff",
     "/api/v1/shop/studio/orders/1/resend-receipt/": "owner_or_staff",
     "/api/v1/shop/studio/orders/1/transition/": "owner_or_staff",
     "/api/v1/shop/studio/orders/summary/": "owner_or_staff",

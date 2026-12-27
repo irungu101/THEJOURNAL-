@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Download, Printer } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, Printer, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -32,6 +32,7 @@ function OrderReceiptPage() {
   const [loading, setLoading] = useState(true)
   const [resendMessage, setResendMessage] = useState('')
   const [resending, setResending] = useState(false)
+  const [showPass, setShowPass] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -272,6 +273,11 @@ function OrderReceiptPage() {
       )}
 
       <div className="receipt-actions">
+        {order.collection_code && paid && (
+          <button className="button button-primary" onClick={() => setShowPass(true)} type="button">
+            Show pass
+          </button>
+        )}
         <button className="button button-outline" onClick={() => window.print()} type="button">
           <Printer size={15} aria-hidden="true" /> Print receipt
         </button>
@@ -299,6 +305,38 @@ function OrderReceiptPage() {
         <p role="status" className="receipt-message">
           {resendMessage}
         </p>
+      )}
+
+      {showPass && order.collection_code && (
+        <div
+          className="show-pass-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Show pass"
+        >
+          <button
+            aria-label="Close"
+            className="show-pass-close"
+            onClick={() => setShowPass(false)}
+            type="button"
+          >
+            <X size={24} aria-hidden="true" />
+          </button>
+          <div className="show-pass-card">
+            <img
+              alt="QR code for collection code"
+              className="show-pass-qr"
+              src={
+                order.collection_qr_url ||
+                `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
+              }
+            />
+            <p className="show-pass-code">{order.collection_code}</p>
+            <p className="show-pass-tip">
+              Raise your screen brightness for easier scanning.
+            </p>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -122,6 +122,9 @@ export interface ShopOrder {
 
 export interface ShopOrderSummary {
   unread_count: number
+  to_prepare_count?: number
+  ready_for_pickup_count?: number
+  out_for_delivery_count?: number
   needs_attention_count: number
 }
 
@@ -187,13 +190,21 @@ export const shopApi = {
     return postJson<{ sent: boolean }>(`/shop/me/orders/${id}/resend-receipt/`, {})
   },
   getStudioOrders(
-    params: { status?: string; search?: string; pickupPoint?: string } = {},
+    params: {
+      status?: string
+      search?: string
+      pickupPoint?: string
+      deliveryArea?: string
+      tab?: 'todo' | 'in_progress' | 'done'
+    } = {},
   ): Promise<ShopOrder[]> {
     return getJson<ShopOrder[]>(
       `/shop/studio/orders/${buildQuery({
         status: params.status,
         search: params.search,
         pickup_point: params.pickupPoint,
+        delivery_area: params.deliveryArea,
+        tab: params.tab,
       })}`,
     )
   },
@@ -202,6 +213,9 @@ export const shopApi = {
   },
   getStudioOrder(id: number): Promise<ShopOrder> {
     return getJson<ShopOrder>(`/shop/studio/orders/${id}/`)
+  },
+  getPackingSlipUrl(id: number): string {
+    return `/api/v1/shop/studio/orders/${id}/packing-slip/`
   },
   updateStudioOrderNote(id: number, ownerNote: string): Promise<ShopOrder> {
     return patchJson<ShopOrder>(`/shop/studio/orders/${id}/`, { owner_note: ownerNote })
