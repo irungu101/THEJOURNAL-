@@ -21,6 +21,9 @@ interface ReaderResponse {
   display_name: string
   created_at: string
   is_active: boolean
+  banned_at?: string | null
+  banned_reason?: string
+  is_banned?: boolean
   owner_note?: string
   account_type?: 'Reader' | 'Member'
   pass_expires_at?: string | null
@@ -44,6 +47,8 @@ interface ReaderMembershipResponse {
   period_start: string | null
   period_end: string | null
   cancelled_at: string | null
+  revoked_at?: string | null
+  revoke_reason?: string
   is_currently_active: boolean
   is_complimentary?: boolean
   granted_at?: string | null
@@ -188,6 +193,9 @@ function mapReader(reader: ReaderResponse): StudioReader {
     displayName: reader.display_name,
     createdAt: reader.created_at,
     isActive: reader.is_active,
+    isBanned: Boolean(reader.is_banned ?? reader.banned_at),
+    bannedAt: reader.banned_at ?? null,
+    bannedReason: reader.banned_reason ?? '',
     ownerNote: reader.owner_note ?? '',
     accountType: reader.account_type ?? 'Reader',
     passExpiresAt: reader.pass_expires_at ?? null,
@@ -357,6 +365,8 @@ export const studioApi = {
       periodStart: membership.period_start,
       periodEnd: membership.period_end,
       cancelledAt: membership.cancelled_at,
+      revokedAt: membership.revoked_at ?? null,
+      revokeReason: membership.revoke_reason ?? '',
       isCurrentlyActive: membership.is_currently_active,
       isComplimentary: Boolean(membership.is_complimentary),
       grantedAt: membership.granted_at ?? null,
@@ -453,6 +463,8 @@ export const studioApi = {
       periodStart: response.period_start,
       periodEnd: response.period_end,
       cancelledAt: response.cancelled_at,
+      revokedAt: response.revoked_at ?? null,
+      revokeReason: response.revoke_reason ?? '',
       isCurrentlyActive: response.is_currently_active,
       isComplimentary: Boolean(response.is_complimentary),
       grantedAt: response.granted_at ?? null,
@@ -489,6 +501,30 @@ export const studioApi = {
     payload: { membership_id?: number; purchase_id?: number },
   ): Promise<void> {
     await postJson(`/studio/readers/${id}/complimentary/revoke/`, payload)
+  },
+
+  async revokeMembership(
+    id: number,
+    payload: { membership_id?: number; reason?: string },
+  ): Promise<{ detail: string }> {
+    return postJson<{ detail: string }>(
+      `/studio/readers/${id}/revoke-membership/`,
+      payload,
+    )
+  },
+
+  async banReader(id: number, reason: string): Promise<StudioReader> {
+    const response = await postJson<ReaderResponse>(`/studio/readers/${id}/ban/`, {
+      reason,
+    })
+    return mapReader(response)
+  },
+
+  async unbanReader(id: number, reason = ''): Promise<StudioReader> {
+    const response = await postJson<ReaderResponse>(`/studio/readers/${id}/unban/`, {
+      reason,
+    })
+    return mapReader(response)
   },
 
   async getCommunityComments(

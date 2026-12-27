@@ -269,12 +269,16 @@ class StudioReaderListView(ListAPIView):
             )
 
         status_filter = self.request.query_params.get("status", "").strip().lower()
-        if status_filter not in ("", "active", "inactive"):
+        if status_filter not in ("", "active", "inactive", "banned"):
             raise serializers.ValidationError(
-                {"status": "Choose active or inactive."}
+                {"status": "Choose active, inactive, or suspended."}
             )
-        if status_filter:
-            queryset = queryset.filter(is_active=status_filter == "active")
+        if status_filter == "banned":
+            queryset = queryset.filter(banned_at__isnull=False)
+        elif status_filter == "active":
+            queryset = queryset.filter(is_active=True, banned_at__isnull=True)
+        elif status_filter == "inactive":
+            queryset = queryset.filter(is_active=False)
         type_filter = self.request.query_params.get("type", "").strip().lower()
         if type_filter not in ("", "reader", "member"):
             raise serializers.ValidationError(
@@ -360,6 +364,83 @@ class StudioReaderDetailView(APIView):
             return Response({"owner_note": "Keep the note under 2000 characters."}, status=400)
         reader.owner_note = note
         reader.save(update_fields=("owner_note", "updated_at"))
+        return Response(StudioReaderSerializer(reader).data)
+
+
+class StudioReaderRevokeMembershipView(APIView):
+    """Owner-only: end a reader's active membership pass immediately."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def post(self, request, reader_id):
+        from apps.accounts.moderation import (
+            ModerationError,
+            revoke_reader_membership,
+        )
+
+        reader = get_object_or_404(
+            User.objects.filter(role=User.Role.READER), pk=reader_id
+        )
+        try:
+            memberships = revoke_reader_membership(
+                reader,
+                request.user,
+                reason=request.data.get("reason", ""),
+                membership_id=request.data.get("membership_id"),
+            )
+        except ModerationError as error:
+            return Response({"detail": error.message}, status=error.status_code)
+        return Response(
+            {
+                "detail": "Membership revoked.",
+                "memberships": StudioReaderMembershipSerializer(
+                    memberships, many=True
+                ).data,
+            }
+        )
+
+
+class StudioReaderBanView(APIView):
+    """Owner-only: suspend a reader account."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def post(self, request, reader_id):
+        from apps.accounts.moderation import ModerationError, ban_account
+
+        reader = User.objects.filter(pk=reader_id).first()
+        if reader is None:
+            return Response({"detail": "Reader not found."}, status=404)
+        try:
+            reader = ban_account(
+                reader,
+                request.user,
+                reason=request.data.get("reason", ""),
+            )
+        except ModerationError as error:
+            return Response({"detail": error.message}, status=error.status_code)
+        return Response(StudioReaderSerializer(reader).data)
+
+
+class StudioReaderUnbanView(APIView):
+    """Owner-only: restore a suspended reader account."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def post(self, request, reader_id):
+        from apps.accounts.moderation import ModerationError, unban_account
+
+        reader = User.objects.filter(pk=reader_id).first()
+        if reader is None:
+            return Response({"detail": "Reader not found."}, status=404)
+        try:
+            reader = unban_account(
+                reader,
+                request.user,
+                reason=request.data.get("reason", ""),
+            )
+        except ModerationError as error:
+            return Response({"detail": error.message}, status=error.status_code)
         return Response(StudioReaderSerializer(reader).data)
 
 

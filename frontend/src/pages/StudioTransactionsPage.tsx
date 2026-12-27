@@ -19,6 +19,7 @@ import {
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import {
+  useReconcileAllStudioPayments,
   useResolveStudioPayment,
   useReverifyStudioPayment,
   useStudioPayments,
@@ -158,6 +159,8 @@ function StudioTransactionsPage() {
   const transactionsQuery = useStudioPayments(filters)
   const reverify = useReverifyStudioPayment()
   const resolve = useResolveStudioPayment()
+  const reconcileAll = useReconcileAllStudioPayments()
+  const [reconcilingAll, setReconcilingAll] = useState(false)
   const result = transactionsQuery.data
   const totalPages = Math.max(1, Math.ceil((result?.count ?? 0) / pageSize))
 
@@ -176,6 +179,19 @@ function StudioTransactionsPage() {
     setDateTo('')
     setPage(1)
     setNotice('')
+  }
+
+  async function reconcileAllPending() {
+    setNotice('')
+    setReconcilingAll(true)
+    try {
+      const result = await reconcileAll.mutateAsync()
+      setNotice(result.summary)
+    } catch (error) {
+      setNotice(errorText(error))
+    } finally {
+      setReconcilingAll(false)
+    }
   }
 
   async function reverifyPayment(id: number) {
@@ -238,12 +254,23 @@ function StudioTransactionsPage() {
             <h2 id="studio-transaction-records-title">Payment transactions</h2>
             <p>Amounts are shown in whole shillings for KES.</p>
           </div>
-          <a
-            className="studio-form-button is-secondary studio-payment-export"
-            href={membershipApi.getStudioPaymentsExportUrl(filters)}
-          >
-            <Download aria-hidden="true" size={15} /> Export CSV
-          </a>
+          <div className="studio-payment-actions">
+            <button
+              className="studio-membership-secondary"
+              disabled={reconcilingAll}
+              onClick={() => void reconcileAllPending()}
+              type="button"
+            >
+              <RotateCw aria-hidden="true" size={15} />
+              {reconcilingAll ? 'Reconciling…' : 'Reconcile all pending'}
+            </button>
+            <a
+              className="studio-form-button is-secondary studio-payment-export"
+              href={membershipApi.getStudioPaymentsExportUrl(filters)}
+            >
+              <Download aria-hidden="true" size={15} /> Export CSV
+            </a>
+          </div>
         </header>
 
         <form className="studio-payment-filters" noValidate onSubmit={applySearch}>
@@ -377,6 +404,15 @@ function StudioTransactionsPage() {
                         {transaction.status === 'PENDING' && (
                           <small>{statusTooltips.PENDING}</small>
                         )}
+                        {(transaction.status === 'PENDING' || transaction.status === 'MISMATCH') &&
+                          transaction.verifyReasonCode && (
+                            <small className="studio-payment-mismatch">
+                              Reason: <code>{transaction.verifyReasonCode}</code>
+                              {transaction.verifyAttempts
+                                ? ` (checked ${transaction.verifyAttempts}×)`
+                                : ''}
+                            </small>
+                          )}
                       </td>
                       <td data-label="Reference">
                         <code>{transaction.externalReference || transaction.internalReference}</code>

@@ -27,28 +27,34 @@ _SHA512_HEX_PATTERN = re.compile(r"^[0-9a-f]{128}$")
 class PaystackError(Exception):
     http_status = 502
     public_message = "The payment provider could not initialize this payment."
+    reason_code = "verify_failed"
 
 
 class PaystackConfigurationError(PaystackError):
     http_status = 503
     public_message = "Payments are temporarily unavailable."
+    reason_code = "verify_configuration_error"
 
 
 class PaystackRequestError(PaystackError):
     http_status = 400
     public_message = "The membership plan price or currency is not supported."
+    reason_code = "verify_invalid_reference"
 
 
 class PaystackTransportError(PaystackError):
     public_message = "The payment provider could not be reached. Please try again."
+    reason_code = "paystack_unreachable"
 
 
 class PaystackProviderError(PaystackError):
     public_message = "The payment provider rejected the initialization request."
+    reason_code = "verify_http_error"
 
 
 class PaystackResponseError(PaystackError):
     public_message = "The payment provider returned an invalid response."
+    reason_code = "verify_invalid_response"
 
 
 @dataclass(frozen=True)

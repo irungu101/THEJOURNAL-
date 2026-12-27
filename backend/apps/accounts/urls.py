@@ -1,5 +1,13 @@
 from django.urls import path
 
+from .twofa_views import (
+    TwoFactorDisableView,
+    TwoFactorEnableView,
+    TwoFactorRecoverView,
+    TwoFactorSetupView,
+    TwoFactorStatusView,
+    TwoFactorVerifyView,
+)
 from .views import (
     ChangePasswordView,
     CurrentUserView,
@@ -31,6 +39,12 @@ urlpatterns = [
     path("username-available/", UsernameAvailabilityView.as_view(), name="username-available"),
     path("username/", ChooseUsernameView.as_view(), name="choose-username"),
     path("login/", LoginView.as_view(), name="login"),
+    path("2fa/status/", TwoFactorStatusView.as_view(), name="two-factor-status"),
+    path("2fa/setup/", TwoFactorSetupView.as_view(), name="two-factor-setup"),
+    path("2fa/enable/", TwoFactorEnableView.as_view(), name="two-factor-enable"),
+    path("2fa/verify/", TwoFactorVerifyView.as_view(), name="two-factor-verify"),
+    path("2fa/recover/", TwoFactorRecoverView.as_view(), name="two-factor-recover"),
+    path("2fa/disable/", TwoFactorDisableView.as_view(), name="two-factor-disable"),
     path("google/start/", GoogleOAuthStartView.as_view(), name="google-oauth-start"),
     path("google/callback/", GoogleOAuthCallbackView.as_view(), name="google-oauth-callback"),
     path("logout/", LogoutView.as_view(), name="logout"),

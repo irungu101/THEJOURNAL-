@@ -10,9 +10,12 @@ from .views import (
     StudioReaderDetailView,
     StudioReaderEntitlementListView,
     StudioReaderListView,
+    StudioReaderBanView,
     StudioReaderMembershipListView,
     StudioReaderPurchaseListView,
+    StudioReaderRevokeMembershipView,
     StudioReaderTransactionListView,
+    StudioReaderUnbanView,
 )
 from apps.events.views import (
     StudioEventAttendeesView,
@@ -37,11 +40,13 @@ from .finance_views import (
     StudioFinancialSummaryView,
 )
 from apps.core.settings_views import StudioSiteSettingsView
+from apps.core.verification_views import StudioVerifyView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import (
     StudioPaymentExportView,
     StudioPaymentListView,
     StudioPaymentManualResolveView,
+    StudioPaymentReconcileAllView,
     StudioPaymentReverifyView,
 )
 from .newsletter_views import StudioNewsletterSubscriberExportView
@@ -54,6 +59,11 @@ urlpatterns = [
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
     path("payments/export/", StudioPaymentExportView.as_view(), name="payment-export"),
+    path(
+        "payments/reconcile-all/",
+        StudioPaymentReconcileAllView.as_view(),
+        name="payment-reconcile-all",
+    ),
     path(
         "payments/<int:pk>/reverify/",
         StudioPaymentReverifyView.as_view(),
@@ -158,6 +168,7 @@ urlpatterns = [
         StudioNewsletterSubscriberExportView.as_view(),
         name="newsletter-subscriber-export",
     ),
+    path("verify/", StudioVerifyView.as_view(), name="verify"),
     path("readers/", StudioReaderListView.as_view(), name="reader-list"),
     path("readers/<int:pk>/", StudioReaderDetailView.as_view(), name="reader-detail"),
     path(
@@ -174,6 +185,21 @@ urlpatterns = [
         "readers/<int:reader_id>/transactions/",
         StudioReaderTransactionListView.as_view(),
         name="reader-transactions",
+    ),
+    path(
+        "readers/<int:reader_id>/revoke-membership/",
+        StudioReaderRevokeMembershipView.as_view(),
+        name="reader-revoke-membership",
+    ),
+    path(
+        "readers/<int:reader_id>/ban/",
+        StudioReaderBanView.as_view(),
+        name="reader-ban",
+    ),
+    path(
+        "readers/<int:reader_id>/unban/",
+        StudioReaderUnbanView.as_view(),
+        name="reader-unban",
     ),
     path(
         "readers/<int:reader_id>/entitlements/",

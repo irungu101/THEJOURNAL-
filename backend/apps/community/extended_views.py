@@ -200,16 +200,23 @@ class CommunityChannelManageView(APIView):
     def _require_owner(self, request):
         return is_community_owner(request.user)
 
-    def get(self, request):
+    def get(self, request, channel_id=None):
         if not self._require_owner(request):
             return Response({"detail": "Owner access required."}, status=403)
+        if channel_id is not None:
+            channel = CommunityChannel.objects.filter(pk=channel_id).exclude(kind=CommunityChannel.Kind.DIRECT).first()
+            if channel is None:
+                return Response({"detail": "Channel not found."}, status=404)
+            return Response(channel_payload(channel))
         ensure_channels()
         channels = CommunityChannel.objects.exclude(kind=CommunityChannel.Kind.DIRECT).order_by("display_order", "name")
         return Response({"results": [channel_payload(channel) for channel in channels]})
 
-    def post(self, request):
+    def post(self, request, channel_id=None):
         if not self._require_owner(request):
             return Response({"detail": "Owner access required."}, status=403)
+        if channel_id is not None:
+            return Response({"detail": "Channel details are edited with PATCH."}, status=405)
         name = str(request.data.get("name", "")).strip()
         if not name:
             return Response({"detail": "Channel name is required."}, status=400)

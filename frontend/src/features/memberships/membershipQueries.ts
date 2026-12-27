@@ -12,6 +12,7 @@ import type {
   MembershipPaymentVerification,
   TransactionFilters,
   ReaderArticlePurchase,
+  StudioPaymentReconcileAllResult,
   StudioPaymentReverifyResult,
   CreatorPaymentTransaction,
 } from './membershipTypes'
@@ -180,6 +181,20 @@ export function useReverifyStudioPayment() {
   const queryClient = useQueryClient()
   return useMutation<StudioPaymentReverifyResult, Error, number>({
     mutationFn: (id) => membershipApi.reverifyStudioPayment(id),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['studio', 'payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator'] }),
+        queryClient.invalidateQueries({ queryKey: ['studio', 'finance'] }),
+      ])
+    },
+  })
+}
+
+export function useReconcileAllStudioPayments() {
+  const queryClient = useQueryClient()
+  return useMutation<StudioPaymentReconcileAllResult, Error, void>({
+    mutationFn: () => membershipApi.reconcileAllStudioPayments(),
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['studio', 'payments'] }),

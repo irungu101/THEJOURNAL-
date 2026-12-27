@@ -183,10 +183,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     })
   }, [applyUser, runAuthMutation])
 
-  const chooseUsername = useCallback(async (username: string) => {
+  const chooseUsername = useCallback(async (username: string, termsAccepted?: boolean) => {
     requestVersionRef.current += 1
     await runAuthMutation(async () => {
-      const profile = await authApi.chooseUsername(username)
+      const profile = await authApi.chooseUsername(username, termsAccepted)
       if (!isMountedRef.current) return
       applyUser(profile, true)
       lastSessionCheckRef.current = Date.now()

@@ -10,6 +10,7 @@ import { usePublicMembershipPlans } from '../../memberships/membershipQueries'
 import { useInitializeArticlePurchase } from '../articleQueries'
 import * as checkoutNavigation from '../../memberships/paystackCheckout'
 import { rewardsApi } from '../../rewards/rewardsApi'
+import Money from '../../../components/common/Money'
 
 interface ArticleAccessPanelProps {
   articleId: number
@@ -23,6 +24,7 @@ interface ArticleAccessPanelProps {
 function ArticleAccessPanel({
   articleId,
   price,
+  currency,
   accessDurationDays,
   requiredMembershipPlan,
 }: ArticleAccessPanelProps) {
@@ -121,6 +123,11 @@ function ArticleAccessPanel({
       <span className="eyebrow">{planLabel}</span>
       <h2 id="article-access-title">Unlock this story</h2>
       <p>Buy this story on its own, or get all-access to every paid story.</p>
+      {price && Number(price) > 0 && (
+        <p className="article-paywall-price">
+          Story price: <Money amount={price} currency={currency} />
+        </p>
+      )}
       <div className="article-paywall-actions">
         {user?.role === 'READER' && creditBalance > 0 && (
           <button

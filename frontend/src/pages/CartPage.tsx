@@ -4,7 +4,7 @@ import { useAuth } from '../features/auth/useAuth'
 import { useCart } from '../features/cart/CartContext'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { formatKes } from '../lib/money'
+import Money from '../components/common/Money'
 import './ShopPages.css'
 
 function CartPage() {
@@ -15,7 +15,7 @@ function CartPage() {
 
   if (!shopEnabled) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty">
           <h1>The shop is paused.</h1>
           <p>Check back soon. Your cart is saved on this device.</p>
@@ -23,12 +23,12 @@ function CartPage() {
             Return home
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="shop-page">
+    <div className="shop-page">
       <header className="shop-page-header">
         <span className="eyebrow">Shop</span>
         <h1>Your cart</h1>
@@ -64,7 +64,9 @@ function CartPage() {
                     )}
                   </h2>
                   {item.variantName && <p className="cart-row-variant">{item.variantName}</p>}
-                  <p className="cart-row-price">{formatKes(item.price)} each</p>
+                  <p className="cart-row-price">
+                    <Money amount={item.price} /> each
+                  </p>
                   {typeof item.stock === 'number' && item.stock > 0 && item.stock < 4 && (
                     <p className="cart-row-warning">Only {item.stock} left</p>
                   )}
@@ -103,7 +105,7 @@ function CartPage() {
                     </button>
                   </div>
                   <strong className="cart-row-total">
-                    {formatKes(item.price * item.quantity)}
+                    <Money amount={item.price * item.quantity} />
                   </strong>
                   <button
                     aria-label={`Remove ${item.name}`}
@@ -122,7 +124,9 @@ function CartPage() {
             <h2>Order summary</h2>
             <p className="cart-summary-line">
               <span>Subtotal</span>
-              <strong>{formatKes(subtotal)}</strong>
+              <strong>
+                <Money amount={subtotal} />
+              </strong>
             </p>
             <p className="cart-summary-note">
               Delivery, if available, is added at checkout.
@@ -150,7 +154,7 @@ function CartPage() {
           </aside>
         </div>
       )}
-    </main>
+    </div>
   )
 }
 

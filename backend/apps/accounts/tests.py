@@ -50,6 +50,7 @@ class ReaderAuthenticationTests(TestCase):
             "email": "reader@example.com",
             "password": "A-secure-reader-password-482!",
             "password_confirmation": "A-secure-reader-password-482!",
+            "terms_accepted": True,
         }
         data.update(overrides)
         return data

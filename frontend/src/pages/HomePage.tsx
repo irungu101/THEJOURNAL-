@@ -12,7 +12,7 @@ import FeaturedArticle from '../components/common/FeaturedArticle'
 import { AuthContext } from '../features/auth/auth-context'
 import { useArticles } from '../features/articles/articleQueries'
 import { toArticleCardData } from '../features/articles/articleUtils'
-import { formatWholePrice } from '../features/articles/access'
+import Money from '../components/common/Money'
 import { usePublicEvents } from '../features/events/eventQueries'
 import { usePublicMembershipPlans } from '../features/memberships/membershipQueries'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
@@ -225,7 +225,7 @@ function HomePage() {
                 <p className="landing-price-teaser">
                   From{' '}
                   <strong>
-                    {formatWholePrice(cheapestPlan.price, cheapestPlan.currency)}
+                    <Money amount={cheapestPlan.price} currency={cheapestPlan.currency} />
                   </strong>{' '}
                   for {cheapestPlan.durationDays ?? 30} days
                 </p>

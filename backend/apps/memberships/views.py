@@ -55,7 +55,15 @@ class PublicMembershipPlanDetailView(RetrieveAPIView):
         return MembershipPlan.objects.filter(is_active=True)
 
 
-class ReaderMembershipListView(ListAPIView):
+class ReaderLazyReconcileMixin:
+    def list(self, request, *args, **kwargs):
+        from .studio_views import lazy_reconcile_reader_payments
+
+        lazy_reconcile_reader_payments(request.user)
+        return super().list(request, *args, **kwargs)
+
+
+class ReaderMembershipListView(ReaderLazyReconcileMixin, ListAPIView):
     serializer_class = MembershipSerializer
     permission_classes = (IsAuthenticatedReader,)
     pagination_class = StandardResultsSetPagination
@@ -64,7 +72,7 @@ class ReaderMembershipListView(ListAPIView):
         return Membership.objects.filter(reader=self.request.user).select_related("plan")
 
 
-class ReaderArticlePurchaseListView(ListAPIView):
+class ReaderArticlePurchaseListView(ReaderLazyReconcileMixin, ListAPIView):
     serializer_class = ArticlePurchaseSerializer
     permission_classes = (IsAuthenticatedReader,)
     pagination_class = StandardResultsSetPagination
@@ -73,7 +81,7 @@ class ReaderArticlePurchaseListView(ListAPIView):
         return ArticlePurchase.objects.filter(reader=self.request.user).select_related("article")
 
 
-class ReaderPaymentTransactionListView(ListAPIView):
+class ReaderPaymentTransactionListView(ReaderLazyReconcileMixin, ListAPIView):
     serializer_class = ReaderPaymentTransactionSerializer
     permission_classes = (IsAuthenticatedReader,)
     pagination_class = StandardResultsSetPagination
@@ -86,7 +94,7 @@ class ReaderPaymentTransactionListView(ListAPIView):
         )
 
 
-class ReaderEntitlementListView(ListAPIView):
+class ReaderEntitlementListView(ReaderLazyReconcileMixin, ListAPIView):
     serializer_class = EntitlementSerializer
     permission_classes = (IsAuthenticatedReader,)
     pagination_class = StandardResultsSetPagination

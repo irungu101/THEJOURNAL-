@@ -20,6 +20,7 @@ import type { PublicShopSettings } from '../features/cart/shopApi'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { formatKes } from '../lib/money'
+import Money from '../components/common/Money'
 import './ShopPages.css'
 
 type Fulfilment = 'COLLECTION' | 'DELIVERY'
@@ -181,7 +182,7 @@ function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty">
           <h1>Your cart is empty.</h1>
           <p>Add something from the shop before checking out.</p>
@@ -189,7 +190,7 @@ function CheckoutPage() {
             Visit the shop
           </button>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -199,7 +200,7 @@ function CheckoutPage() {
       : `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`
 
   return (
-    <main className="shop-page checkout-page">
+    <div className="shop-page checkout-page">
       <header className="shop-page-header">
         <span className="eyebrow">Shop checkout</span>
         <h1>Checkout</h1>
@@ -414,6 +415,9 @@ function CheckoutPage() {
               {error}
             </p>
           )}
+          <p className="checkout-currency-note">
+            You will be charged in Kenyan shillings. The USD amount is an estimate.
+          </p>
           <ActionBar>
             <Button
               disabled={submitting}
@@ -435,21 +439,27 @@ function CheckoutPage() {
                   {item.quantity} × {item.name}
                   {item.variantName ? ` (${item.variantName})` : ''}
                 </span>
-                <strong>{formatKes(item.price * item.quantity)}</strong>
+                <strong>
+                  <Money amount={item.price * item.quantity} />
+                </strong>
               </li>
             ))}
           </ul>
           <p className="cart-summary-line">
             <span>Subtotal</span>
-            <strong>{formatKes(subtotal)}</strong>
+            <strong>
+              <Money amount={subtotal} />
+            </strong>
           </p>
           <p className="cart-summary-line">
             <span>Delivery</span>
-            <strong>{deliveryFee > 0 ? formatKes(deliveryFee) : 'Free'}</strong>
+            <strong>{deliveryFee > 0 ? <Money amount={deliveryFee} /> : 'Free'}</strong>
           </p>
           <p className="cart-summary-line cart-summary-total">
             <span>Total</span>
-            <strong>{formatKes(total)}</strong>
+            <strong>
+              <Money amount={total} />
+            </strong>
           </p>
           {settings?.collection_hours && method === 'COLLECTION' && pickupPoints.length === 0 && (
             <p className="cart-summary-note">
@@ -466,7 +476,7 @@ function CheckoutPage() {
           )}
         </aside>
       </div>
-    </main>
+    </div>
   )
 }
 

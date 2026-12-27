@@ -8,8 +8,10 @@ import { ApiError } from '../features/auth/apiClient'
 import { requestPasswordReset } from '../features/auth/authApi'
 import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail } from '../features/auth/validation'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 function ForgotPasswordPage() {
+  usePageMeta('Reset your password — The Journal', 'Request a password reset link for your Journal account.')
   const [searchParams] = useSearchParams()
   const returnTo = getSafeReturnPath(searchParams.get('next'))
   const [email, setEmail] = useState('')

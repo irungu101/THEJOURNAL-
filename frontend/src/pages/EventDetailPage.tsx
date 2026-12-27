@@ -13,6 +13,7 @@ import {
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { formatMoney } from '../lib/money'
+import Money from '../components/common/Money'
 import './StudioEvents.css'
 
 function formatEventDate(value: string | null) {
@@ -56,11 +57,11 @@ function EventDetailPage() {
 
   if (eventQuery.isLoading) {
     return (
-      <main className="public-event-detail">
+      <div className="public-event-detail">
         <p className="public-events-state" role="status">
           Loading event…
         </p>
-      </main>
+      </div>
     )
   }
 
@@ -68,7 +69,7 @@ function EventDetailPage() {
     const notFound =
       eventQuery.error instanceof ApiError && eventQuery.error.status === 404
     return (
-      <main className="public-event-detail">
+      <div className="public-event-detail">
         <div className="public-events-state" role="alert">
           <h1>{notFound ? 'Event not found' : 'Event unavailable'}</h1>
           <p>
@@ -80,7 +81,7 @@ function EventDetailPage() {
             <ArrowLeft aria-hidden="true" size={14} /> Back to events
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -180,7 +181,7 @@ function EventDetailPage() {
   }
 
   return (
-    <main className="public-event-detail">
+    <div className="public-event-detail">
       <Link className="text-link" to="/events">
         <ArrowLeft aria-hidden="true" size={14} /> All events
       </Link>
@@ -249,9 +250,11 @@ function EventDetailPage() {
                   )}
                 </span>
                 <span>
-                  {Number(ticket.price) === 0
-                    ? 'Free'
-                    : formatPrice(ticket.price, ticket.currency)}{' '}
+                  {Number(ticket.price) === 0 ? (
+                    'Free'
+                  ) : (
+                    <Money amount={ticket.price} currency={ticket.currency} />
+                  )}{' '}
                   · {remaining(ticket) > 0 ? `${remaining(ticket)} available` : 'Sold out'}
                 </span>
               </li>
@@ -334,15 +337,17 @@ function EventDetailPage() {
               <p className="public-event-meta">
                 Total due now:{' '}
                 <strong>
-                  {Number(selectedTicket.price) === 0
-                    ? 'Free'
-                    : formatPrice(
-                        (
-                          Number(selectedTicket.price) *
-                          (Number(quantity) || 1)
-                        ).toFixed(2),
-                        selectedTicket.currency,
-                      )}
+                  {Number(selectedTicket.price) === 0 ? (
+                    'Free'
+                  ) : (
+                    <Money
+                      amount={(
+                        Number(selectedTicket.price) *
+                        (Number(quantity) || 1)
+                      ).toFixed(2)}
+                      currency={selectedTicket.currency}
+                    />
+                  )}
                 </strong>
               </p>
             )}
@@ -376,7 +381,7 @@ function EventDetailPage() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   )
 }
 

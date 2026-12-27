@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
+from apps.core.security.sanitize import SafeCsvWriter
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -525,7 +526,7 @@ class StudioFinanceTransactionsView(APIView):
 
             response = HttpResponse(content_type="text/csv")
             response["Content-Disposition"] = 'attachment; filename="transactions.csv"'
-            writer = csv.writer(response)
+            writer = SafeCsvWriter(csv.writer(response))
             writer.writerow(["Reference", "Type", "Description", "Customer", "Amount", "Currency", "Status", "Created at (Nairobi)"])
             for row in rows:
                 writer.writerow(

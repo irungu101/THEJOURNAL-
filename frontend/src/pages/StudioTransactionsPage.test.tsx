@@ -67,6 +67,17 @@ vi.mock('../features/memberships/membershipQueries', () => ({
   useResolveStudioPayment: () => ({
     mutateAsync: mocks.resolve,
   }),
+  useReconcileAllStudioPayments: () => ({
+    mutateAsync: vi.fn().mockResolvedValue({
+      checked: 2,
+      completed: 1,
+      stillPending: 1,
+      failed: 0,
+      unavailable: 0,
+      summary: '2 checked, 1 completed, 1 still pending: verify_not_success',
+      unresolvedReasons: [],
+    }),
+  }),
 }))
 
 function renderPage() {

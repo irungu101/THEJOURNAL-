@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 interface PlaceholderPageProps {
   eyebrow: string
@@ -16,6 +17,7 @@ function PlaceholderPage({
   actionLabel,
   actionTo,
 }: PlaceholderPageProps) {
+  usePageMeta(`${title} — The Journal`, description)
   return (
     <section className="placeholder-content">
       <div>

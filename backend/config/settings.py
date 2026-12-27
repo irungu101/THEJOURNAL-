@@ -110,6 +110,7 @@ EMAIL_BACKEND = os.getenv(
 )
 EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_TIMEOUT = 10
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = get_bool_setting("EMAIL_USE_TLS", True)
@@ -219,12 +220,15 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.DeliverySecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.BanEnforcementMiddleware",
+    "apps.accounts.middleware.MfaEnforcementMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -257,6 +261,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
@@ -286,6 +291,7 @@ REST_FRAMEWORK = {
         "newsletter_action": "10/hour",
         "payment_initialize": "30/hour",
         "studio_payment_reverify": "60/hour",
+        "public_verify": "60/min",
     },
 }
 
@@ -347,23 +353,95 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_ROOT = FRONTEND_DIST_DIR
 WHITENOISE_INDEX_FILE = False
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+AUTH_PROGRESSIVE_DELAY_BASE = float(os.getenv("AUTH_PROGRESSIVE_DELAY_BASE", "0.25"))
 SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 X_FRAME_OPTIONS = "DENY"
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "3600"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+
+# CSP starts as report-only so nothing breaks. Set CSP_ENFORCE=true later.
+CSP_ENFORCE = get_bool_setting("CSP_ENFORCE", False)
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        (
+            "script-src 'self' 'unsafe-inline' https://js.paystack.co "
+            "https://checkout.paystack.com https://accounts.google.com "
+            "https://apis.google.com https://www.qaladesk.com "
+            "https://*.qaladesk.com"
+        ),
+        (
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        "font-src 'self' data: https://fonts.gstatic.com",
+        (
+            "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        (
+            "connect-src 'self' https://api.paystack.co https://accounts.google.com "
+            "https://oauth2.googleapis.com https://*.supabase.co https://*.supabase.in "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        (
+            "frame-src 'self' https://checkout.paystack.com https://accounts.google.com "
+            "https://www.qaladesk.com https://*.qaladesk.com"
+        ),
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        (
+            "form-action 'self' https://checkout.paystack.com "
+            "https://accounts.google.com"
+        ),
+        "object-src 'none'",
+        "worker-src 'self' blob:",
+    ]
+)
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "3600"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
-    SECURE_HSTS_PRELOAD = False
     SECURE_SSL_REDIRECT = get_bool_setting("SECURE_SSL_REDIRECT", True)
     SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
 
 REWARD_REDEEM_PER_HOUR = 10
+
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "redact_secrets": {"()": "apps.core.logging_filters.RedactSecretsFilter"},
+    },
+    "formatters": {
+        "simple": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "filters": ["redact_secrets"],
+            "formatter": "simple",
+        },
+    },
+    "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO").upper()},
+}

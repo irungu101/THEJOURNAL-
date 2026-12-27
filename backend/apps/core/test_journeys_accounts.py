@@ -40,6 +40,7 @@ class AccountJourneyTests(TestCase):
             "email": "journey@example.com",
             "password": "Reader-password-123!",
             "password_confirmation": "Reader-password-123!",
+            "terms_accepted": True,
         }
         payload.update(overrides)
         return (client or self.client).post(
@@ -189,10 +190,12 @@ class AccountJourneyTests(TestCase):
     def test_login_and_reset_rate_limits(self):
         self.register()
         self.client.post(reverse("accounts:logout"))
-        for _ in range(10):
-            self.assertEqual(
-                self.login(password="Wrong-password-999!").status_code, 400
-            )
+        for index in range(10):
+            status_code = self.login(password="Wrong-password-999!").status_code
+            if index < 7:
+                self.assertEqual(status_code, 400)
+            else:
+                self.assertEqual(status_code, 429)
         limited = self.login()
         self.assertEqual(limited.status_code, 429)
 
@@ -222,6 +225,7 @@ class AccountJourneyTests(TestCase):
                 "email": "journey@example.com",
                 "password": "Reader-password-123!",
                 "password_confirmation": "Reader-password-123!",
+                "terms_accepted": True,
             },
             content_type="application/json",
             **https,

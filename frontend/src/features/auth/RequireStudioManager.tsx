@@ -8,20 +8,20 @@ function RequireStudioManager() {
 
   if (isLoading && !user) {
     return (
-      <main className="studio-auth-status" role="status">
+      <div className="studio-auth-status" role="status">
         Checking your Studio access…
-      </main>
+      </div>
     )
   }
 
   if (!user && authError) {
     return (
-      <main className="studio-auth-status" role="status">
+      <div className="studio-auth-status" role="status">
         <p>{authError}</p>
         <button onClick={() => void retrySession()} type="button">
           Try again
         </button>
-      </main>
+      </div>
     )
   }
 

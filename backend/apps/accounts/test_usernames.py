@@ -48,6 +48,7 @@ class UsernameRulesTests(TestCase):
                 "email": "second@example.com",
                 "password": "Second-password-123!",
                 "password_confirmation": "Second-password-123!",
+                "terms_accepted": True,
             },
             content_type="application/json",
         )
@@ -91,7 +92,7 @@ class UsernameRulesTests(TestCase):
         self.client.force_login(old_user)
         confirmed = self.client.post(
             "/api/v1/auth/username/",
-            {"username": "old_confirmed"},
+            {"username": "old_confirmed", "terms_accepted": True},
             content_type="application/json",
         )
         self.assertEqual(confirmed.status_code, 200, confirmed.content)

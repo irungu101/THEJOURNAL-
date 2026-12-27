@@ -105,6 +105,33 @@ class SitemapView(View):
         return HttpResponse("\n".join(lines), content_type="application/xml")
 
 
+class SecurityTxtView(View):
+    def get(self, request):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.core.models import SiteSettings
+
+        site_settings = SiteSettings.load()
+        email = (
+            (site_settings.owner_notification_email or "").strip()
+            or (settings.DEFAULT_FROM_EMAIL or "").strip()
+            or "security@example.com"
+        )
+        expires = (timezone.now() + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body = "\n".join(
+            [
+                f"Contact: mailto:{email}",
+                "Preferred-Languages: en",
+                "Canonical: " + settings.FRONTEND_URL.rstrip("/") + "/.well-known/security.txt",
+                f"Expires: {expires}",
+                "",
+            ]
+        )
+        response = HttpResponse(body, content_type="text/plain; charset=utf-8")
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
+
+
 class RobotsTxtView(View):
     def get(self, request):
         base = settings.FRONTEND_URL.rstrip("/")

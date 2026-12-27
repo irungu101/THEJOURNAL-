@@ -311,9 +311,12 @@ class CommercePaymentTests(TestCase):
                 {"reference": payment.internal_reference},
                 user=self.reader,
             )
-        self.assertEqual(currency_mismatch.status_code, 202)
+        self.assertEqual(currency_mismatch.status_code, 502)
+        self.assertEqual(currency_mismatch.json()["status"], "verification_mismatch")
         payment.refresh_from_db()
         self.assertEqual(payment.status, PaymentTransaction.Status.MISMATCH)
+        self.assertEqual(payment.verify_reason_code, "currency_mismatch")
+        self.assertGreaterEqual(payment.verify_attempts, 2)
         order.refresh_from_db()
         self.assertEqual(order.status, ProductOrder.Status.PENDING)
         self.assertEqual(Entitlement.objects.filter(kind=Entitlement.Kind.PRODUCT).count(), 0)

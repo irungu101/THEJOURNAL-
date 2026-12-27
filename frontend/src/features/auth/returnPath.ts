@@ -8,15 +8,20 @@ export function getSafeReturnPath(
     !candidate ||
     !candidate.startsWith('/') ||
     candidate.startsWith('//') ||
-    candidate.includes('\\')
+    candidate.includes('\\') ||
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u001f\u007f]/.test(candidate)
   ) {
     return null
   }
 
   try {
     const url = new URL(candidate, INTERNAL_BASE)
+    const path = url.pathname.toLowerCase()
     if (
       url.origin !== INTERNAL_BASE ||
+      path.startsWith('/javascript:') ||
+      path.startsWith('/data:') ||
       ['/login', '/register', '/forgot-password'].includes(url.pathname)
     ) {
       return null

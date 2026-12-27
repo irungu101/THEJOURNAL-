@@ -20,6 +20,7 @@ import { membershipApi } from '../../features/memberships/membershipApi'
 import { useCart } from '../../features/cart/CartContext'
 import { NotificationBell } from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
+import CurrencySwitcher from './CurrencySwitcher'
 import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
@@ -277,6 +278,7 @@ function SiteHeader() {
         </nav>
 
         <div className="header-actions">
+          <CurrencySwitcher className="header-currency" />
           <ThemeToggle className="header-theme-toggle" />
           <NotificationBell />
           {siteSettings.shopEnabled && isShopRoute && (
@@ -504,7 +506,10 @@ function SiteHeader() {
             {item.label}
           </NavLink>
         ))}
-        <ThemeToggle className="mobile-nav-theme-toggle" showLabel />
+        <div className="mobile-nav-settings">
+          <ThemeToggle className="mobile-nav-theme-toggle" showLabel />
+          <CurrencySwitcher className="mobile-nav-currency" showLabel />
+        </div>
         {isLoading || (!user && authError) ? (
           <span aria-hidden="true" className="mobile-nav-placeholder" />
         ) : user ? (

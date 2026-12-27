@@ -113,6 +113,10 @@ export interface CreatorPaymentTransaction {
   internalReference: string
   externalReference: string | null
   mismatchReason: PaymentMismatchReason | null
+  verifyReasonCode?: string
+  verifyMessage?: string
+  lastVerifyAt?: string | null
+  verifyAttempts?: number
   confirmedAt: string | null
   refundedAt: string | null
   createdAt: string
@@ -242,4 +246,14 @@ export type StudioReverifyOutcome =
 export interface StudioPaymentReverifyResult {
   outcome: StudioReverifyOutcome
   payment: CreatorPaymentTransaction
+}
+
+export interface StudioPaymentReconcileAllResult {
+  checked: number
+  completed: number
+  stillPending: number
+  failed: number
+  unavailable: number
+  summary: string
+  unresolvedReasons: Array<{ reference: string; reasonCode: string }>
 }

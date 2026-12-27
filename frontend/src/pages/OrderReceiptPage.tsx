@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Printer } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -7,7 +7,9 @@ import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings, ShopOrder } from '../features/cart/shopApi'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { formatKes } from '../lib/money'
+import Money from '../components/common/Money'
 import './ShopPages.css'
+import './VerificationPages.css'
 
 function formatDate(value: string | null) {
   if (!value) return '—'
@@ -79,15 +81,15 @@ function OrderReceiptPage() {
 
   if (loading) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <p role="status">Loading your order receipt…</p>
-      </main>
+      </div>
     )
   }
 
   if (error || !order) {
     return (
-      <main className="shop-page">
+      <div className="shop-page">
         <div className="shop-empty" role="alert">
           <h1>Order unavailable</h1>
           <p>{error || 'Order not found.'}</p>
@@ -95,7 +97,7 @@ function OrderReceiptPage() {
             Back to my orders
           </Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -106,7 +108,7 @@ function OrderReceiptPage() {
   const paid = order.status !== 'PENDING' && order.status !== 'CANCELLED'
 
   return (
-    <main className="shop-page receipt-page">
+    <div className="shop-page receipt-page">
       <Link className="receipt-back" to="/account?tab=orders">
         <ArrowLeft size={15} aria-hidden="true" /> My orders
       </Link>
@@ -157,24 +159,32 @@ function OrderReceiptPage() {
                 {item.quantity} × {item.product_name}
                 {item.variant_name ? ` (${item.variant_name})` : ''}
               </span>
-              <strong>{formatKes(item.line_total)}</strong>
+              <strong>
+                <Money amount={item.line_total} />
+              </strong>
             </li>
           ))}
         </ul>
         <dl className="receipt-totals">
           <div>
             <dt>Subtotal</dt>
-            <dd>{formatKes(order.subtotal)}</dd>
+            <dd>
+              <Money amount={order.subtotal} />
+            </dd>
           </div>
           {Number(order.delivery_fee) > 0 && (
             <div>
               <dt>Delivery</dt>
-              <dd>{formatKes(order.delivery_fee)}</dd>
+              <dd>
+                <Money amount={order.delivery_fee} />
+              </dd>
             </div>
           )}
           <div className="receipt-total">
             <dt>Total</dt>
-            <dd>{formatKes(order.total)}</dd>
+            <dd>
+              <Money amount={order.total} />
+            </dd>
           </div>
           <div>
             <dt>Payment reference</dt>
@@ -198,6 +208,21 @@ function OrderReceiptPage() {
             <p className="receipt-code-label">Collection code</p>
           )}
           {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
+          {order.collection_code && paid && (
+            <div className="receipt-qr-block">
+              <img
+                alt="QR code for collection code"
+                className="qr-image"
+                height={200}
+                src={
+                  order.collection_qr_url ||
+                  `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
+                }
+                width={200}
+              />
+              <span className="receipt-code-label">Scan at pickup</span>
+            </div>
+          )}
           <p>Show this code or your order number at pickup.</p>
           <p>
             <strong>Pickup point:</strong> {order.pickup_point_name || 'Pickup point'}
@@ -250,6 +275,17 @@ function OrderReceiptPage() {
         <button className="button button-outline" onClick={() => window.print()} type="button">
           <Printer size={15} aria-hidden="true" /> Print receipt
         </button>
+        {(order.payment_reference || order.order_number) && (
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/receipts/${encodeURIComponent(
+              order.payment_reference || order.order_number,
+            )}/pdf/`}
+          >
+            <Download size={15} aria-hidden="true" /> Download receipt (PDF)
+          </a>
+        )}
         <button
           className="button button-primary"
           disabled={resending}
@@ -264,7 +300,7 @@ function OrderReceiptPage() {
           {resendMessage}
         </p>
       )}
-    </main>
+    </div>
   )
 }
 

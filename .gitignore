@@ -28,3 +28,16 @@ dist/
 .freebuff/
 .vscode/
 
+# Secrets and local data dumps (never commit)
+*.pem
+*.key
+*.sql
+*.dump
+*.bak
+backend/db.sqlite3*
+backend/media/
+media/
+reports/
+screenshots/
+coverage/
+htmlcov/

@@ -1,4 +1,5 @@
 import csv
+from apps.core.security.sanitize import SafeCsvWriter
 import logging
 import smtplib
 
@@ -108,7 +109,7 @@ class StudioNewsletterSubscriberExportView(APIView):
         response["Content-Disposition"] = (
             'attachment; filename="newsletter-subscribers.csv"'
         )
-        writer = csv.writer(response)
+        writer = SafeCsvWriter(csv.writer(response))
         writer.writerow(
             ("email", "status", "requested_at", "confirmed_at", "unsubscribed_at")
         )

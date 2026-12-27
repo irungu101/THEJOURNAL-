@@ -33,7 +33,7 @@ export interface AuthApi {
   register(details: RegistrationDetails): Promise<ReaderProfile>
   logout(): Promise<void>
   getCurrentUser(): Promise<ReaderProfile | null>
-  chooseUsername(username: string): Promise<ReaderProfile>
+  chooseUsername(username: string, termsAccepted?: boolean): Promise<ReaderProfile>
 }
 
 export interface AuthContextValue {
@@ -42,7 +42,7 @@ export interface AuthContextValue {
   authError: string | null
   login: (credentials: LoginCredentials) => Promise<void>
   register: (details: RegistrationDetails) => Promise<void>
-  chooseUsername?: (username: string) => Promise<void>
+  chooseUsername?: (username: string, termsAccepted?: boolean) => Promise<void>
   logout: (onSuccess?: () => void) => Promise<void>
   retrySession: () => Promise<void>
 }

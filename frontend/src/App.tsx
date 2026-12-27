@@ -10,6 +10,7 @@ import StudioLayout from './layouts/StudioLayout'
 import { AuthProvider } from './features/auth/AuthContext'
 import RequireAuth from './features/auth/RequireAuth'
 import { RequireUsername } from './features/auth/RequireUsername'
+import TwoFactorGate from './features/auth/TwoFactorGate'
 import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -21,6 +22,8 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const StudioRewardsPage = lazy(() => import('./pages/StudioRewardsPage'))
 const TicketPage = lazy(() => import('./pages/TicketPage'))
 const StudioEventCheckInPage = lazy(() => import('./pages/StudioEventCheckInPage'))
+const StudioScanPage = lazy(() => import('./pages/StudioScanPage'))
+const VerifyPage = lazy(() => import('./pages/VerifyPage'))
 const AccountActionPage = lazy(() => import('./pages/AccountActionPage'))
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'))
 const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturnPage'))
@@ -97,6 +100,7 @@ function App() {
         <RouteScrollManager />
         <WakingNotice />
         <AuthProvider>
+          <TwoFactorGate>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route element={<RequireStudioManager />}>
@@ -113,6 +117,7 @@ function App() {
                   <Route element={<StudioCommunityPage />} path="community" />
                   <Route element={<StudioRewardsPage />} path="rewards" />
                   <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />
+                  <Route element={<StudioScanPage />} path="scan" />
                   <Route element={<DemoChecklistPage />} path="demo" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
                   <Route element={<StudioEventsPage />} path="events" />
@@ -149,6 +154,7 @@ function App() {
                 <Route path="/login" element={<ReaderAuthPage mode="login" />} />
                 <Route path="/register" element={<ReaderAuthPage mode="register" />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/verify/:code" element={<VerifyPage />} />
                 <Route
                   path="/newsletter/confirm"
                   element={<NewsletterActionPage action="confirm" />}
@@ -202,6 +208,7 @@ function App() {
               </Route>
             </Routes>
           </Suspense>
+          </TwoFactorGate>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

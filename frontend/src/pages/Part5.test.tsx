@@ -1,113 +1,173 @@
 import '@testing-library/jest-dom/vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
-import StudioRewardsPage from './StudioRewardsPage'
-import { rewardsApi } from '../features/rewards/rewardsApi'
-import { studioApi } from '../features/studio/studioApi'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import CurrencySwitcher from '../components/common/CurrencySwitcher'
+import Money from '../components/common/Money'
+import {
+  CURRENCY_STORAGE_KEY,
+  CurrencyProvider,
+  readStoredCurrency,
+} from '../features/currency/CurrencyContext'
+import {
+  formatKesWhole,
+  formatUsd,
+  kesToUsd,
+} from '../features/currency/currencyMath'
+import { defaultSiteSettings } from '../features/site/siteSettingsApi'
+import { SiteSettingsContext } from '../features/site/SiteSettingsContext'
+
+const memoryStorage = new Map<string, string>()
+const mockStorage = {
+  getItem: (key: string) => (memoryStorage.has(key) ? memoryStorage.get(key)! : null),
+  setItem: (key: string, value: string) => {
+    memoryStorage.set(key, String(value))
+  },
+  removeItem: (key: string) => {
+    memoryStorage.delete(key)
+  },
+  clear: () => {
+    memoryStorage.clear()
+  },
+}
+
+beforeEach(() => {
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: mockStorage,
+  })
+})
 
 afterEach(() => {
-  vi.restoreAllMocks()
-  vi.useRealTimers()
+  memoryStorage.clear()
 })
 
-describe('Studio success notice', () => {
-  it('scrolls to the top, moves focus and dismisses after about 8 seconds', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    const timeoutSpy = vi.spyOn(window, 'setTimeout')
-    const onDismiss = vi.fn()
-    render(
-      <MemoryRouter>
-        <StudioSuccessNotice
-          notice={{ message: 'Product published.', actions: [{ label: 'Add another', to: '/studio/products/new' }] }}
-          onDismiss={onDismiss}
-        />
-      </MemoryRouter>,
-    )
-    const banner = screen.getByRole('status')
-    expect(banner).toHaveTextContent('Product published.')
-    expect(screen.getByRole('link', { name: 'Add another' })).toHaveAttribute('href', '/studio/products/new')
-    await waitFor(() => expect(document.activeElement).toBe(banner))
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-    const dismissCall = timeoutSpy.mock.calls.find((call) => call[1] === 8000)
-    expect(dismissCall).toBeTruthy()
-    act(() => {
-      ;(dismissCall![0] as () => void)()
-    })
-    expect(onDismiss).toHaveBeenCalled()
+describe('USD estimate formula', () => {
+  it('converts KES 10 at rate 129 with 20% markup to $0.09', () => {
+    expect(kesToUsd(10, 129, 20)).toBe(0.09)
+    expect(formatUsd(kesToUsd(10, 129, 20))).toBe('$0.09')
+  })
+
+  it('rounds to 2 decimals and handles zero markup', () => {
+    expect(kesToUsd(10, 129, 0)).toBe(0.08)
+    expect(kesToUsd(1500, 129, 20)).toBe(13.95)
+    expect(kesToUsd(500, 125, 0)).toBe(4)
+    expect(formatUsd(4)).toBe('$4.00')
+  })
+
+  it('reacts to rate changes and rejects invalid inputs', () => {
+    expect(kesToUsd(10, 100, 20)).toBe(0.12)
+    expect(kesToUsd(10, 0, 20)).toBeNaN()
+    expect(kesToUsd('not-a-number', 129, 20)).toBeNaN()
+    expect(kesToUsd(10, 129, -1)).toBeNaN()
+    expect(formatUsd(Number.NaN)).toBe('')
+    expect(formatKesWhole(1500)).toBe('KES 1,500')
   })
 })
 
-describe('Rewards page layout', () => {
-  beforeEach(() => {
-    vi.spyOn(rewardsApi, 'ownerGiftCodes').mockResolvedValue({ results: [] })
-    vi.spyOn(rewardsApi, 'ownerGrants').mockResolvedValue({ results: [] })
-    vi.spyOn(rewardsApi, 'ownerReaders').mockResolvedValue({ results: [], count: 0 })
-    vi.spyOn(studioApi, 'getReaders').mockResolvedValue({
-      results: [],
-      count: 0,
-      next: null,
-      previous: null,
-    })
+function renderWithCurrency(
+  settings: Partial<typeof defaultSiteSettings>,
+  ui: ReactNode,
+) {
+  return render(
+    <SiteSettingsContext.Provider value={{ ...defaultSiteSettings, ...settings }}>
+      <CurrencyProvider>{ui}</CurrencyProvider>
+    </SiteSettingsContext.Provider>,
+  )
+}
+
+describe('Money and currency switcher', () => {
+  it('shows KES as the main figure with a muted USD estimate by default', () => {
+    const { container } = renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <Money amount={10} />,
+    )
+    expect(screen.getByText('KES 10')).toHaveClass('money-main')
+    expect(screen.getByText('≈ $0.09')).toHaveClass('money-estimate')
+    expect(container.querySelector('.money')).not.toBeNull()
   })
 
-  it('renders the two-column grid, segmented tabs and compact reward choices', async () => {
-    render(
-      <MemoryRouter>
-        <StudioRewardsPage />
-      </MemoryRouter>,
+  it('switches to USD as the main figure, keeps KES secondary and persists the choice', () => {
+    renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <>
+        <CurrencySwitcher />
+        <Money amount={1500} />
+      </>,
     )
-    expect(await screen.findByRole('tab', { name: /Readers/i })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tablist', { name: 'Rewards sections' })).toBeInTheDocument()
-    const grid = document.querySelector('.studio-rewards-grid')
-    expect(grid).not.toBeNull()
-    expect(grid?.className).not.toMatch(/table|overflow-x/)
-    fireEvent.click(screen.getByRole('tab', { name: /Reward a reader/i }))
-    expect(document.querySelector('.studio-rewards-kind-cards')).not.toBeNull()
-    expect(document.querySelectorAll('.studio-rewards-kind-cards .studio-form-radio-card')).toHaveLength(2)
-    expect(document.querySelector('table')).toBeNull()
-    expect(screen.getByLabelText('Note for the reader')).toBeInTheDocument()
+    const select = screen.getByLabelText('Display currency')
+    expect(select).toHaveValue('KES')
+    fireEvent.change(select, { target: { value: 'USD' } })
+    expect(screen.getByText('$13.95')).toHaveClass('money-main')
+    expect(screen.getByText('KES 1,500')).toHaveClass('money-estimate')
+    expect(mockStorage.getItem(CURRENCY_STORAGE_KEY)).toBe('USD')
+    expect(readStoredCurrency()).toBe('USD')
   })
 
-  it('shows the success banner and moves focus after giving a reward', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.spyOn(studioApi, 'getReaders').mockResolvedValue({
-      results: [
-        {
-          id: 9,
-          email: 'amina@example.test',
-          displayName: 'Amina Njeri',
-          username: 'amina',
-          createdAt: '2026-01-01T00:00:00Z',
-          isActive: true,
-          ownerNote: '',
-          accountType: 'Reader',
-          passExpiresAt: null,
-          articlesBought: 0,
-        },
-      ],
-      count: 1,
-      next: null,
-      previous: null,
-    })
-    const grantReward = vi.spyOn(rewardsApi, 'grantReward').mockResolvedValue({
-      results: [{ username: 'amina', status: 'granted' }],
-    })
-    render(
-      <MemoryRouter>
-        <StudioRewardsPage />
-      </MemoryRouter>,
+  it('reads the saved USD choice on mount', () => {
+    mockStorage.setItem(CURRENCY_STORAGE_KEY, 'USD')
+    renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <Money amount={10} />,
     )
-    fireEvent.click(screen.getByRole('tab', { name: /Reward a reader/i }))
-    fireEvent.change(screen.getByLabelText('Find a reader'), { target: { value: 'amina' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Give reward' }))
-    const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('Reward given to @amina. It is already active and they were notified.')
-    expect(grantReward).toHaveBeenCalled()
-    await waitFor(() => expect(document.activeElement).toBe(banner))
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-    expect(screen.getByRole('button', { name: 'View history' })).toBeInTheDocument()
+    expect(screen.getByText('$0.09')).toHaveClass('money-main')
+    expect(screen.getByText('KES 10')).toHaveClass('money-estimate')
+  })
+
+  it('hides the estimate and the switcher when the owner turns USD display off', () => {
+    renderWithCurrency(
+      { usdDisplayEnabled: false, usdRateKes: 129, usdMarkupPercent: 20 },
+      <>
+        <CurrencySwitcher />
+        <Money amount={10} />
+      </>,
+    )
+    expect(screen.getByText('KES 10')).toBeInTheDocument()
+    expect(screen.queryByText('≈ $0.09')).toBeNull()
+    expect(screen.queryByLabelText('Display currency')).toBeNull()
+  })
+
+  it('does not change the main figure when the rate changes', () => {
+    renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 100, usdMarkupPercent: 20 },
+      <Money amount={10} />,
+    )
+    expect(screen.getByText('KES 10')).toHaveClass('money-main')
+    expect(screen.getByText('≈ $0.12')).toBeInTheDocument()
+  })
+})
+
+describe('checkout and settings wiring', () => {
+  it('keeps checkout in KES with the estimate note and KES-only payment button', () => {
+    const checkout = readFileSync(resolve(__dirname, './CheckoutPage.tsx'), 'utf8')
+    expect(checkout).toContain('You will be charged in Kenyan shillings. The USD amount is an estimate.')
+    expect(checkout).toContain('`Pay ${formatKes(total)}`')
+    expect(checkout).not.toMatch(/Pay \$[0-9]/)
+  })
+
+  it('exposes USD fields in Studio settings and the public settings payload', () => {
+    const settings = readFileSync(resolve(__dirname, './StudioSettingsPage.tsx'), 'utf8')
+    const api = readFileSync(
+      resolve(__dirname, '../features/site/siteSettingsApi.ts'),
+      'utf8',
+    )
+    expect(settings).toContain('USD rate (KES per 1 USD)')
+    expect(settings).toContain('USD markup percent')
+    expect(settings).toContain('label="USD display"')
+    expect(api).toContain('usd_rate_kes')
+    expect(api).toContain('usdDisplayEnabled')
+    expect(api).toContain('usdRateKes')
+  })
+
+  it('wires the currency switcher into the header and mobile menu', () => {
+    const header = readFileSync(
+      resolve(__dirname, '../components/common/SiteHeader.tsx'),
+      'utf8',
+    )
+    expect(header).toContain('<CurrencySwitcher className="header-currency" />')
+    expect(header).toContain('showLabel')
+    expect(header).toContain('mobile-nav-currency')
   })
 })

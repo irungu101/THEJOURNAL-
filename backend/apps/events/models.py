@@ -474,6 +474,13 @@ class IssuedTicket(models.Model):
     holder_name = models.CharField(max_length=150)
     created_at = models.DateTimeField(auto_now_add=True)
     checked_in_at = models.DateTimeField(null=True, blank=True)
+    checked_in_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="checked_in_tickets",
+    )
 
     class Meta:
         ordering = ("pk",)

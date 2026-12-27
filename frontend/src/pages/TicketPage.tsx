@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, MapPin, Printer, Send, Ticket } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Download, FileText, MapPin, Printer, Send, Ticket } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -6,6 +6,7 @@ import { ticketApi } from '../features/events/ticketApi'
 import type { ReaderTicket } from '../features/events/ticketApi'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './TicketPage.css'
+import './VerificationPages.css'
 
 function formatDate(value: string | null) {
   if (!value) return 'Date to be announced'
@@ -66,21 +67,21 @@ function TicketPage() {
 
   if (loading) {
     return (
-      <main className="ticket-page">
+      <div className="ticket-page">
         <p role="status">Loading your ticket…</p>
-      </main>
+      </div>
     )
   }
 
   if (error || !order) {
     return (
-      <main className="ticket-page">
+      <div className="ticket-page">
         <div className="ticket-empty" role="alert">
           <h1>Ticket unavailable</h1>
           <p>{error || 'Ticket not found.'}</p>
           <Link className="button button-outline" to="/account?tab=tickets">Back to my tickets</Link>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -89,7 +90,7 @@ function TicketPage() {
     : [order.eventVenue, order.eventLocation].filter(Boolean).join(', ') || 'Venue to be announced'
 
   return (
-    <main className="ticket-page">
+    <div className="ticket-page">
       <Link className="ticket-back" to="/account?tab=tickets">
         <ArrowLeft aria-hidden="true" size={15} /> My tickets
       </Link>
@@ -113,6 +114,13 @@ function TicketPage() {
               <span className="ticket-code-label">
                 Ticket {ticket.ticketIndex + 1} · {ticket.holderName}
               </span>
+              <img
+                alt={`QR code for ticket ${ticket.ticketIndex + 1}`}
+                className="qr-image"
+                height={240}
+                src={ticket.qrUrl || `/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`}
+                width={240}
+              />
               <strong className="ticket-code">{ticket.code}</strong>
               {ticket.checkedInAt && <span className="ticket-checked">Checked in</span>}
             </article>
@@ -126,6 +134,24 @@ function TicketPage() {
         <button className="button button-outline" onClick={() => window.print()} type="button">
           <Printer aria-hidden="true" size={15} /> Print ticket
         </button>
+        {order.tickets.length > 0 && (
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/tickets/${order.id}/pdf/`}
+          >
+            <Download aria-hidden="true" size={15} /> Download ticket (PDF)
+          </a>
+        )}
+        {order.status === 'SUCCESSFUL' && Number(order.amount) > 0 && (
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/receipts/${encodeURIComponent(order.transactionReference)}/pdf/`}
+          >
+            <FileText aria-hidden="true" size={15} /> Download receipt (PDF)
+          </a>
+        )}
         {order.status === 'SUCCESSFUL' && (
           <button className="button button-primary" disabled={resending} onClick={() => void resend()} type="button">
             <Send aria-hidden="true" size={15} /> {resending ? 'Sending…' : 'Resend receipt'}
@@ -134,7 +160,7 @@ function TicketPage() {
       </div>
       {message && <p className="ticket-note" role="status">{message}</p>}
       <p className="ticket-note">Reference: <code>{order.transactionReference}</code></p>
-    </main>
+    </div>
   )
 }
 

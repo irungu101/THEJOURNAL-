@@ -456,6 +456,10 @@ class OrderSerializer(serializers.ModelSerializer):
     fulfilment_method_display = serializers.CharField(
         source="get_fulfilment_method_display", read_only=True
     )
+    collection_qr_url = serializers.SerializerMethodField()
+
+    def get_collection_qr_url(self, obj):
+        return f"/api/v1/verify/{obj.collection_code}/qr/"
 
     class Meta:
         model = Order
@@ -484,6 +488,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "currency",
             "payment_reference",
             "collection_code",
+            "collection_qr_url",
             "reservation_expires_at",
             "status_note",
             "owner_note",

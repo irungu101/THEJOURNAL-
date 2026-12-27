@@ -64,6 +64,17 @@ class User(AbstractUser):
     )
     needs_username_confirmation = models.BooleanField(default=False)
     username_changed_at = models.DateTimeField(null=True, blank=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    terms_version = models.CharField(max_length=32, blank=True, default="")
+    banned_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    banned_reason = models.CharField(max_length=500, blank=True, default="")
+    banned_by = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accounts_users_banned",
+    )
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(
@@ -73,6 +84,9 @@ class User(AbstractUser):
         db_index=True,
     )
     owner_note = models.TextField(blank=True, default="")
+    totp_secret = models.CharField(max_length=64, blank=True, default="")
+    totp_enabled_at = models.DateTimeField(null=True, blank=True)
+    mfa_recovery_codes = models.TextField(blank=True, default="")
     avatar_url = models.URLField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -356,6 +370,43 @@ class AccountActionToken(models.Model):
     @property
     def is_usable(self):
         return self.consumed_at is None and self.expires_at > timezone.now()
+
+
+class AccountModerationAuditLog(models.Model):
+    class Action(models.TextChoices):
+        REVOKE_MEMBERSHIP = "REVOKE_MEMBERSHIP", "Membership revoked"
+        BAN_ACCOUNT = "BAN_ACCOUNT", "Account suspended"
+        UNBAN_ACCOUNT = "UNBAN_ACCOUNT", "Account restored"
+        ENABLE_2FA = "ENABLE_2FA", "Two-factor authentication enabled"
+        DISABLE_2FA = "DISABLE_2FA", "Two-factor authentication disabled"
+        FAILED_2FA = "FAILED_2FA", "Two-factor verification failed"
+        RECOVERY_CODE_USED = "RECOVERY_CODE_USED", "Recovery code used"
+
+    action = models.CharField(max_length=24, choices=Action.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moderation_actions",
+    )
+    target = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moderation_actions_received",
+    )
+    target_email = models.EmailField(blank=True)
+    reason = models.CharField(max_length=500, blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return f"{self.action} {self.target_email}"
 
 
 class PublicationManagerAuditLog(models.Model):

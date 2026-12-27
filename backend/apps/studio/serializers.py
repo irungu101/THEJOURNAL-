@@ -16,6 +16,10 @@ class StudioReaderSerializer(serializers.ModelSerializer):
     account_type = serializers.SerializerMethodField()
     pass_expires_at = serializers.SerializerMethodField()
     articles_bought = serializers.SerializerMethodField()
+    is_banned = serializers.SerializerMethodField()
+
+    def get_is_banned(self, user):
+        return user.banned_at is not None
 
     class Meta:
         model = User
@@ -28,6 +32,9 @@ class StudioReaderSerializer(serializers.ModelSerializer):
             "created_at",
             "is_active",
             "owner_note",
+            "banned_at",
+            "banned_reason",
+            "is_banned",
             "account_type",
             "pass_expires_at",
             "articles_bought",
@@ -91,6 +98,8 @@ class StudioReaderMembershipSerializer(serializers.ModelSerializer):
             "period_start",
             "period_end",
             "cancelled_at",
+            "revoked_at",
+            "revoke_reason",
             "is_currently_active",
             "is_complimentary",
             "granted_at",

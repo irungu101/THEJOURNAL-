@@ -2947,16 +2947,12 @@
 }
 
 .reader-account-sections {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 17px;
+  display: block;
+  width: 100%;
 }
 
 .reader-account-sections section {
   min-width: 0;
-  padding: 22px;
-  border-top: 2px solid var(--color-lavender);
-  background: var(--color-surface);
   scroll-margin-top: 120px;
 }
 
@@ -3292,9 +3288,6 @@
     width: min(100% - 44px, 620px);
   }
 
-  .reader-account-sections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .account-visual {
     min-height: 430px;
@@ -3611,9 +3604,6 @@
     padding: 21px;
   }
 
-  .reader-account-sections {
-    grid-template-columns: 1fr;
-  }
 
   .account-form-panel h1 {
     font-size: 44px;

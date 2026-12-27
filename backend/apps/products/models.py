@@ -415,7 +415,14 @@ class Order(models.Model):
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     currency = models.CharField(max_length=3, default="KES")
     payment_reference = models.CharField(max_length=255, unique=True, null=True, blank=True)
-    collection_code = models.CharField(max_length=16, unique=True)
+    collection_code = models.CharField(max_length=64, unique=True)
+    collected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="collected_shop_orders",
+    )
     reservation_expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     status_note = models.CharField(max_length=500, blank=True)
     owner_note = models.TextField(blank=True, default="")
