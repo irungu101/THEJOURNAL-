@@ -37,3 +37,16 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 PAYSTACK_PUBLIC_KEY = "pk_test_local"
 PAYSTACK_SECRET_KEY = "sk_test_local"
 AUTH_PROGRESSIVE_DELAY_BASE = 0.0
+# The browser suite signs in many times from one local address; keep the real
+# throttle code paths but give the local harness realistic headroom.
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_RATES": {
+        **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+        "account_login": "10000/hour",
+        "account_registration": "10000/hour",
+        "account_sensitive": "10000/hour",
+        "account_password_reset_request": "10000/hour",
+        "account_password_reset_confirm": "10000/hour",
+    },
+}

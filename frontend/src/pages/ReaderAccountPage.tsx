@@ -623,7 +623,13 @@ function ReaderAccountPage() {
                   {initialsFor(displayName)}
                 </span>
                 <div className="account-home-hero-copy">
-                  <h1 className="account-home-heading" id="reader-account-title">Welcome back, {displayHandle}</h1>
+                  <h1
+                    className="account-home-heading"
+                    id="reader-account-title"
+                    title={`Welcome back, ${displayHandle}`}
+                  >
+                    Welcome back, {displayHandle}
+                  </h1>
                   <span className="account-status-chip">{statusChip}</span>
                 </div>
                 <Link className="button button-primary account-home-primary" to={primaryHomeAction.to}>
