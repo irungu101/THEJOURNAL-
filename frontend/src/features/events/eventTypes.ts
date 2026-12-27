@@ -132,6 +132,9 @@ export interface EventTicketOrder {
   eventId: number
   eventSlug: string
   eventTitle: string
+  eventStartAt?: string | null
+  eventVenue?: string
+  eventLocation?: string
   ticketTypeName: string
   quantity: number
   unitPrice: string

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../features/auth/auth-context'
 import type { AuthContextValue } from '../features/auth/authTypes'
+import { shopApi } from '../features/cart/shopApi'
 import { eventApi } from '../features/events/eventApi'
 import { membershipApi } from '../features/memberships/membershipApi'
 import { productApi } from '../features/products/productApi'
@@ -120,6 +121,7 @@ function mockApis() {
   })
   vi.spyOn(productApi, 'getReaderProductOrders').mockResolvedValue(emptyPage)
   vi.spyOn(eventApi, 'getReaderTicketOrders').mockResolvedValue(emptyPage)
+  vi.spyOn(shopApi, 'getOrders').mockResolvedValue([])
 }
 
 function renderPage(settings: PublicSiteSettings = defaultSiteSettings) {
