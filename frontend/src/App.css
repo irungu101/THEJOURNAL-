@@ -3151,8 +3151,10 @@
     display: none;
   }
 
+  /* Keep the header on the shared z-index scale (header 40), below the chat
+     sheet at 60, so the chat close button is never covered on phones. */
   .site-header {
-    z-index: 110;
+    z-index: 40;
   }
 
   .account-menu {

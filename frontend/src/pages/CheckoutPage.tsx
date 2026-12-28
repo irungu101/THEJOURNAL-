@@ -93,14 +93,38 @@ function CheckoutPage() {
     selectedPoint && !pointAllowed(selectedPoint.product_ids),
   )
 
+  const blockingPickup = items.filter((item) => item.pickupEnabled === false)
+  const blockingDelivery = items.filter((item) => item.deliveryEnabled === false)
+  const pickupAvailable = blockingPickup.length === 0
+  const deliveryAvailable =
+    Boolean(settings?.delivery_enabled) && blockingDelivery.length === 0
+  const freeDeliveryThreshold = settings?.free_delivery_threshold
+    ? Number(settings.free_delivery_threshold)
+    : null
+  const qualifiesFreeDelivery =
+    freeDeliveryThreshold !== null &&
+    Number.isFinite(freeDeliveryThreshold) &&
+    subtotal >= freeDeliveryThreshold
   const deliveryFee =
-    method === 'DELIVERY' && settings?.delivery_enabled
-      ? deliveryAreas.length > 0
-        ? Number(selectedArea?.fee) || 0
-        : Number(settings.delivery_fee) || 0
+    method === 'DELIVERY' && deliveryAvailable
+      ? qualifiesFreeDelivery
+        ? 0
+        : deliveryAreas.length > 0
+          ? Number(selectedArea?.fee) || 0
+          : Number(settings?.delivery_fee) || 0
       : 0
   const total = subtotal + deliveryFee
-  const deliveryAvailable = Boolean(settings?.delivery_enabled)
+  const minimumOrder = settings?.minimum_order ? Number(settings.minimum_order) : null
+  const belowMinimum =
+    minimumOrder !== null && Number.isFinite(minimumOrder) && subtotal < minimumOrder
+
+  useEffect(() => {
+    if (method === 'COLLECTION' && !pickupAvailable && deliveryAvailable) {
+      setMethod('DELIVERY')
+    } else if (method === 'DELIVERY' && !deliveryAvailable && pickupAvailable) {
+      setMethod('COLLECTION')
+    }
+  }, [method, pickupAvailable, deliveryAvailable])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -115,8 +139,17 @@ function CheckoutPage() {
     if (!email.trim() || !email.includes('@')) {
       errors.email = 'Enter a valid email address for your receipt.'
     }
+    if (method === 'COLLECTION' && !pickupAvailable) {
+      const names = blockingPickup.map((item) => `“${item.name}”`).join(', ')
+      errors.method = `${names} cannot be collected. Choose delivery or remove it from your cart.`
+    }
     if (method === 'DELIVERY' && !deliveryAvailable) {
-      errors.method = 'Delivery is not available. Choose pick up instead.'
+      errors.method = blockingDelivery.length
+        ? `${blockingDelivery.map((item) => `“${item.name}”`).join(', ')} is pickup only. Choose pickup or remove it to use delivery.`
+        : 'Delivery is not available. Choose pick up instead.'
+    }
+    if (belowMinimum) {
+      errors.method = `The minimum order is ${formatKes(minimumOrder ?? 0)}. Add ${formatKes((minimumOrder ?? 0) - subtotal)} more to check out.`
     }
     if (method === 'COLLECTION' && pickupPoints.length > 0) {
       if (!selectedPoint) errors.pickupPoint = 'Choose a pickup point.'
@@ -194,8 +227,9 @@ function CheckoutPage() {
     )
   }
 
-  const deliveryLabel =
-    deliveryAreas.length > 0 && selectedArea
+  const deliveryLabel = qualifiesFreeDelivery
+    ? 'Delivery · Free'
+    : deliveryAreas.length > 0 && selectedArea
       ? `Delivery · ${formatKes(selectedArea.fee)}`
       : `Delivery · ${formatKes(settings?.delivery_fee ?? 0)}`
 
@@ -256,26 +290,62 @@ function CheckoutPage() {
                 {fieldErrors.method}
               </p>
             )}
+            {blockingPickup.length > 0 && (
+              <p className="cart-summary-note">
+                {blockingPickup.map((item) => `“${item.name}”`).join(', ')}{' '}
+                {blockingPickup.length === 1 ? 'cannot' : 'cannot'} be collected.
+                {settings?.delivery_enabled
+                  ? ' Choose delivery, or remove it from your cart.'
+                  : ' Remove it from your cart to check out.'}
+              </p>
+            )}
+            {settings?.delivery_enabled && blockingDelivery.length > 0 && (
+              <p className="cart-summary-note">
+                {blockingDelivery.map((item) => `“${item.name}”`).join(', ')}{' '}
+                {blockingDelivery.length === 1 ? 'is' : 'are'} pickup only. Choose pickup,
+                or remove {blockingDelivery.length === 1 ? 'it' : 'them'} to use delivery.
+              </p>
+            )}
+            {!pickupAvailable && !deliveryAvailable && (
+              <p className="shop-error" role="alert">
+                Some items in your cart cannot be collected or delivered together. Remove an
+                item to continue.
+              </p>
+            )}
+            {belowMinimum && (
+              <p className="cart-summary-note">
+                The minimum order is {formatKes(minimumOrder ?? 0)}. Add{' '}
+                {formatKes((minimumOrder ?? 0) - subtotal)} more to check out.
+              </p>
+            )}
             <RadioCards<Fulfilment>
               legend="Fulfilment"
               name="fulfilment_method"
               onChange={setMethod}
               options={[
-                {
-                  value: 'COLLECTION',
-                  label: 'Pick up',
-                  description:
-                    pickupPoints.length > 0
-                      ? 'Choose a pickup point below.'
-                      : settings?.collection_address ||
-                        'Collection point details are shown after payment.',
-                },
+                ...(pickupAvailable
+                  ? [
+                      {
+                        value: 'COLLECTION' as Fulfilment,
+                        label: 'Pick up',
+                        description:
+                          pickupPoints.length > 0
+                            ? 'Choose a pickup point below.'
+                            : settings?.collection_address ||
+                              'Collection point details are shown after payment.',
+                      },
+                    ]
+                  : []),
                 ...(deliveryAvailable
                   ? [
                       {
                         value: 'DELIVERY' as Fulfilment,
                         label: deliveryLabel,
-                        description: 'We will contact you to arrange delivery.',
+                        description: qualifiesFreeDelivery
+                          ? 'Free delivery on this order.'
+                          : selectedArea?.estimated_time
+                            ? `Delivered in ${selectedArea.estimated_time}.`
+                            : 'We will contact you to arrange delivery.',
                       },
                     ]
                   : []),
@@ -311,6 +381,7 @@ function CheckoutPage() {
                           <span>
                             <strong>{point.name}</strong>
                             <small>{point.address}</small>
+                            {point.phone && <small>Phone: {point.phone}</small>}
                             {point.hours && <small>Hours: {point.hours}</small>}
                             {point.notes && <small>{point.notes}</small>}
                             {!allowed && (
@@ -353,6 +424,7 @@ function CheckoutPage() {
                       {deliveryAreas.map((area) => (
                         <option key={area.id} value={area.id}>
                           {area.name} · {formatKes(area.fee)}
+                          {area.estimated_time ? ` · ${area.estimated_time}` : ''}
                         </option>
                       ))}
                     </Select>
@@ -420,7 +492,7 @@ function CheckoutPage() {
           </p>
           <ActionBar>
             <Button
-              disabled={submitting}
+              disabled={submitting || belowMinimum || (!pickupAvailable && !deliveryAvailable)}
               loading={submitting}
               type="submit"
               variant="primary"
@@ -428,6 +500,18 @@ function CheckoutPage() {
               {submitting ? 'Starting secure payment…' : `Pay ${formatKes(total)}`}
             </Button>
           </ActionBar>
+          <div className="checkout-next-step">
+            <strong>What happens next</strong>
+            <p>
+              You pay now. We confirm your order within{' '}
+              {settings?.confirmation_time_message || '1 to 2 hours'}. Then{' '}
+              {method === 'COLLECTION'
+                ? `you collect it at ${selectedPoint?.name || settings?.collection_address || 'the pickup point'}.`
+                : `we deliver to ${selectedArea?.name || 'your area'}${
+                    selectedArea?.estimated_time ? ` in ${selectedArea.estimated_time}` : ''
+                  }.`}
+            </p>
+          </div>
         </form>
 
         <aside className="cart-summary checkout-summary">
@@ -453,8 +537,19 @@ function CheckoutPage() {
           </p>
           <p className="cart-summary-line">
             <span>Delivery</span>
-            <strong>{deliveryFee > 0 ? <Money amount={deliveryFee} /> : 'Free'}</strong>
+            <strong>
+              {method === 'DELIVERY' && deliveryFee > 0 ? (
+                <Money amount={deliveryFee} />
+              ) : (
+                'Free'
+              )}
+            </strong>
           </p>
+          {qualifiesFreeDelivery && method === 'DELIVERY' && (
+            <p className="cart-summary-note">
+              Free delivery on orders from {formatKes(freeDeliveryThreshold ?? 0)}.
+            </p>
+          )}
           <p className="cart-summary-line cart-summary-total">
             <span>Total</span>
             <strong>
@@ -472,7 +567,10 @@ function CheckoutPage() {
             </p>
           )}
           {method === 'DELIVERY' && selectedArea && (
-            <p className="cart-summary-note">Delivery to {selectedArea.name}</p>
+            <p className="cart-summary-note">
+              Delivery to {selectedArea.name}
+              {selectedArea.estimated_time ? ` · ${selectedArea.estimated_time}` : ''}
+            </p>
           )}
         </aside>
       </div>

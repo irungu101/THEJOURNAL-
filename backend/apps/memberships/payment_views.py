@@ -11,7 +11,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from rest_framework import serializers, status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from apps.core.caching import get_rate_limit_cache
+from apps.core.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import MembershipPlan, PaymentTransaction
@@ -262,6 +263,7 @@ def _payment_verification_rate_limit_response(request):
     ip = request.META.get("REMOTE_ADDR", "unknown")
     ip_key = f"payment-verify:ip:{ip}"
     limits = ((user_key, 120), (ip_key, 240))
+    cache = get_rate_limit_cache()
     for key, limit in limits:
         count = cache.get(key, 0)
         if count >= limit:

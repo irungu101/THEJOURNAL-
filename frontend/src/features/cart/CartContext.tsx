@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { getJson, putJson } from '../auth/apiClient'
+import { useAuth } from '../auth/useAuth'
 
 export interface CartItem {
   productId: number
@@ -11,6 +13,8 @@ export interface CartItem {
   imageUrl?: string
   quantity: number
   stock?: number | null
+  pickupEnabled?: boolean
+  deliveryEnabled?: boolean
 }
 
 interface CartContextValue {
@@ -22,6 +26,7 @@ interface CartContextValue {
   addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void
   updateQuantity: (productId: number, variantId: number | null | undefined, quantity: number) => void
   removeItem: (productId: number, variantId: number | null | undefined) => void
+  replaceItems: (items: CartItem[]) => void
   clearCart: () => void
   openDrawer: () => void
   closeDrawer: () => void
@@ -68,6 +73,7 @@ export const CartContext = createContext<CartContextValue>({
   addItem: () => {},
   updateQuantity: () => {},
   removeItem: () => {},
+  replaceItems: () => {},
   clearCart: () => {},
   openDrawer: () => {},
   closeDrawer: () => {},
@@ -132,6 +138,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  const replaceItems = useCallback((next: CartItem[]) => setItems(next), [])
   const clearCart = useCallback(() => setItems([]), [])
   const openDrawer = useCallback(() => setDrawerOpen(true), [])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
@@ -149,16 +156,85 @@ export function CartProvider({ children }: { children: ReactNode }) {
       addItem,
       updateQuantity,
       removeItem,
+      replaceItems,
       clearCart,
       openDrawer,
       closeDrawer,
       dismissToast,
     }
-  }, [items, drawerOpen, toast, addItem, updateQuantity, removeItem, clearCart, openDrawer, closeDrawer, dismissToast])
+  }, [items, drawerOpen, toast, addItem, updateQuantity, removeItem, replaceItems, clearCart, openDrawer, closeDrawer, dismissToast])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 export function useCart(): CartContextValue {
   return useContext(CartContext)
+}
+
+// Merge the browser cart with the signed-in reader's saved cart. Local rows win
+// on quantity so a change made just before signing in is not lost.
+export function mergeCartItems(local: CartItem[], server: CartItem[]): CartItem[] {
+  const merged = [...local]
+  for (const row of server) {
+    if (!row || typeof row.productId !== 'number' || !row.name) continue
+    const exists = merged.some(
+      (item) =>
+        item.productId === row.productId &&
+        (item.variantId ?? null) === (row.variantId ?? null),
+    )
+    if (!exists) {
+      merged.push({
+        ...row,
+        price: Number(row.price) || 0,
+        quantity: Math.min(20, Math.max(1, Math.floor(Number(row.quantity) || 1))),
+      })
+    }
+  }
+  return merged
+}
+
+// Mounted inside the auth provider: loads the saved cart on sign-in, merges it
+// with the browser cart, then saves changes so the cart follows the reader.
+export function CartSync() {
+  const { user } = useAuth()
+  const { items, replaceItems } = useCart()
+  const itemsRef = useRef(items)
+  const syncedForRef = useRef<number | null>(null)
+  itemsRef.current = items
+
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      syncedForRef.current = null
+      return
+    }
+    syncedForRef.current = null
+    getJson<{ items: CartItem[] }>('/shop/me/cart/')
+      .then((data) => {
+        if (!active) return
+        const merged = mergeCartItems(itemsRef.current, Array.isArray(data.items) ? data.items : [])
+        replaceItems(merged)
+        syncedForRef.current = user.id
+        return putJson('/shop/me/cart/', { items: merged })
+      })
+      .catch(() => {
+        // Offline or signed out mid-flight: keep the browser cart working.
+        if (active) syncedForRef.current = user.id
+      })
+    return () => {
+      active = false
+    }
+  }, [user, replaceItems])
+
+  useEffect(() => {
+    if (!user || syncedForRef.current !== user.id) return
+    const timer = window.setTimeout(() => {
+      putJson('/shop/me/cart/', { items }).catch(() => {
+        // Saving is best effort; the browser cart is the source of truth here.
+      })
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [items, user])
+
+  return null
 }

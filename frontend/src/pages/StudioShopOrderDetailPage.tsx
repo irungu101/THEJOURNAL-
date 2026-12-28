@@ -302,25 +302,25 @@ function StudioShopOrderDetailPage() {
                   Mark out for delivery
                 </Button>
               ))}
-            {order.status === 'READY' && (
-              <>
-                <Button
-                  loading={pendingStatus === 'COLLECTED'}
-                  onClick={() => void handleTransition('COLLECTED', 'Order completed.')}
-                  type="button"
-                  variant="primary"
-                >
-                  Mark completed
-                </Button>
-                <Button
-                  loading={pendingStatus === 'DELIVERED'}
-                  onClick={() => void handleTransition('DELIVERED', 'Order completed.')}
-                  type="button"
-                  variant="secondary"
-                >
-                  Mark completed
-                </Button>
-              </>
+            {order.status === 'READY' && order.fulfilment_method === 'COLLECTION' && (
+              <Button
+                loading={pendingStatus === 'COLLECTED'}
+                onClick={() => void handleTransition('COLLECTED', 'Order collected.')}
+                type="button"
+                variant="primary"
+              >
+                Mark collected
+              </Button>
+            )}
+            {order.status === 'READY' && order.fulfilment_method === 'DELIVERY' && (
+              <Button
+                loading={pendingStatus === 'DELIVERED'}
+                onClick={() => void handleTransition('DELIVERED', 'Order delivered.')}
+                type="button"
+                variant="primary"
+              >
+                Mark delivered
+              </Button>
             )}
             {order.status === 'OUT_FOR_DELIVERY' && (
               <Button
@@ -368,6 +368,14 @@ function StudioShopOrderDetailPage() {
           <Button loading={savingNote} onClick={() => void handleSaveNote()} type="button" variant="secondary">
             Save note
           </Button>
+          <a
+            className="studio-secondary-action"
+            href={shopApi.getPackingSlipUrl(order.id)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Print packing slip
+          </a>
         </section>
       </div>
     </section>

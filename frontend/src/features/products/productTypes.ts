@@ -29,6 +29,8 @@ export interface CreatorProduct {
   isFeatured: boolean
   salePrice?: string | null
   pickupPointIds?: number[]
+  pickupEnabled?: boolean
+  deliveryEnabled?: boolean
   variants?: ProductVariantPayload[]
   publishedAt: string | null
   createdAt: string
@@ -52,6 +54,8 @@ export interface ProductPayload {
   isFeatured: boolean
   salePrice?: string | null
   pickupPointIds?: number[]
+  pickupEnabled?: boolean
+  deliveryEnabled?: boolean
   variants?: ProductVariantPayload[]
 }
 
@@ -103,6 +107,8 @@ export interface PublicProduct {
   compareAtPrice?: string | null
   effectivePrice?: string
   isOnSale?: boolean
+  pickupEnabled?: boolean
+  deliveryEnabled?: boolean
   variants?: PublicProductVariant[]
   images?: Array<{ id: number; imageUrl: string; altText: string }>
 }

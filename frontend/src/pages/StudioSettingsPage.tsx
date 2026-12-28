@@ -59,6 +59,8 @@ function StudioSettingsPage() {
   const [savedMessage, setSavedMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [stepUpPassword, setStepUpPassword] = useState('')
+  const [needStepUp, setNeedStepUp] = useState(false)
   const [publicSettings, setPublicSettings] = useState<PublicSiteSettings | null>(null)
   const [publicError, setPublicError] = useState('')
 
@@ -125,6 +127,7 @@ function StudioSettingsPage() {
     setSaving(true)
     try {
       const updated = await siteSettingsApi.updateStudio({
+        ...(stepUpPassword ? { current_password: stepUpPassword } : {}),
         site_name: settings.site_name,
         tagline: settings.tagline,
         events_enabled: settings.events_enabled,
@@ -142,6 +145,8 @@ function StudioSettingsPage() {
         usd_display_enabled: settings.usd_display_enabled ?? true,
       })
       setSettings(updated)
+      setStepUpPassword('')
+      setNeedStepUp(false)
       await readPublicSettings()
       setSavedMessage(
         !updated.shop_enabled
@@ -151,7 +156,12 @@ function StudioSettingsPage() {
             : 'Saved. The public site now shows the shop and events.',
       )
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Settings could not be saved.')
+      if (caught instanceof ApiError && caught.stepUpRequired) {
+        setNeedStepUp(true)
+        setError('Enter your password to confirm this change.')
+      } else {
+        setError(caught instanceof ApiError ? caught.message : 'Settings could not be saved.')
+      }
     } finally {
       setSaving(false)
     }
@@ -172,6 +182,22 @@ function StudioSettingsPage() {
 
       {loading && <p role="status">Loading settings…</p>}
       {error && <p className="studio-form-error" role="alert">{error}</p>}
+      {needStepUp && (
+        <div className="studio-settings-step-up">
+          <FormField
+            hint="Needed for account actions and changing the owner notification email. Valid for 10 minutes."
+            label="Your password"
+          >
+            <Input
+              autoComplete="current-password"
+              onChange={(event) => setStepUpPassword(event.target.value)}
+              placeholder="Confirm with your password"
+              type="password"
+              value={stepUpPassword}
+            />
+          </FormField>
+        </div>
+      )}
 
       {settings && (
         <form

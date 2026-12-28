@@ -9,6 +9,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.query_params import clean_search
+
 from .models import Promotion
 from .permissions import IsPromotionManager
 from .serializers import PromotionSerializer, PromotionWriteSerializer, PublicPromotionSerializer
@@ -25,7 +27,7 @@ class CreatorPromotionListCreateView(APIView):
 
     def get(self, request):
         queryset = Promotion.objects.all()
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(
                 Q(title__icontains=search) | Q(description__icontains=search)

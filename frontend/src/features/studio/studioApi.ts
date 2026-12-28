@@ -135,6 +135,15 @@ interface DashboardResponse {
     new_readers_this_month: number
     revenue_today?: string
     orders_to_prepare?: number
+    unread_messages?: number
+    low_stock_count?: number
+    events_this_week?: Array<{
+      id: number
+      title: string
+      slug: string
+      start_at: string
+      tickets_sold: number
+    }>
     has_membership_plans?: boolean
     has_products?: boolean
     has_events?: boolean
@@ -295,6 +304,15 @@ export const studioApi = {
           newReadersThisMonth: response.summary_extra.new_readers_this_month,
           revenueToday: response.summary_extra.revenue_today,
           ordersToPrepare: response.summary_extra.orders_to_prepare,
+          unreadMessages: response.summary_extra.unread_messages ?? 0,
+          lowStockCount: response.summary_extra.low_stock_count ?? 0,
+          eventsThisWeek: (response.summary_extra.events_this_week ?? []).map((event) => ({
+            id: event.id,
+            title: event.title,
+            slug: event.slug,
+            startAt: event.start_at,
+            ticketsSold: event.tickets_sold,
+          })),
           hasMembershipPlans: response.summary_extra.has_membership_plans,
           hasProducts: response.summary_extra.has_products,
           hasEvents: response.summary_extra.has_events,
@@ -505,7 +523,7 @@ export const studioApi = {
 
   async revokeMembership(
     id: number,
-    payload: { membership_id?: number; reason?: string },
+    payload: { membership_id?: number; reason?: string; current_password?: string },
   ): Promise<{ detail: string }> {
     return postJson<{ detail: string }>(
       `/studio/readers/${id}/revoke-membership/`,
@@ -513,18 +531,78 @@ export const studioApi = {
     )
   },
 
-  async banReader(id: number, reason: string): Promise<StudioReader> {
+  async banReader(
+    id: number,
+    reason: string,
+    currentPassword = '',
+  ): Promise<StudioReader> {
     const response = await postJson<ReaderResponse>(`/studio/readers/${id}/ban/`, {
       reason,
+      ...(currentPassword ? { current_password: currentPassword } : {}),
     })
     return mapReader(response)
   },
 
-  async unbanReader(id: number, reason = ''): Promise<StudioReader> {
+  async unbanReader(
+    id: number,
+    reason = '',
+    currentPassword = '',
+  ): Promise<StudioReader> {
     const response = await postJson<ReaderResponse>(`/studio/readers/${id}/unban/`, {
       reason,
+      ...(currentPassword ? { current_password: currentPassword } : {}),
     })
     return mapReader(response)
+  },
+
+  async stepUp(password: string): Promise<{ ok: boolean; expires_in: number }> {
+    return postJson<{ ok: boolean; expires_in: number }>('/studio/step-up/', {
+      password,
+    })
+  },
+
+  async getAccountActionsLog(
+    filters: { action?: string; search?: string; page?: number } = {},
+  ): Promise<StudioPage<{
+    id: number
+    action: string
+    actionLabel: string
+    actorEmail: string
+    targetEmail: string
+    targetId: number | null
+    reason: string
+    createdAt: string
+  }>> {
+    const response = await getJson<{
+      count: number
+      next: string | null
+      previous: string | null
+      results: Array<{
+        id: number
+        action: string
+        action_label: string
+        actor_email: string
+        target_email: string
+        target_id: number | null
+        reason: string
+        created_at: string
+      }>
+    }>(`/studio/account-actions/${buildQuery(filters)}`)
+    return {
+      count: response.count,
+      next: response.next,
+      previous: response.previous,
+      results: response.results.map((row) => ({
+        id: row.id,
+        action: row.action,
+        actionLabel: row.action_label,
+        actorEmail: row.actor_email,
+        targetEmail: row.target_email,
+        targetId: row.target_id,
+        reason: row.reason,
+        createdAt: row.created_at,
+      })),
+    }
   },
 
   async getCommunityComments(

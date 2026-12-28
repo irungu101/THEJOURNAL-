@@ -138,6 +138,8 @@ describe('StudioProductFormPage', () => {
       availability: 'UNAVAILABLE',
       status: 'DRAFT',
       isFeatured: true,
+      pickupEnabled: true,
+      deliveryEnabled: true,
     })
   })
 

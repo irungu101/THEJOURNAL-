@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 import gzip
+import logging
+import threading
 from pathlib import Path
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.db import InterfaceError, OperationalError
+from django.http import HttpResponse, JsonResponse
+
+logger = logging.getLogger(__name__)
 
 try:  # Optional brotli support (installed through whitenoise[brotli]).
     import brotli
@@ -26,12 +31,53 @@ COMPRESSIBLE_TYPES = {
 }
 
 
+class ServiceUnavailableMiddleware:
+    """Turn database overload/outage errors into a calm retryable 503."""
+
+    RETRY_AFTER_SECONDS = 5
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        try:
+            return self.get_response(request)
+        except (OperationalError, InterfaceError):
+            logger.exception("Database unavailable while handling %s", request.path)
+            response = JsonResponse(
+                {
+                    "detail": (
+                        "The service is busy right now. Please try again in a "
+                        "moment. Your work was saved where possible."
+                    ),
+                    "retry_after": self.RETRY_AFTER_SECONDS,
+                },
+                status=503,
+            )
+            response["Retry-After"] = str(self.RETRY_AFTER_SECONDS)
+            return response
+
+
 class DeliverySecurityMiddleware:
     """Add caching, compression and security headers to every response."""
+
+    MAX_ASSET_ENTRIES = 48
 
     def __init__(self, get_response):
         self.get_response = get_response
         self._asset_cache = {}
+        # Threaded workers (gthread) share this dict across threads.
+        self._asset_cache_lock = threading.Lock()
+
+    def _cache_get(self, key):
+        with self._asset_cache_lock:
+            return self._asset_cache.get(key)
+
+    def _cache_put(self, key, value):
+        with self._asset_cache_lock:
+            while len(self._asset_cache) >= self.MAX_ASSET_ENTRIES:
+                self._asset_cache.pop(next(iter(self._asset_cache)))
+            self._asset_cache[key] = value
 
     def __call__(self, request):
         response = self.get_response(request)
@@ -54,13 +100,11 @@ class DeliverySecurityMiddleware:
         except OSError:
             return None, None
         key = (str(path), stat.st_mtime_ns)
-        cached = self._asset_cache.get(key)
+        cached = self._cache_get(key)
         if cached is None:
             cached = b"".join(response.streaming_content)
             response.close()
-            if len(self._asset_cache) > 48:
-                self._asset_cache.clear()
-            self._asset_cache[key] = cached
+            self._cache_put(key, cached)
         return cached, response
 
     def _compress(self, request, response):
@@ -90,7 +134,7 @@ class DeliverySecurityMiddleware:
             except OSError:
                 return response
             cache_key = (str(path), stat.st_mtime_ns, encoding)
-            compressed = self._asset_cache.get(cache_key)
+            compressed = self._cache_get(cache_key)
             if compressed is None:
                 body = b"".join(response.streaming_content)
                 response.close()
@@ -103,9 +147,7 @@ class DeliverySecurityMiddleware:
                 compressed = (
                     brotli.compress(body) if encoding == "br" else gzip.compress(body)
                 )
-                if len(self._asset_cache) > 48:
-                    self._asset_cache = {}
-                self._asset_cache[cache_key] = compressed
+                self._cache_put(cache_key, compressed)
             new_response = HttpResponse(
                 compressed,
                 status=response.status_code,
@@ -154,6 +196,14 @@ class DeliverySecurityMiddleware:
         path = request.path or "/"
         if path.startswith("/assets/") and response.status_code == 200:
             response["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif path.startswith("/api/") and getattr(
+            response, "_allow_public_no_cache", False
+        ):
+            # Public, non-personal JSON may be stored by the browser, but it
+            # must be revalidated with the ETag before each reuse.
+            response["Cache-Control"] = "no-cache"
+            response["Pragma"] = "no-cache"
+            response["Expires"] = "0"
         elif path.startswith("/api/"):
             response["Cache-Control"] = "no-store, max-age=0, must-revalidate"
             response["Pragma"] = "no-cache"

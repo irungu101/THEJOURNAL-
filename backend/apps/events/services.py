@@ -8,6 +8,7 @@ from django.db.models import Q, Sum
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.core.email import run_email_safely
 from apps.memberships.models import Entitlement, PaymentTransaction
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
 from apps.memberships.services import (
@@ -30,20 +31,24 @@ def send_ticket_receipt(order):
         from django.core.mail import send_mail
 
         codes = ", ".join(order.tickets.values_list("code", flat=True))
-        send_mail(
-            subject=f"Your tickets for {order.event_title}",
-            message=(
-                f"Thank you for your order {order.transaction_reference}.\n"
-                f"Event: {order.event_title}\n"
-                f"Tickets: {order.quantity} x {order.ticket_type_name}\n"
-                f"Codes: {codes}\n"
-                "Show your ticket code at the door."
+        return run_email_safely(
+            lambda: send_mail(
+                subject=f"Your tickets for {order.event_title}",
+                message=(
+                    f"Thank you for your order {order.transaction_reference}.\n"
+                    f"Event: {order.event_title}\n"
+                    f"Tickets: {order.quantity} x {order.ticket_type_name}\n"
+                    f"Codes: {codes}\n"
+                    "Show your ticket code at the door."
+                ),
+                from_email=getattr(
+                    dj_settings, "DEFAULT_FROM_EMAIL", "no-reply@thejournal.local"
+                ),
+                recipient_list=[order.holder_email],
+                fail_silently=False,
             ),
-            from_email=getattr(dj_settings, "DEFAULT_FROM_EMAIL", "no-reply@thejournal.local"),
-            recipient_list=[order.holder_email],
-            fail_silently=False,
+            context=f"ticket receipt {order.transaction_reference}",
         )
-        return True
     except Exception:
         return False
 

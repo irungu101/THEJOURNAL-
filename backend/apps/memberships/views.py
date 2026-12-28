@@ -6,6 +6,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.public_cache import PublicCacheListMixin, PublicCacheRetrieveMixin
+
 from .models import (
     ArticlePurchase,
     Entitlement,
@@ -33,23 +35,25 @@ from .serializers import (
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = "page_size"
-    max_page_size = 100
+    max_page_size = 50
 
 
-class PublicMembershipPlanListView(ListAPIView):
+class PublicMembershipPlanListView(PublicCacheListMixin, ListAPIView):
     serializer_class = MembershipPlanSerializer
     permission_classes = (AllowAny,)
     pagination_class = None
+    public_cache_group = "plans"
 
     def get_queryset(self):
         return MembershipPlan.objects.filter(is_active=True)
 
 
-class PublicMembershipPlanDetailView(RetrieveAPIView):
+class PublicMembershipPlanDetailView(PublicCacheRetrieveMixin, RetrieveAPIView):
     serializer_class = MembershipPlanSerializer
     permission_classes = (AllowAny,)
     lookup_field = "slug"
     lookup_url_kwarg = "slug"
+    public_cache_group = "plans"
 
     def get_queryset(self):
         return MembershipPlan.objects.filter(is_active=True)

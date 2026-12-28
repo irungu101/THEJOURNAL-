@@ -599,3 +599,122 @@
     padding: 20px;
   }
 }
+
+/* Owner board: what needs attention today, with one clear link per card. */
+.studio-needs-you {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(48 22 72 / 6%);
+}
+
+.studio-needs-you-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.studio-needs-you-card {
+  display: flex;
+  min-width: 0;
+  min-height: 132px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface-soft);
+  color: var(--color-ink-soft);
+  text-decoration: none;
+}
+
+.studio-needs-you-card:hover,
+.studio-needs-you-card:focus-visible {
+  border-color: var(--color-purple);
+}
+
+.studio-needs-you-card > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-heading);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.studio-needs-you-card > strong {
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.studio-needs-you-card > small {
+  margin-top: auto;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.studio-needs-you-events {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.studio-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.studio-quick-actions h3 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.studio-quick-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.studio-quick-actions .studio-hero-button {
+  gap: 7px;
+  min-height: 44px;
+  border-color: var(--color-line);
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
+  text-shadow: none;
+}
+
+.studio-quick-actions .studio-hero-button.is-primary {
+  border-color: var(--color-plum);
+  background: var(--color-plum);
+  color: var(--color-white);
+}
+
+.studio-quick-actions .studio-hero-button:not(.is-primary):hover {
+  border-color: var(--color-purple);
+  background: var(--color-accent-soft);
+}
+
+@media (max-width: 640px) {
+  .studio-needs-you {
+    padding: 18px;
+  }
+
+  .studio-needs-you-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -66,6 +66,7 @@ class CommunityMessage(models.Model):
         indexes = [
             models.Index(fields=("channel", "id")),
             models.Index(fields=("channel", "created_at")),
+            models.Index(fields=("author", "created_at"), name="msg_author_created"),
         ]
 
     @property
@@ -169,6 +170,9 @@ class MessageReport(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="report_status_created"),
+        ]
 
 
 def has_active_membership(user):
@@ -270,6 +274,9 @@ class CommunityPoll(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("channel", "created_at"), name="poll_channel_created"),
+        ]
 
     def is_closed(self, at=None):
         at = at or timezone.now()
@@ -324,6 +331,9 @@ class CommunityWarning(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("user", "created_at"), name="warn_user_created"),
+        ]
 
 
 class MemberBadge(models.Model):

@@ -21,31 +21,26 @@ const PRIVATE_WORKFLOW_PATHS = [
   '/register',
 ]
 
-// Single saved body-overflow value shared by every lock. It is always restored
-// on close, on unmount, and on route changes.
-let savedBodyOverflow: string | null = null
-let bodyScrollLocked = false
+/*
+ * One source of truth for the widget panel. The vendor widget currently
+ * offers only open and close controls, so "minimised" and "expanded" are
+ * modelled here for completeness and mapped to the closed/open layouts.
+ */
+type PanelState = 'closed' | 'open' | 'minimised' | 'expanded'
 
-function lockBodyScroll() {
-  if (!bodyScrollLocked) {
-    savedBodyOverflow = document.body.style.overflow
-    bodyScrollLocked = true
-  }
-  document.body.style.overflow = 'hidden'
-}
-
-function unlockBodyScroll() {
-  if (!bodyScrollLocked) return
-  document.body.style.overflow = savedBodyOverflow ?? ''
-  savedBodyOverflow = null
-  bodyScrollLocked = false
+function isVisibleState(state: PanelState): boolean {
+  return state === 'open' || state === 'expanded'
 }
 
 function findPanel(): HTMLElement | null {
   return document.getElementById('QALADESK-iframe-container')
 }
 
-function isVendorPanelOpen(panel: HTMLElement | null): boolean {
+function findBubble(): HTMLElement | null {
+  return document.getElementById('QALADESK-bubble')
+}
+
+function vendorPanelIsOpen(panel: HTMLElement | null): boolean {
   if (!panel) return false
   if (panel.classList.contains('open')) return true
   if (panel.hidden) return false
@@ -54,13 +49,23 @@ function isVendorPanelOpen(panel: HTMLElement | null): boolean {
   return inlineDisplay !== ''
 }
 
+/*
+ * Ask the vendor to close by using the same event its own launcher listens
+ * for. The live vendor script binds `pointerup` (with a click fallback on
+ * older browsers), so a synthetic MouseEvent('click') alone left its internal
+ * open flag inverted and broke every second open.
+ */
 function closeVendorPanel() {
-  const panel = findPanel()
-  const bubble = document.getElementById('QALADESK-bubble')
-  if (!panel || !bubble) return
-  if (isVendorPanelOpen(panel)) {
-    // The vendor owns its open state; ask its own launcher button to close.
-    // We never write inline styles or classes on vendor elements.
+  if (!vendorPanelIsOpen(findPanel())) return
+  const bubble = findBubble()
+  if (!bubble) return
+  if (typeof window.PointerEvent === 'function') {
+    bubble.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, cancelable: true }),
+    )
+  }
+  // Vendors (and tests) that only listen to click toggle here instead.
+  if (vendorPanelIsOpen(findPanel())) {
     bubble.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true }),
     )
@@ -70,9 +75,7 @@ function closeVendorPanel() {
 function widgetAreaIsEmpty(): boolean {
   const container = findPanel()
   if (!container) return true
-  const iframe =
-    document.getElementById('QALADESK-iframe') ??
-    container.querySelector('iframe')
+  const iframe = document.getElementById('QALADESK-iframe')
   if (!iframe) return true
   const rect = iframe.getBoundingClientRect()
   const containerRect = container.getBoundingClientRect()
@@ -83,18 +86,17 @@ function widgetAreaIsEmpty(): boolean {
   )
 }
 
-function resetWrapper(wrapper: HTMLElement | null) {
-  if (!wrapper) return
-  for (const property of [
-    '--qaladesk-vh',
-    '--qaladesk-top',
-    '--qaladesk-height',
-    '--qaladesk-bottom',
-  ]) {
-    wrapper.style.removeProperty(property)
-  }
-  // Force a style/layout reflow after clearing our variables.
-  void wrapper.offsetHeight
+function panelGeometryIsValid(panel: HTMLElement | null): boolean {
+  if (!panel) return false
+  const rect = panel.getBoundingClientRect()
+  return (
+    rect.height >= MIN_WIDGET_HEIGHT &&
+    rect.width >= 160 &&
+    rect.top >= -0.5 &&
+    rect.left >= -0.5 &&
+    rect.right <= window.innerWidth + 0.5 &&
+    rect.bottom <= window.innerHeight + 0.5
+  )
 }
 
 function reloadVendorIframe() {
@@ -116,144 +118,186 @@ interface QalaDeskWidgetProps {
 
 function QalaDeskWidget({ contactEmail }: QalaDeskWidgetProps) {
   const { pathname } = useLocation()
-  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelState, setPanelState] = useState<PanelState>('closed')
   const [fallbackVisible, setFallbackVisible] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
-  const lastOpenRef = useRef(false)
-  const syncScheduledRef = useRef(false)
+
+  const panelStateRef = useRef<PanelState>('closed')
+  const mountedRef = useRef(true)
+  const pathnameRef = useRef(pathname)
+  const baselineOverflowRef = useRef<string | null>(null)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
-  const isPrivateWorkflow = PRIVATE_WORKFLOW_PATHS.includes(pathname)
+  const syncTimerRef = useRef<number | null>(null)
+  const mobileNavRef = useRef<HTMLElement | null>(null)
 
-  const applyOpenState = useCallback((open: boolean, force = false) => {
-    if (!force && open === lastOpenRef.current) return
-    const wasOpen = lastOpenRef.current
-    lastOpenRef.current = open
-    setPanelOpen(open)
-    document.body.classList.toggle('qaladesk-panel-open', open)
-    const bubble = document.getElementById('QALADESK-bubble')
+  pathnameRef.current = pathname
+  const isOpen = isVisibleState(panelState)
+
+  const applyState = useCallback((next: PanelState) => {
+    const open = isVisibleState(next)
+    // Always stamp the launcher so its icon matches the real state, even
+    // when the vendor script appears after the widget first mounted.
+    const bubble = findBubble()
     if (bubble) {
       bubble.setAttribute('aria-label', open ? 'Close chat' : 'Open chat')
       bubble.setAttribute('data-open', open ? 'true' : 'false')
       if (
-        open &&
         !bubble.hasAttribute('tabindex') &&
         !['BUTTON', 'A'].includes(bubble.tagName)
       ) {
         bubble.setAttribute('tabindex', '-1')
       }
     }
+    if (panelStateRef.current === next) return
+    const wasOpen = isVisibleState(panelStateRef.current)
+    panelStateRef.current = next
+    if (mountedRef.current) setPanelState(next)
+
+    document.body.classList.toggle('qaladesk-panel-open', open)
+
     if (open) {
-      lockBodyScroll()
+      // Capture the page's own overflow the first time we lock it, but never
+      // save the vendor's own "hidden" write (mobile) as the baseline.
+      const current = document.body.style.overflow
+      if (baselineOverflowRef.current === null) {
+        baselineOverflowRef.current = current === 'hidden' ? '' : current
+      } else if (current !== 'hidden' && current !== '') {
+        baselineOverflowRef.current = current
+      }
+      document.body.style.overflow = 'hidden'
     } else {
-      unlockBodyScroll()
-      setFallbackVisible(false)
-      resetWrapper(wrapperRef.current)
-      if (wasOpen) {
+      document.body.style.overflow = baselineOverflowRef.current ?? ''
+      if (mountedRef.current) setFallbackVisible(false)
+      if (wasOpen && mountedRef.current) {
         window.setTimeout(() => {
-          const launcher = document.getElementById('QALADESK-bubble')
-          launcher?.focus?.()
+          if (mountedRef.current) findBubble()?.focus?.()
         }, 0)
       }
     }
   }, [])
 
   const syncPanel = useCallback(() => {
-    const panel = findPanel()
-    const hiddenByLayout = document.body.classList.contains(
-      'qaladesk-widget-hidden',
-    )
-    const open = !hiddenByLayout && isVendorPanelOpen(panel)
-    if (open) {
-      applyOpenState(true)
-    } else if (lastOpenRef.current) {
-      applyOpenState(false)
-    }
-  }, [applyOpenState])
+    if (!mountedRef.current) return
+    const hiddenByLayout =
+      document.body.classList.contains('qaladesk-widget-hidden') ||
+      PRIVATE_WORKFLOW_PATHS.includes(pathnameRef.current)
+    const open = !hiddenByLayout && vendorPanelIsOpen(findPanel())
+    applyState(open ? 'open' : 'closed')
+  }, [applyState])
 
   const scheduleSync = useCallback(() => {
-    if (syncScheduledRef.current) return
-    syncScheduledRef.current = true
-    const run = () => {
-      syncScheduledRef.current = false
-      syncPanel()
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current)
     }
-    window.setTimeout(run, 0)
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null
+      syncPanel()
+    }, 0)
   }, [syncPanel])
 
-  // Load the vendor script on public routes and show or hide the launcher.
-  useEffect(() => {
-    if (isPrivateWorkflow) {
-      document.body.classList.add('qaladesk-widget-hidden')
-      closeVendorPanel()
-      applyOpenState(false, true)
-      return
-    }
-
-    document.body.classList.remove('qaladesk-widget-hidden')
-    const mobileNavigation = document.getElementById('mobile-navigation')
-    const syncMobileNavigation = () => {
-      const navOpen = mobileNavigation?.getAttribute('data-open') === 'true'
-      if (navOpen) {
-        closeVendorPanel()
-        applyOpenState(false)
-      }
-      document.body.classList.toggle('qaladesk-widget-hidden', navOpen)
-    }
-
-    let navigationObserver: MutationObserver | null = null
-    if (mobileNavigation) {
-      navigationObserver = new MutationObserver(syncMobileNavigation)
-      navigationObserver.observe(mobileNavigation, {
-        attributes: true,
-        attributeFilter: ['data-open'],
-      })
-    }
-
+  const ensureVendorScript = useCallback(() => {
     let script = document.getElementById(
       QALADESK_SCRIPT_ID,
     ) as HTMLScriptElement | null
-
     if (
       script &&
       (script.src !== QALADESK_SCRIPT_SRC ||
         script.dataset.botId !== QALADESK_BOT_ID)
     ) {
       console.error('A conflicting QalaDesk script is already present.')
-    } else if (!script) {
-      script = document.createElement('script')
-      script.id = QALADESK_SCRIPT_ID
-      script.src = QALADESK_SCRIPT_SRC
-      script.async = true
-      script.dataset.botId = QALADESK_BOT_ID
-      script.addEventListener(
-        'load',
-        () => {
-          script!.dataset.qaladeskLoaded = 'true'
-          scheduleSync()
-        },
-        { once: true },
-      )
-      script.addEventListener(
-        'error',
-        () => console.error('The QalaDesk widget script failed to load.'),
-        { once: true },
-      )
-      document.body.appendChild(script)
+      return
+    }
+    if (script) return
+    script = document.createElement('script')
+    script.id = QALADESK_SCRIPT_ID
+    script.src = QALADESK_SCRIPT_SRC
+    script.async = true
+    script.dataset.botId = QALADESK_BOT_ID
+    script.addEventListener(
+      'load',
+      () => {
+        script!.dataset.qaladeskLoaded = 'true'
+        scheduleSync()
+      },
+      { once: true },
+    )
+    script.addEventListener(
+      'error',
+      () => console.error('The QalaDesk widget script failed to load.'),
+      { once: true },
+    )
+    document.body.appendChild(script)
+  }, [scheduleSync])
+
+  // Mount once: baseline overflow, observers and global listeners live for the
+  // whole lifetime of the single widget instance and are cleaned up together.
+  useEffect(() => {
+    mountedRef.current = true
+    baselineOverflowRef.current = document.body.style.overflow
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !isVisibleState(panelStateRef.current)) {
+        return
+      }
+      closeVendorPanel()
+      applyState('closed')
+    }
+    const handleOverlay = () => {
+      if (!isVisibleState(panelStateRef.current)) return
+      closeVendorPanel()
+      applyState('closed')
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('journal:overlay-open', handleOverlay)
+
+    const mobileNavigation = document.getElementById('mobile-navigation')
+    mobileNavRef.current = mobileNavigation
+    const navigationObserver =
+      mobileNavigation && typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            const navOpen =
+              mobileNavigation.getAttribute('data-open') === 'true'
+            if (navOpen) {
+              closeVendorPanel()
+              applyState('closed')
+            }
+            document.body.classList.toggle(
+              'qaladesk-widget-hidden',
+              navOpen || PRIVATE_WORKFLOW_PATHS.includes(pathnameRef.current),
+            )
+            scheduleSync()
+          })
+        : null
+    if (mobileNavigation && navigationObserver) {
+      navigationObserver.observe(mobileNavigation, {
+        attributes: true,
+        attributeFilter: ['data-open'],
+      })
     }
 
     let widgetObserver: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined') {
       widgetObserver = new MutationObserver((records) => {
-        // Our own body class toggles must never re-trigger a sync loop.
-        const meaningful = records.some(
-          (record) =>
-            !(
-              record.type === 'attributes' &&
-              record.target === document.body &&
-              record.attributeName === 'class'
-            ),
-        )
+        const wrapper = wrapperRef.current
+        const meaningful = records.some((record) => {
+          const target = record.target as Node
+          // Our own body classes and our own wrapper never trigger a sync.
+          if (
+            record.type === 'attributes' &&
+            target === document.body &&
+            record.attributeName === 'class'
+          ) {
+            return false
+          }
+          if (
+            wrapper &&
+            (target === wrapper || wrapper.contains(target))
+          ) {
+            return false
+          }
+          return true
+        })
         if (meaningful) scheduleSync()
       })
       widgetObserver.observe(document.body, {
@@ -264,127 +308,88 @@ function QalaDeskWidget({ contactEmail }: QalaDeskWidgetProps) {
       })
     }
 
-    syncMobileNavigation()
-    syncPanel()
-
     return () => {
+      mountedRef.current = false
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('journal:overlay-open', handleOverlay)
       navigationObserver?.disconnect()
       widgetObserver?.disconnect()
-    }
-    // pathname changes re-run this effect so private routes stay clean.
-  }, [applyOpenState, isPrivateWorkflow, pathname, scheduleSync, syncPanel])
-
-  // Route changes always close the panel and unlock body scrolling.
-  useEffect(() => {
-    closeVendorPanel()
-    applyOpenState(false, true)
-  }, [applyOpenState, pathname])
-
-  // Unmount: restore scrolling, close our state, and hide the vendor launcher
-  // because private layouts do not mount this widget at all.
-  useEffect(
-    () => () => {
-      unlockBodyScroll()
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current)
+        syncTimerRef.current = null
+      }
+      closeVendorPanel()
       document.body.classList.remove('qaladesk-panel-open')
       document.body.classList.add('qaladesk-widget-hidden')
-    },
-    [],
-  )
+      document.body.style.overflow = baselineOverflowRef.current ?? ''
+    }
+  }, [applyState, scheduleSync])
 
-  // Focus the close button when the panel opens.
+  // Route changes always close the panel, unlock scrolling, and load the
+  // vendor script lazily the first time a public route is visited.
   useEffect(() => {
-    if (!panelOpen) return
+    const isPrivate = PRIVATE_WORKFLOW_PATHS.includes(pathname)
+    closeVendorPanel()
+    applyState('closed')
+    if (isPrivate) {
+      document.body.classList.add('qaladesk-widget-hidden')
+      return
+    }
+    const navOpen =
+      mobileNavRef.current?.getAttribute('data-open') === 'true'
+    document.body.classList.toggle('qaladesk-widget-hidden', Boolean(navOpen))
+    ensureVendorScript()
+    scheduleSync()
+  }, [applyState, ensureVendorScript, pathname, scheduleSync])
+
+  // Focus our close button whenever the panel opens.
+  useEffect(() => {
+    if (!isOpen) return
     const timer = window.setTimeout(() => {
       closeButtonRef.current?.focus()
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [panelOpen])
+  }, [isOpen])
 
-  // Safety net on every open: the panel must sit inside the viewport and be
-  // at least 200px tall. Otherwise reset our wrapper and offer the fallback.
+  // Geometry safety net: CSS sizes the panel, so an out-of-viewport panel
+  // means the vendor layout fought back. Show the calm fallback instead.
   useEffect(() => {
-    if (!panelOpen) return
+    if (!isOpen) return
     let cancelled = false
-    const checkGeometry = () => {
-      if (cancelled) return
-      const wrapper = wrapperRef.current
-      const panel = findPanel()
-      if (!wrapper || !panel) {
-        setFallbackVisible(true)
-        return
-      }
-      const isInsideViewport = (rect: DOMRect) =>
-        rect.height >= MIN_WIDGET_HEIGHT &&
-        rect.width >= 160 &&
-        rect.top >= -0.5 &&
-        rect.left >= -0.5 &&
-        rect.right <= window.innerWidth + 0.5 &&
-        rect.bottom <= window.innerHeight + 0.5
-      let rect = panel.getBoundingClientRect()
-      if (!isInsideViewport(rect)) {
-        resetWrapper(wrapper)
-        rect = panel.getBoundingClientRect()
-        if (!isInsideViewport(rect)) setFallbackVisible(true)
-      }
+    const check = () => {
+      if (cancelled || !mountedRef.current) return
+      if (!panelGeometryIsValid(findPanel())) setFallbackVisible(true)
     }
     let frame: number | null = null
-    let timer: number | null = null
     if (typeof window.requestAnimationFrame === 'function') {
-      frame = window.requestAnimationFrame(checkGeometry)
+      frame = window.requestAnimationFrame(check)
     }
-    timer = window.setTimeout(checkGeometry, 60)
+    const timer = window.setTimeout(check, 60)
     return () => {
       cancelled = true
       if (frame !== null && typeof window.cancelAnimationFrame === 'function') {
         window.cancelAnimationFrame(frame)
       }
-      if (timer !== null) window.clearTimeout(timer)
+      window.clearTimeout(timer)
     }
-  }, [panelOpen, retryCount])
+  }, [isOpen, retryCount])
 
   // Four-second fallback when the widget content never paints.
   useEffect(() => {
-    if (!panelOpen) {
+    if (!isOpen) {
       setFallbackVisible(false)
       return
     }
-    let active = true
     const timer = window.setTimeout(() => {
-      if (active && widgetAreaIsEmpty()) setFallbackVisible(true)
+      if (mountedRef.current && widgetAreaIsEmpty()) setFallbackVisible(true)
     }, FALLBACK_DELAY_MS)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [panelOpen, retryCount])
-
-  // Escape closes the open chat panel and returns focus to the launcher.
-  useEffect(() => {
-    if (!panelOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      closeVendorPanel()
-      applyOpenState(false)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [applyOpenState, panelOpen])
-
-  // Auto-close the chat when a cart drawer or checkout dialog opens.
-  useEffect(() => {
-    if (!panelOpen) return
-    const handleOverlay = () => {
-      closeVendorPanel()
-      applyOpenState(false)
-    }
-    window.addEventListener('journal:overlay-open', handleOverlay)
-    return () => window.removeEventListener('journal:overlay-open', handleOverlay)
-  }, [applyOpenState, panelOpen])
+    return () => window.clearTimeout(timer)
+  }, [isOpen, retryCount])
 
   const handleClose = useCallback(() => {
     closeVendorPanel()
-    applyOpenState(false)
-  }, [applyOpenState])
+    applyState('closed')
+  }, [applyState])
 
   const handleRetry = useCallback(() => {
     setFallbackVisible(false)
@@ -392,20 +397,21 @@ function QalaDeskWidget({ contactEmail }: QalaDeskWidgetProps) {
     setRetryCount((count) => count + 1)
   }, [])
 
-  // Mount the wrapper once. Closing only flips data-open on our own element.
   return (
     <div
-      aria-hidden={!panelOpen}
+      aria-hidden={!isOpen}
       className="qaladesk-wrapper"
-      data-open={panelOpen ? 'true' : 'false'}
+      data-open={isOpen ? 'true' : 'false'}
+      data-state={panelState}
       ref={wrapperRef}
     >
-      {panelOpen && (
+      {isOpen && (
         <>
           <div className="qaladesk-close-header">
             <span className="qaladesk-close-title">Chat with The Journal</span>
             <button
               aria-label="Close chat"
+              autoFocus
               className="qaladesk-close-button"
               onClick={handleClose}
               ref={closeButtonRef}

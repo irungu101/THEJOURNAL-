@@ -8,8 +8,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAuthenticatedReader, IsPublicationManager
+from apps.core.public_cache import PublicCacheListMixin
+from apps.core.query_params import clean_search
 
 from .models import Product, ProductOrder
+from .shop_services import with_reserved_quantities
 from .serializers import (
     ProductOrderSerializer,
     ProductSerializer,
@@ -81,7 +84,7 @@ class StudioProductListCreateView(APIView):
         if featured_filter is not None:
             queryset = queryset.filter(is_featured=featured_filter)
 
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(
                 Q(name__icontains=search)
@@ -180,16 +183,18 @@ class StudioProductOrderDetailView(APIView):
         return Response(ProductOrderSerializer(order).data)
 
 
-class PublicProductListView(ListAPIView):
+class PublicProductListView(PublicCacheListMixin, ListAPIView):
     serializer_class = PublicProductSerializer
     permission_classes = (AllowAny,)
     pagination_class = PublicProductPagination
+    public_cache_group = "shop"
 
     def get_queryset(self):
-        return Product.objects.filter(status=Product.Status.PUBLISHED).order_by(
-            "-is_featured",
-            "-updated_at",
-            "-pk",
+        return with_reserved_quantities(
+            Product.objects.filter(status=Product.Status.PUBLISHED)
+            .select_related("category")
+            .prefetch_related("images", "variants", "pickup_points")
+            .order_by("-is_featured", "-updated_at", "-pk")
         )
 
 
@@ -200,4 +205,8 @@ class PublicProductDetailView(RetrieveAPIView):
     lookup_url_kwarg = "slug"
 
     def get_queryset(self):
-        return Product.objects.filter(status=Product.Status.PUBLISHED)
+        return with_reserved_quantities(
+            Product.objects.filter(status=Product.Status.PUBLISHED)
+            .select_related("category")
+            .prefetch_related("images", "variants", "pickup_points")
+        )

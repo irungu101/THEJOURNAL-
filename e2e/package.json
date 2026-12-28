@@ -2,8 +2,14 @@
   "name": "journal-e2e",
   "private": true,
   "type": "module",
-  "description": "Headless layout checks for the built frontend. Separate from the Render build.",
+  "description": "Real-browser Playwright checks for the built app. Separate from the Render build.",
   "scripts": {
+    "e2e": "playwright test",
+    "e2e:shots": "node run-shots.mjs",
     "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "playwright": "^1.66.1"
   }
 }

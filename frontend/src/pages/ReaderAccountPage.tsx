@@ -43,6 +43,9 @@ import type {
 } from '../features/memberships/membershipTypes'
 import { useReaderProductOrders } from '../features/products/productQueries'
 import { useReaderTicketOrders } from '../features/events/eventQueries'
+import { shopApi } from '../features/cart/shopApi'
+import type { ShopOrder } from '../features/cart/shopApi'
+import AccountOrdersTickets from './AccountOrdersTickets'
 import { communityApi } from '../features/community/communityApi'
 import { rewardsApi } from '../features/rewards/rewardsApi'
 import type { MyRewards } from '../features/rewards/rewardsApi'
@@ -320,7 +323,11 @@ function ReaderAccountPage() {
     if (eventsEnabled) tabs.push('tickets')
     return tabs
   }, [eventsEnabled, shopEnabled])
-  const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : 'home'
+  const activeTab = allowedTabs.includes(requestedTab)
+    ? requestedTab
+    : requestedTab === 'orders' && eventsEnabled
+      ? 'tickets'
+      : 'home'
   const [moreOpen, setMoreOpen] = useState(false)
   const scrollMemory = useRef<Record<string, number>>({})
   const previousTab = useRef(activeTab)
@@ -328,8 +335,13 @@ function ReaderAccountPage() {
   const [membershipPage, setMembershipPage] = useState(1)
   const [purchasePage, setPurchasePage] = useState(1)
   const [transactionPage, setTransactionPage] = useState(1)
-  const [productOrderPage, setProductOrderPage] = useState(1)
-  const [ticketOrderPage, setTicketOrderPage] = useState(1)
+  const [productOrderPage] = useState(1)
+  const [ticketOrderPage] = useState(1)
+  const [orderScreenTab, setOrderScreenTab] = useState<'orders' | 'tickets' | 'receipts'>('orders')
+  const [shopOrders, setShopOrders] = useState<ShopOrder[] | null>(null)
+  const [shopOrdersLoading, setShopOrdersLoading] = useState(Boolean(shopEnabled))
+  const [shopOrdersError, setShopOrdersError] = useState<unknown>(null)
+  const [shopOrdersReload, setShopOrdersReload] = useState(0)
   const [rewardsSummary, setRewardsSummary] = useState<MyRewards | null>(null)
   const [communityUnread, setCommunityUnread] = useState<number | null>(null)
 
@@ -354,6 +366,39 @@ function ReaderAccountPage() {
   const entitlementsQuery = useReaderEntitlements(readerId)
   const productOrdersQuery = useReaderProductOrders(shopEnabled ? readerId : undefined, productOrderPage)
   const ticketOrdersQuery = useReaderTicketOrders(eventsEnabled ? readerId : undefined, ticketOrderPage)
+
+  useEffect(() => {
+    if (!shopEnabled || !readerId) {
+      setShopOrders(null)
+      setShopOrdersLoading(false)
+      setShopOrdersError(null)
+      return
+    }
+    let active = true
+    setShopOrdersLoading(true)
+    setShopOrdersError(null)
+    shopApi
+      .getOrders()
+      .then((value) => {
+        if (!active) return
+        setShopOrders(Array.isArray(value) ? value : [])
+      })
+      .catch((caught) => {
+        if (active) setShopOrdersError(caught)
+      })
+      .finally(() => {
+        if (active) setShopOrdersLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [shopEnabled, readerId, shopOrdersReload])
+
+  useEffect(() => {
+    if (activeTab === 'orders') setOrderScreenTab('orders')
+    else if (activeTab === 'tickets') setOrderScreenTab('tickets')
+  }, [activeTab])
+
   const activeEntitlementCount =
     entitlementsQuery.data?.results.filter(
       (entitlement) => entitlement.status === 'ACTIVE' && entitlement.isActiveAt,
@@ -407,6 +452,8 @@ function ReaderAccountPage() {
 
   function selectTab(tabId: string) {
     setMoreOpen(false)
+    if (tabId === 'orders') setOrderScreenTab('orders')
+    else if (tabId === 'tickets') setOrderScreenTab('tickets')
     if (tabId === activeTab) return
     scrollMemory.current[activeTab] = window.scrollY
     setSearchParams({ tab: tabId })
@@ -541,6 +588,19 @@ function ReaderAccountPage() {
   const moreItems: Array<{ id: string; label: string; icon: LucideIcon; link?: string; onClick?: () => void }> = []
   if (shopEnabled) moreItems.push({ id: 'orders', label: 'My orders', icon: Package })
   if (eventsEnabled) moreItems.push({ id: 'tickets', label: 'My tickets', icon: Ticket })
+  if (hasOrdersOrTickets) {
+    moreItems.push({
+      id: 'receipts',
+      label: 'My receipts',
+      icon: CreditCard,
+      onClick: () => {
+        setMoreOpen(false)
+        setOrderScreenTab('receipts')
+        const outer = shopEnabled ? 'orders' : 'tickets'
+        if (outer !== activeTab) setSearchParams({ tab: outer })
+      },
+    })
+  }
   moreItems.push({ id: 'payments', label: 'My payments', icon: CreditCard })
   moreItems.push({ id: 'notifications', label: 'Notifications', icon: Bell, link: '/notifications' })
   moreItems.push({ id: 'settings', label: 'Account settings', icon: Settings })
@@ -623,7 +683,13 @@ function ReaderAccountPage() {
                   {initialsFor(displayName)}
                 </span>
                 <div className="account-home-hero-copy">
-                  <h1 className="account-home-heading" id="reader-account-title">Welcome back, {displayHandle}</h1>
+                  <h1
+                    className="account-home-heading"
+                    id="reader-account-title"
+                    title={`Welcome back, ${displayHandle}`}
+                  >
+                    Welcome back, {displayHandle}
+                  </h1>
                   <span className="account-status-chip">{statusChip}</span>
                 </div>
                 <Link className="button button-primary account-home-primary" to={primaryHomeAction.to}>
@@ -726,9 +792,11 @@ function ReaderAccountPage() {
                     <p className="account-home-stat">
                       {[
                         shopEnabled
-                          ? productOrdersQuery.data
-                            ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}`
-                            : 'Loading orders…'
+                          ? shopOrders
+                            ? `${shopOrders.length} shop order${shopOrders.length === 1 ? '' : 's'}`
+                            : productOrdersQuery.data
+                              ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}`
+                              : 'Loading orders…'
                           : '',
                         eventsEnabled
                           ? ticketOrdersQuery.data
@@ -921,186 +989,48 @@ function ReaderAccountPage() {
               )}
             </section>
 
-            {/* Orders */}
-            {shopEnabled && (
+            {/* Orders and tickets */}
+            {hasOrdersOrTickets && (
               <section
-                aria-labelledby="reader-product-orders-title"
+                aria-labelledby="reader-orders-tickets-title"
                 className="account-panel"
-                hidden={activeTab !== 'orders'}
-                id="product-orders"
+                hidden={activeTab !== 'orders' && activeTab !== 'tickets'}
+                id="orders-tickets"
               >
-                <PageHeader title="My orders" description="Shop orders you have placed." />
-                {productOrdersQuery.isPending && <Skeleton label="Loading your orders…" />}
-                {productOrdersQuery.isError && (
-                  <QueryError
-                    error={productOrdersQuery.error}
-                    onRetry={() => void productOrdersQuery.refetch()}
-                  />
-                )}
-                {productOrdersQuery.isSuccess && productOrdersQuery.data.count === 0 && (
-                  <div className="reader-empty-state">
-                    <p>You have no shop orders yet.</p>
-                    <Link className="button button-outline" to="/products">
-                      Visit the shop <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-                )}
-                {productOrdersQuery.isSuccess && productOrdersQuery.data.results.length > 0 && (
-                  <>
-                    <div className="reader-record-list">
-                      {productOrdersQuery.data.results.map((order) => (
-                        <article className="reader-record-card" key={order.id}>
-                          <div className="reader-record-heading">
-                            <div>
-                              <span className="eyebrow">Shop order</span>
-                              <h3>{order.productName}</h3>
-                            </div>
-                            <span className="reader-record-status">
-                              {membershipStatusLabel(order.status)}
-                            </span>
-                          </div>
-                          <dl className="reader-record-details">
-                            <div>
-                              <dt>Amount</dt>
-                              <dd>
-                                {formatMembershipAmount(order.amount, order.currency)} · Qty {order.quantity}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Reference</dt>
-                              <dd>
-                                <code>{order.transactionReference}</code>
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Delivery</dt>
-                              <dd>{order.fulfilmentStatus.toLowerCase().replaceAll('_', ' ')}</dd>
-                            </div>
-                          </dl>
-                        </article>
-                      ))}
-                    </div>
-                    <div className="reader-pagination" aria-label="Order pages">
-                      <span>Page {productOrderPage}</span>
-                      <button
-                        aria-label="Previous order page"
-                        disabled={!productOrdersQuery.data.previous}
-                        onClick={() => setProductOrderPage((page) => Math.max(1, page - 1))}
-                        type="button"
-                      >
-                        <ChevronLeft size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        aria-label="Next order page"
-                        disabled={!productOrdersQuery.data.next}
-                        onClick={() => setProductOrderPage((page) => page + 1)}
-                        type="button"
-                      >
-                        <ChevronRight size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
-
-            {/* Tickets */}
-            {eventsEnabled && (
-              <section
-                aria-labelledby="reader-event-tickets-title"
-                className="account-panel"
-                hidden={activeTab !== 'tickets'}
-                id="event-tickets"
-              >
-                <PageHeader title="My tickets" description="Event tickets you have bought." />
-                {ticketOrdersQuery.isPending && <Skeleton label="Loading your tickets…" />}
-                {ticketOrdersQuery.isError && (
-                  <QueryError error={ticketOrdersQuery.error} onRetry={() => void ticketOrdersQuery.refetch()} />
-                )}
-                {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.count === 0 && (
-                  <div className="reader-empty-state">
-                    <p>You have no event tickets yet.</p>
-                    <Link className="button button-outline" to="/events">
-                      See events <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-                )}
-                {ticketOrdersQuery.isSuccess && ticketOrdersQuery.data.results.length > 0 && (
-                  <>
-                    <div className="reader-record-list">
-                      {ticketOrdersQuery.data.results.map((order) => (
-                        <article className="reader-record-card" key={order.id}>
-                          <div className="reader-record-heading">
-                            <div>
-                              <span className="eyebrow">Event ticket</span>
-                              <h3>{order.eventTitle}</h3>
-                            </div>
-                            <span className="reader-record-status">
-                              {membershipStatusLabel(order.status)}
-                            </span>
-                          </div>
-                          <dl className="reader-record-details">
-                            <div>
-                              <dt>Ticket</dt>
-                              <dd>
-                                {order.ticketTypeName} · Qty {order.quantity}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Amount</dt>
-                              <dd>{formatMembershipAmount(order.amount, order.currency)}</dd>
-                            </div>
-                            <div>
-                              <dt>Reference</dt>
-                              <dd>
-                                <code>{order.transactionReference}</code>
-                              </dd>
-                            </div>
-                            {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
-                              <div>
-                                <dt>Ticket codes</dt>
-                                <dd>
-                                  {order.tickets.map((ticket) => (
-                                    <div className="reader-ticket-qr" key={ticket.id}>
-                                      <img
-                                        alt={`QR code for ticket ${ticket.ticketIndex + 1}`}
-                                        className="qr-image is-compact"
-                                        height={150}
-                                        loading="lazy"
-                                        src={`/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`}
-                                        width={150}
-                                      />
-                                      <code>{ticket.code}</code> · {ticket.holderName}
-                                    </div>
-                                  ))}
-                                </dd>
-                              </div>
-                            )}
-                          </dl>
-                        </article>
-                      ))}
-                    </div>
-                    <div className="reader-pagination" aria-label="Ticket pages">
-                      <span>Page {ticketOrderPage}</span>
-                      <button
-                        aria-label="Previous ticket page"
-                        disabled={!ticketOrdersQuery.data.previous}
-                        onClick={() => setTicketOrderPage((page) => Math.max(1, page - 1))}
-                        type="button"
-                      >
-                        <ChevronLeft size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        aria-label="Next ticket page"
-                        disabled={!ticketOrdersQuery.data.next}
-                        onClick={() => setTicketOrderPage((page) => page + 1)}
-                        type="button"
-                      >
-                        <ChevronRight size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </>
-                )}
+                <PageHeader
+                  title="Orders and tickets"
+                  description="Your shop orders, event tickets and receipts in one place."
+                />
+                <AccountOrdersTickets
+                  eventsEnabled={eventsEnabled}
+                  initialTab={orderScreenTab}
+                  legacyOrders={{
+                    data: productOrdersQuery.data?.results ?? [],
+                    loading: productOrdersQuery.isPending,
+                    isError: productOrdersQuery.isError,
+                    onRetry: () => void productOrdersQuery.refetch(),
+                  }}
+                  onTabChange={setOrderScreenTab}
+                  shopEnabled={shopEnabled}
+                  shopOrders={{
+                    data: shopOrders ?? [],
+                    loading: shopOrdersLoading,
+                    isError: Boolean(shopOrdersError),
+                    onRetry: () => setShopOrdersReload((value) => value + 1),
+                  }}
+                  ticketOrders={{
+                    data: ticketOrdersQuery.data?.results ?? [],
+                    loading: ticketOrdersQuery.isPending,
+                    isError: ticketOrdersQuery.isError,
+                    onRetry: () => void ticketOrdersQuery.refetch(),
+                  }}
+                  transactions={{
+                    data: transactionsQuery.data?.results ?? [],
+                    loading: transactionsQuery.isPending,
+                    isError: transactionsQuery.isError,
+                    onRetry: () => void transactionsQuery.refetch(),
+                  }}
+                />
               </section>
             )}
 

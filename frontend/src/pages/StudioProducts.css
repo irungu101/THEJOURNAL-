@@ -820,3 +820,22 @@
 .studio-product-variant-row button {
   min-height: 44px;
 }
+
+/* Part 4: how customers get this product */
+.studio-product-fulfilment-switches {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.studio-product-fulfilment-switches label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+.studio-product-fulfilment-switches input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-plum);
+}

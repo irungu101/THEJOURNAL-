@@ -320,3 +320,24 @@ git and chat.
 5. Keep `/health` uncached so uptime monitors see the origin.
 6. Set the Render environment variable `FRONTEND_URL` and `ALLOWED_HOSTS` to
    the custom domain and add it to Render's custom domain settings.
+
+### Turning on CSP enforcement (`CSP_ENFORCE`)
+
+The site starts in report-only mode so nothing breaks. To turn enforcement on
+safely, follow these steps:
+
+1. Open the live site in Microsoft Edge or Chrome and open Developer Tools
+   **Console**. Use Paystack checkout, Google sign-in, the chat widget, shop
+   images, fonts and receipts so every external host is exercised.
+2. Read every line that starts with `[Report Only] Refused to` (or filter the
+   Console by `Content Security Policy`). Each line names the blocked URL or
+   inline script.
+3. If a needed host is blocked, add it to `CONTENT_SECURITY_POLICY` in
+   `backend/config/settings.py`, deploy, and repeat steps 1 and 2 until the
+   Console shows no report-only violations for normal use.
+4. In Render, add the environment variable `CSP_ENFORCE=true` and deploy. The
+   response now sends `Content-Security-Policy` instead of
+   `Content-Security-Policy-Report-Only`.
+5. Check the Console again on the first visits. If something breaks, set
+   `CSP_ENFORCE=false` (or remove the variable) and deploy to return to
+   report-only mode. Never edit or paste secrets into reports or tickets.

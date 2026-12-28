@@ -67,6 +67,8 @@ interface ProductFormValues {
   isFeatured: boolean
   salePrice: string
   pickupPointIds: number[]
+  pickupEnabled: boolean
+  deliveryEnabled: boolean
   variants: VariantDraft[]
 }
 
@@ -117,6 +119,8 @@ function initialValues(product?: CreatorProduct): ProductFormValues {
     isFeatured: product?.isFeatured ?? false,
     salePrice: product?.salePrice ?? '',
     pickupPointIds: product?.pickupPointIds ?? [],
+    pickupEnabled: product?.pickupEnabled !== false,
+    deliveryEnabled: product?.deliveryEnabled !== false,
     variants: (product?.variants ?? []).map((variant) => ({
       key: nextVariantKey(),
       name: variant.name,
@@ -206,6 +210,7 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
   const [isSaving, setIsSaving] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([])
+  const [deliveryAreaCount, setDeliveryAreaCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -213,6 +218,12 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       .getPickupPoints()
       .then((points) => {
         if (active) setPickupPoints(points.filter((point) => point.is_active))
+      })
+      .catch(() => undefined)
+    shopApi
+      .getDeliveryAreas()
+      .then((areas) => {
+        if (active) setDeliveryAreaCount(areas.filter((area) => area.is_active).length)
       })
       .catch(() => undefined)
     return () => {
@@ -364,6 +375,13 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       setErrors(nextErrors)
       return null
     }
+    if (
+      !values.pickupEnabled &&
+      !values.deliveryEnabled &&
+      product?.status === 'PUBLISHED'
+    ) {
+      nextErrors.pickupEnabled = 'Turn on pickup or delivery before publishing this product.'
+    }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return null
 
@@ -382,7 +400,9 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
       status: product?.status ?? 'DRAFT',
       isFeatured: values.isFeatured,
       ...(salePrice !== null ? { salePrice } : {}),
-      ...(pickupPoints.length > 1 ? { pickupPointIds: values.pickupPointIds } : {}),
+      pickupEnabled: values.pickupEnabled,
+      deliveryEnabled: values.deliveryEnabled,
+      ...(pickupPoints.length > 0 ? { pickupPointIds: values.pickupPointIds } : {}),
       ...(variants.length > 0 || (product?.variants?.length ?? 0) > 0
         ? { variants: variants.filter((row): row is NonNullable<typeof row> => row !== null) }
         : {}),
@@ -894,38 +914,87 @@ function ProductEditor({ product }: { product?: CreatorProduct }) {
                 <Star aria-hidden="true" size={14} /> Add option
               </button>
             </details>
-            {pickupPoints.length > 1 && (
-              <fieldset className="studio-product-field is-wide studio-product-pickup">
-                <legend>Available for pickup at</legend>
-                <p className="studio-product-options-hint">
-                  Tick the pickup points that can supply this product. Leave all
-                  unticked to offer it at every pickup point.
+            <fieldset className="studio-product-field is-wide studio-product-pickup">
+              <legend>How customers get this</legend>
+              <p className="studio-product-options-hint">
+                Turn on at least one way for customers to receive this product.
+              </p>
+              <div className="studio-product-fulfilment-switches">
+                <label>
+                  <input
+                    checked={values.pickupEnabled}
+                    onChange={(event) => setValue('pickupEnabled', event.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>
+                    <strong>Pickup</strong> · customers collect it from you.
+                  </span>
+                </label>
+                <label>
+                  <input
+                    checked={values.deliveryEnabled}
+                    onChange={(event) => setValue('deliveryEnabled', event.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>
+                    <strong>Delivery</strong> · we deliver using the delivery area fees.
+                  </span>
+                </label>
+              </div>
+              {errors.pickupEnabled && (
+                <p className="studio-product-field-error" role="alert">
+                  {errors.pickupEnabled}
                 </p>
-                <ul>
-                  {pickupPoints.map((point) => (
-                    <li key={point.id}>
-                      <label>
-                        <input
-                          checked={values.pickupPointIds.includes(point.id)}
-                          onChange={(event) =>
-                            setValue(
-                              'pickupPointIds',
-                              event.target.checked
-                                ? [...values.pickupPointIds, point.id]
-                                : values.pickupPointIds.filter((value) => value !== point.id),
-                            )
-                          }
-                          type="checkbox"
-                        />
-                        <span>
-                          <strong>{point.name}</strong> · {point.address}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
-            )}
+              )}
+              {values.pickupEnabled && pickupPoints.length > 0 && (
+                <>
+                  <p className="studio-product-options-hint">
+                    Tick the pickup points that can supply this product. Leave all
+                    unticked to offer it at every pickup point.
+                  </p>
+                  <ul>
+                    {pickupPoints.map((point) => (
+                      <li key={point.id}>
+                        <label>
+                          <input
+                            checked={values.pickupPointIds.includes(point.id)}
+                            onChange={(event) =>
+                              setValue(
+                                'pickupPointIds',
+                                event.target.checked
+                                  ? [...values.pickupPointIds, point.id]
+                                  : values.pickupPointIds.filter((value) => value !== point.id),
+                              )
+                            }
+                            type="checkbox"
+                          />
+                          <span>
+                            <strong>{point.name}</strong> · {point.address}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p className="studio-product-options-hint" role="status">
+                {[
+                  values.pickupEnabled
+                    ? values.pickupPointIds.length === 0
+                      ? 'Pickup at all pickup points.'
+                      : `Pickup at ${pickupPoints
+                          .filter((point) => values.pickupPointIds.includes(point.id))
+                          .map((point) => point.name)
+                          .join(', ') || 'selected pickup points'}.`
+                    : '',
+                  values.deliveryEnabled
+                    ? `Delivery to ${deliveryAreaCount} area${deliveryAreaCount === 1 ? '' : 's'}.`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || 'Turn on pickup or delivery before publishing.'}
+              </p>
+            </fieldset>
             <label className="studio-product-field">
               <span>Availability</span>
               <select

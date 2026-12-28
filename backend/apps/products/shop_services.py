@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
+from apps.core.email import run_email_safely
 from apps.memberships.models import PaymentTransaction
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
 from apps.memberships.services import (
@@ -91,6 +92,30 @@ def reserved_quantity_for(*, product, variant=None, at=None, exclude_order_id=No
     return queryset.aggregate(total=Sum("quantity"))["total"] or 0
 
 
+def with_reserved_quantities(queryset, at=None):
+    """Annotate product querysets with pending reserved units in one query."""
+    from django.db.models import IntegerField, OuterRef, Subquery, Value
+    from django.db.models.functions import Coalesce
+
+    at = at or timezone.now()
+    reserved = (
+        OrderItem.objects.filter(
+            product=OuterRef("pk"),
+            variant__isnull=True,
+            order__status=Order.Status.PENDING,
+            order__reservation_expires_at__gt=at,
+        )
+        .values("product")
+        .annotate(total=Sum("quantity"))
+        .values("total")
+    )
+    return queryset.annotate(
+        reserved_quantity_cached=Coalesce(
+            Subquery(reserved, output_field=IntegerField()), Value(0)
+        )
+    )
+
+
 def stock_available(*, product, variant=None, at=None, exclude_order_id=None) -> int:
     if variant is not None and variant.stock_quantity is not None:
         base = variant.stock_quantity
@@ -153,6 +178,9 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
         raise ShopError("Your cart is empty.")
     if len(raw_items) > 50:
         raise ShopError("Too many items in one order.")
+    method = str(fulfilment_method or Order.FulfilmentMethod.COLLECTION).upper()
+    if method not in Order.FulfilmentMethod.values:
+        raise ShopError("Choose collection or delivery.")
     wanted: dict[tuple[int, int | None], int] = {}
     for entry in raw_items:
         if not isinstance(entry, dict):
@@ -196,6 +224,14 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
             or product.availability != Product.Availability.AVAILABLE
         ):
             raise ShopError(f"“{product.name}” is not available right now.")
+        if method == Order.FulfilmentMethod.COLLECTION and not product.pickup_enabled:
+            raise ShopError(
+                f"“{product.name}” cannot be collected. Remove it from your cart or choose delivery."
+            )
+        if method == Order.FulfilmentMethod.DELIVERY and not product.delivery_enabled:
+            raise ShopError(
+                f"“{product.name}” is pickup only. Remove it from your cart or choose pickup."
+            )
         variant = None
         if variant_id is not None:
             variant = variants.get(variant_id)
@@ -235,14 +271,20 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
         raise ShopError("Enter a valid email address for your receipt.")
     note = str(customer.get("note", ""))[:1000]
 
-    method = str(fulfilment_method or Order.FulfilmentMethod.COLLECTION).upper()
-    if method not in Order.FulfilmentMethod.values:
-        raise ShopError("Choose collection or delivery.")
+    minimum_order = settings_obj.minimum_order
+    if minimum_order is not None and subtotal < minimum_order:
+        shortfall = minimum_order - subtotal
+        raise ShopError(
+            f"The minimum order is KES {int(minimum_order):,}. "
+            f"Add KES {int(shortfall):,} more to check out."
+        )
     delivery_fee = Decimal("0")
     pickup_point_name = ""
     pickup_point_address = ""
     pickup_point_hours = ""
+    pickup_point_phone = ""
     delivery_area_name = ""
+    delivery_area_estimated_time = ""
     delivery_area_fee = None
     # Address, town and region are optional in both modes; keep them if given.
     address = str(customer.get("address") or customer.get("address_line") or "").strip()
@@ -269,6 +311,7 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
             pickup_point_name = chosen_point.name[:150]
             pickup_point_address = chosen_point.address
             pickup_point_hours = (chosen_point.hours or "")[:200]
+            pickup_point_phone = (chosen_point.phone or "")[:40]
         elif raw_point_id not in (None, ""):
             raise ShopError("Choose a valid pickup point.")
         else:
@@ -292,11 +335,16 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
                 raise ShopError("Choose a delivery area.")
             delivery_fee = _whole_shillings(chosen_area.fee or Decimal("0"))
             delivery_area_name = chosen_area.name[:150]
+            delivery_area_estimated_time = (chosen_area.estimated_time or "")[:120]
             delivery_area_fee = delivery_fee
         else:
             if raw_area_id not in (None, ""):
                 raise ShopError("Choose a valid delivery area.")
             delivery_fee = _whole_shillings(settings_obj.delivery_fee or Decimal("0"))
+        threshold = settings_obj.free_delivery_threshold
+        if threshold is not None and subtotal >= threshold:
+            delivery_fee = Decimal("0")
+            delivery_area_fee = delivery_fee
 
     total = subtotal + delivery_fee
     if total <= 0:
@@ -322,7 +370,9 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
         pickup_point_name=pickup_point_name,
         pickup_point_address=pickup_point_address,
         pickup_point_hours=pickup_point_hours,
+        pickup_point_phone=pickup_point_phone,
         delivery_area_name=delivery_area_name,
+        delivery_area_estimated_time=delivery_area_estimated_time,
         delivery_area_fee=delivery_area_fee,
         subtotal=subtotal,
         delivery_fee=delivery_fee,
@@ -488,23 +538,29 @@ def send_order_receipt(order: Order) -> bool:
             hours_text = order.pickup_point_hours or settings_obj.collection_hours
             if hours_text:
                 lines.append(hours_text)
+            if order.pickup_point_phone:
+                lines.append(f"Phone: {order.pickup_point_phone}")
             if settings_obj.instructions:
                 lines.append(settings_obj.instructions)
         else:
             lines.append("")
             if order.delivery_area_name:
                 lines.append(f"Delivery area: {order.delivery_area_name}")
+            if order.delivery_area_estimated_time:
+                lines.append(f"Estimated delivery: {order.delivery_area_estimated_time}")
             lines.append("Delivery to: " + (", ".join(
                 part for part in (order.delivery_address, order.delivery_city, order.delivery_region) if part
             ) or "address to be arranged"))
-        send_mail(
-            f"Your order {order.order_number} — The Journal",
-            "\n".join(lines),
-            settings.DEFAULT_FROM_EMAIL,
-            [order.email],
-            fail_silently=False,
+        return run_email_safely(
+            lambda: send_mail(
+                f"Your order {order.order_number} — The Journal",
+                "\n".join(lines),
+                settings.DEFAULT_FROM_EMAIL,
+                [order.email],
+                fail_silently=False,
+            ),
+            context=f"order receipt {order.order_number}",
         )
-        return True
     except Exception:
         logger.warning("Order receipt email failed for order %s", order.order_number)
         return False
@@ -729,6 +785,79 @@ def low_stock_products(threshold=None):
         stock_quantity__lte=threshold,
     ).order_by("stock_quantity", "name")
     return products
+
+
+def sanitize_cart_items(raw_items):
+    """Normalise a saved cart for storage. Invalid entries are dropped."""
+    if not isinstance(raw_items, list):
+        return []
+    cleaned = []
+    seen = set()
+    for entry in raw_items[:50]:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            product_id = int(entry.get("productId", entry.get("product_id")))
+            variant_id = entry.get("variantId", entry.get("variant_id"))
+            variant_id = int(variant_id) if variant_id not in (None, "") else None
+            quantity = int(entry.get("quantity", 1))
+        except (TypeError, ValueError):
+            continue
+        if product_id < 1:
+            continue
+        quantity = max(1, min(20, quantity))
+        key = (product_id, variant_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        name = str(entry.get("name", ""))[:255]
+        variant_name = str(entry.get("variantName", entry.get("variant_name", "")))[:180]
+        slug = str(entry.get("slug", ""))[:255]
+        image_url = str(entry.get("imageUrl", entry.get("image_url", "")))[:500]
+        price = entry.get("price", 0)
+        try:
+            price = float(Decimal(str(price)))
+        except (InvalidOperation, TypeError, ValueError):
+            price = 0.0
+        if not name:
+            continue
+        stock = entry.get("stock", entry.get("stock_quantity"))
+        try:
+            stock = int(stock) if stock is not None else None
+        except (TypeError, ValueError):
+            stock = None
+        cleaned.append(
+            {
+                "productId": product_id,
+                "variantId": variant_id,
+                "slug": slug,
+                "name": name,
+                "variantName": variant_name,
+                "price": max(0.0, price),
+                "imageUrl": image_url,
+                "quantity": quantity,
+                "stock": stock,
+            }
+        )
+    return cleaned
+
+
+@transaction.atomic
+def save_reader_cart(reader, raw_items):
+    from .models import SavedCart
+
+    items = sanitize_cart_items(raw_items)
+    cart, _created = SavedCart.objects.get_or_create(reader=reader)
+    cart.items = items
+    cart.save(update_fields=("items", "updated_at"))
+    return cart
+
+
+def load_reader_cart(reader):
+    from .models import SavedCart
+
+    cart = SavedCart.objects.filter(reader=reader).first()
+    return sanitize_cart_items(cart.items) if cart else []
 
 
 def find_order_by_code(raw_code):

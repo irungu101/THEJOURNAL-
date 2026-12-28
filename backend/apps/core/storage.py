@@ -9,8 +9,8 @@ import json
 import os
 import secrets
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -35,7 +35,42 @@ def storage_config():
     bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "").strip()
     if not (url and key and bucket):
         return None
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or not parsed.hostname.endswith(".supabase.co")
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        return None
     return url, key, bucket
+
+
+class _StorageNoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        return None
+
+
+def _open_storage_https(request, timeout=15):
+    """Open only the configured https Supabase endpoint, with timeouts and no redirects."""
+    parsed = urlsplit(request.full_url)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or not parsed.hostname.endswith(".supabase.co")
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+    ):
+        raise URLError("Unsupported storage endpoint.")
+    opener = build_opener(_StorageNoRedirectHandler)
+    return opener.open(request, timeout=timeout)
 
 
 def sniff_image_type(data: bytes) -> str | None:
@@ -153,7 +188,7 @@ def upload_image_to_storage(
         },
     )
     try:
-        with urlopen(request, timeout=15) as response:  # noqa: S310 (fixed https API)
+        with _open_storage_https(request, timeout=15) as response:
             response.read()
     except HTTPError:
         raise ImageUploadError(

@@ -97,6 +97,9 @@ class User(AbstractUser):
     objects = UserManager()
 
     class Meta(AbstractUser.Meta):
+        indexes = [
+            models.Index(fields=("role", "created_at"), name="acct_user_role_created"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["username_normalized"],
@@ -404,6 +407,10 @@ class AccountModerationAuditLog(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=("created_at", "id"), name="acct_mod_created_id"),
+            models.Index(fields=("action", "created_at"), name="acct_mod_action_created"),
+        ]
 
     def __str__(self):
         return f"{self.action} {self.target_email}"
@@ -453,3 +460,6 @@ class PublicationManagerAuditLog(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("created_at", "id"), name="acct_pm_audit_created"),
+        ]

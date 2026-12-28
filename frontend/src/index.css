@@ -171,11 +171,16 @@ html body #QALADESK-bubble:focus-visible {
 
 /* QalaDesk support chatbot: CSS-only panel sizing, light surface, safe areas.
    JavaScript never writes inline styles on vendor elements. The panel is only
-   visible when our own body class qaladesk-panel-open is present. */
+   visible when our own body class qaladesk-panel-open is present.
+
+   Z-index scale (deliberate, page-wide):
+     page 0 · header 40 · bottom tab bar 50 · chat 60 · dialogs 80 · toasts 90
+   The vendor panel sits at 59, just under our chat chrome at 60, so the
+   close header stays clickable above the iframe. */
 html body #QALADESK-bubble {
   right: calc(20px + env(safe-area-inset-right, 0px)) !important;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
-  z-index: 45 !important;
+  z-index: 60 !important;
   width: 56px !important;
   height: 56px !important;
   color-scheme: light !important;
@@ -202,7 +207,8 @@ html body #QALADESK-bubble::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-html body.qaladesk-panel-open #QALADESK-bubble::before {
+html body.qaladesk-panel-open #QALADESK-bubble::before,
+html body #QALADESK-bubble[data-open='true']::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
 }
@@ -257,7 +263,7 @@ html body.qaladesk-panel-open #QALADESK-iframe-container {
   visibility: visible !important;
   transform: none !important;
   transition: none !important;
-  z-index: 1200 !important;
+  z-index: 59 !important;
   box-sizing: border-box !important;
   box-shadow: 0 24px 60px rgb(32 16 40 / 32%) !important;
 }
@@ -277,7 +283,7 @@ html body #QALADESK-iframe-container iframe {
    and the fallback card receive pointer events. */
 .qaladesk-wrapper {
   position: fixed;
-  z-index: 1201;
+  z-index: 60;
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   display: flex;

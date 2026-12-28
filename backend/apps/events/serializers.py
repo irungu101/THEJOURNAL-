@@ -318,7 +318,14 @@ class PublicEventTicketOrderSerializer(serializers.ModelSerializer):
         return value.isoformat() if value else None
 
     def get_payment_fees(self, obj):
-        payment = obj.payment_transactions.first()
+        cached = getattr(obj, "_prefetched_objects_cache", {}).get(
+            "payment_transactions"
+        )
+        if cached is not None:
+            payments = list(cached)
+            payment = payments[0] if payments else None
+        else:
+            payment = obj.payment_transactions.first()
         return str(payment.provider_fees) if payment else "0.00"
 
 

@@ -7,7 +7,9 @@ import time
 
 import pyotp
 import segno
-from django.core.cache import cache
+from apps.core.caching import get_rate_limit_cache
+
+cache = get_rate_limit_cache()
 
 ISSUER_NAME = "The Journal"
 RECOVERY_CODE_COUNT = 10

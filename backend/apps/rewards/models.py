@@ -33,6 +33,9 @@ class RewardGrant(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=("user", "created_at"), name="grant_user_created"),
+        ]
 
 
 class RewardCreditUse(models.Model):
@@ -42,6 +45,9 @@ class RewardCreditUse(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=("user", "created_at"), name="credit_use_user_created"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=("user", "article"), name="unique_reward_credit_per_article")
         ]
@@ -81,3 +87,6 @@ class GiftCodeRedemption(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("user", "created_at"), name="gift_redemption_user"),
+        ]

@@ -11,6 +11,7 @@ interface VerifyResponse {
   message?: string
   notice?: string
   can_check?: boolean
+  used_at_label?: string
 }
 
 function VerifyPage() {
@@ -62,10 +63,13 @@ function VerifyPage() {
 
   const used = Boolean(result?.used)
   const valid = Boolean(result?.valid) && !used
+  const tone = loading ? 'checking' : used ? 'used' : valid ? 'valid' : 'invalid'
   const statusLabel = loading
     ? 'Checking'
     : used
-      ? 'Already used'
+      ? result?.used_at_label
+        ? `Already used at ${result.used_at_label}`
+        : 'Already used'
       : valid
         ? result?.kind === 'receipt'
           ? 'Valid receipt'
@@ -74,15 +78,14 @@ function VerifyPage() {
 
   return (
     <div className="verify-page">
-      <section className="verify-panel" aria-live="polite">
+      <section className={`verify-panel is-${tone}`} aria-live="polite">
+        <img alt="The Journal" className="verify-logo" height={40} src="/favicon.svg" width={40} />
         <h1>Code verification</h1>
         {loading ? (
           <p role="status">Checking this code…</p>
         ) : (
           <>
-            <span className={`verify-status${valid || used ? '' : ' is-invalid'}`}>
-              {statusLabel}
-            </span>
+            <span className={`verify-status is-${tone}`}>{statusLabel}</span>
             <p className="verify-message" role={valid || used ? 'status' : 'alert'}>
               {error || result?.message || 'Not found'}
             </p>

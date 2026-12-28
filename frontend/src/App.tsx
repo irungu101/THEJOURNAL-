@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
 import './AppAdditions.css'
 import RouteScrollManager from './components/common/RouteScrollManager'
@@ -8,6 +8,7 @@ import WakingNotice from './components/common/WakingNotice'
 import SiteLayout from './layouts/SiteLayout'
 import StudioLayout from './layouts/StudioLayout'
 import { AuthProvider } from './features/auth/AuthContext'
+import { CartSync } from './features/cart/CartContext'
 import RequireAuth from './features/auth/RequireAuth'
 import { RequireUsername } from './features/auth/RequireUsername'
 import TwoFactorGate from './features/auth/TwoFactorGate'
@@ -30,7 +31,6 @@ const ArticlePaymentReturnPage = lazy(() => import('./pages/ArticlePaymentReturn
 const CommercePaymentReturnPage = lazy(() => import('./pages/CommercePaymentReturnPage'))
 const ArticlesPage = lazy(() => import('./pages/ArticlesPage'))
 const CommunityPage = lazy(() => import('./pages/CommunityPage'))
-const DemoChecklistPage = lazy(() => import('./pages/DemoChecklistPage'))
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
 const HomePage = lazy(() => import('./pages/HomePage'))
 const ReaderAuthPage = lazy(() => import('./pages/ReaderAuthPage'))
@@ -62,6 +62,10 @@ const StudioPromotionsPage = lazy(() => import('./pages/StudioPromotionsPage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
 const StudioDashboardPage = lazy(() => import('./pages/StudioDashboardPage'))
 const StudioReadersPage = lazy(() => import('./pages/StudioReadersPage'))
+const StudioAccountActionsLogPage = lazy(() =>
+  import('./pages/StudioAccountActionsLogPage'),
+)
+const StudioTeamPage = lazy(() => import('./pages/StudioTeamPage'))
 const StudioCommunityPage = lazy(() => import('./pages/StudioCommunityPage'))
 const TermsOfServicePage = lazy(() =>
   import('./pages/LegalPages').then((module) => ({ default: module.TermsOfServicePage })),
@@ -100,6 +104,7 @@ function App() {
         <RouteScrollManager />
         <WakingNotice />
         <AuthProvider>
+          <CartSync />
           <TwoFactorGate>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
@@ -114,11 +119,14 @@ function App() {
                   <Route element={<StudioFinancePage />} path="finance" />
                   <Route element={<StudioReadersPage />} path="readers" />
                   <Route element={<StudioReaderDetailRoute />} path="readers/:readerId" />
+                  <Route element={<StudioAccountActionsLogPage />} path="account-actions" />
                   <Route element={<StudioCommunityPage />} path="community" />
                   <Route element={<StudioRewardsPage />} path="rewards" />
                   <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />
                   <Route element={<StudioScanPage />} path="scan" />
-                  <Route element={<DemoChecklistPage />} path="demo" />
+                  <Route element={<Navigate replace to="/studio" />} path="demo" />
+                  <Route element={<StudioAccountActionsLogPage />} path="security" />
+                  <Route element={<StudioTeamPage />} path="team" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
                   <Route element={<StudioEventsPage />} path="events" />
                   <Route element={<StudioEventFormPage />} path="events/new" />

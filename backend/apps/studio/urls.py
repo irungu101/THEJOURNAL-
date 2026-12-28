@@ -1,6 +1,9 @@
 from django.urls import path
 
+from apps.accounts.step_up import OwnerStepUpView
+
 from .views import (
+    StudioAccountActionsLogView,
     StudioCommunityCommentListView,
     StudioCommunityCommentModerateView,
     StudioComplimentaryArticleView,
@@ -55,6 +58,8 @@ app_name = "studio"
 
 urlpatterns = [
     path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
+    path("step-up/", OwnerStepUpView.as_view(), name="owner-step-up"),
+    path("account-actions/", StudioAccountActionsLogView.as_view(), name="account-actions-log"),
     path("settings/", StudioSiteSettingsView.as_view(), name="settings"),
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),

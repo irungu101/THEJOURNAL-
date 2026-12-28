@@ -127,6 +127,15 @@ export interface StudioDashboard {
     newReadersThisMonth: number
     revenueToday?: string
     ordersToPrepare?: number
+    unreadMessages?: number
+    lowStockCount?: number
+    eventsThisWeek?: Array<{
+      id: number
+      title: string
+      slug: string
+      startAt: string
+      ticketsSold: number
+    }>
     hasMembershipPlans?: boolean
     hasProducts?: boolean
     hasEvents?: boolean

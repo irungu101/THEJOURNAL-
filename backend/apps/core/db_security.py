@@ -10,9 +10,29 @@ from __future__ import annotations
 
 import logging
 
+from django.db.backends.signals import connection_created
 from django.db.models.signals import post_migrate
 
 logger = logging.getLogger(__name__)
+
+STATEMENT_TIMEOUT_MS = 15000
+LOCK_TIMEOUT_MS = 5000
+
+
+def configure_postgres_session(sender, connection, **kwargs):
+    """Cap slow statements and lock waits on PostgreSQL. Never fatal."""
+    if getattr(connection, "vendor", "") != "postgresql":
+        return
+    for sql in (
+        f"SET statement_timeout = {STATEMENT_TIMEOUT_MS}",
+        f"SET lock_timeout = {LOCK_TIMEOUT_MS}",
+    ):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(sql)
+        except Exception:
+            logger.warning("Could not apply PostgreSQL session setting: %s", sql)
+            break
 
 # Idempotent: ENABLE ROW LEVEL SECURITY and REVOKE can run many times.
 # No FORCE ROW LEVEL SECURITY: the table owner (Django) keeps full access.
@@ -74,4 +94,8 @@ def connect_signals(app_config):
         lockdown_after_migrate,
         sender=app_config,
         dispatch_uid="core_public_schema_lockdown",
+    )
+    connection_created.connect(
+        configure_postgres_session,
+        dispatch_uid="core_postgres_session_timeouts",
     )

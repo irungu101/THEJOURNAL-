@@ -10,11 +10,15 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from apps.core.caching import get_rate_limit_cache
+from apps.core.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from apps.studio.views import StudioPagination
+
+from apps.core.query_params import clean_search, ensure_date_span
+from rest_framework.exceptions import ValidationError
 
 from .models import PaymentAuditLog, PaymentTransaction
 from .paystack import (
@@ -207,7 +211,9 @@ def lazy_reconcile_reader_payments(reader):
         return []
     cache_key = f"reader-lazy-reconcile:{reader.pk}"
     try:
-        if not cache.add(cache_key, 1, LAZY_READER_RECONCILE_COOLDOWN_SECONDS):
+        if not get_rate_limit_cache().add(
+            cache_key, 1, LAZY_READER_RECONCILE_COOLDOWN_SECONDS
+        ):
             return []
     except Exception:
         return []
@@ -264,7 +270,7 @@ def _filtered_studio_payments(request):
             )
         queryset = queryset.filter(transaction_type=transaction_type)
 
-    search = request.query_params.get("search", "").strip()
+    search = clean_search(request)
     if search:
         if search.startswith("@"):
             username = search[1:].strip()
@@ -295,6 +301,10 @@ def _filtered_studio_payments(request):
         return None, Response(
             {"date_to": "The end date must be on or after the start date."}, status=400
         )
+    try:
+        ensure_date_span(date_from, date_to)
+    except ValidationError as error:
+        return None, Response(error.detail, status=400)
     if date_from:
         queryset = queryset.filter(created_at__gte=date_from)
     if date_to:
@@ -513,6 +523,11 @@ class StudioPaymentManualResolveView(APIView):
     throttle_scope = "studio_payment_reverify"
 
     def post(self, request, pk):
+        from apps.accounts.step_up import check_step_up
+
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         from apps.events.services import (
             TicketPaymentStateError,
             TicketPaymentVerificationError,

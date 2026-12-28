@@ -147,6 +147,7 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     timezone: event.timezone,
     organizerType: event.organizer_type ?? 'CREATOR',
     organizerName: event.organizer_name ?? '',
+    status: event.status ?? 'PUBLISHED',
     publishedAt: event.published_at,
   }
 }
@@ -156,6 +157,9 @@ interface EventTicketOrderResponse {
   event: number
   event_slug: string
   event_title: string
+  event_start_at?: string | null
+  event_venue?: string
+  event_location?: string
   ticket_type_name: string
   quantity: number
   unit_price: string
@@ -183,6 +187,9 @@ function toEventTicketOrder(order: EventTicketOrderResponse): EventTicketOrder {
     eventId: order.event,
     eventSlug: order.event_slug,
     eventTitle: order.event_title,
+    eventStartAt: order.event_start_at ?? null,
+    eventVenue: order.event_venue ?? '',
+    eventLocation: order.event_location ?? '',
     ticketTypeName: order.ticket_type_name,
     quantity: order.quantity,
     unitPrice: order.unit_price,

@@ -1,0 +1,146 @@
+.account-orders-tickets {
+  display: grid;
+  gap: 1rem;
+}
+
+.account-orders-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.account-orders-tab {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.account-orders-tab.is-active {
+  background: var(--color-plum);
+  color: var(--color-white);
+}
+
+.account-orders-panel {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.account-orders-group-title {
+  margin: 0.5rem 0 0;
+  color: var(--color-heading);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.account-order-detail,
+.account-order-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.account-order-items {
+  color: var(--color-muted);
+}
+
+.account-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.account-card-actions .button,
+.account-card-actions a.button {
+  min-height: 44px;
+}
+
+.account-show-pass {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #2a1745;
+}
+
+.account-show-pass-close {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #402044;
+  cursor: pointer;
+}
+
+.account-show-pass-card {
+  max-width: 100%;
+  text-align: center;
+}
+
+.account-show-pass-title {
+  margin: 8px 0 2px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.account-show-pass-subtitle,
+.account-show-pass-label {
+  margin: 0 0 8px;
+  color: #6b5670;
+  font-size: 0.82rem;
+}
+
+.account-show-pass-qr {
+  display: block;
+  width: min(78vw, 68vh, 440px);
+  height: auto;
+  margin: 0 auto;
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.account-show-pass-code {
+  margin: 14px 0 4px;
+  font-family: monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.account-show-pass-tip {
+  margin: 0 0 10px;
+  color: #6b5670;
+  font-size: 0.78rem;
+}

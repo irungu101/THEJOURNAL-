@@ -111,6 +111,10 @@ class Membership(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("reader", "status", "period_end"), name="mem_reader_status_end"),
+            models.Index(fields=("status", "period_end"), name="mem_status_period_end"),
+        ]
 
     def is_currently_active(self, at=None):
         at = at or timezone.now()
@@ -200,6 +204,10 @@ class ArticlePurchase(models.Model):
 
     class Meta:
         ordering = ("-purchased_at", "-created_at")
+        indexes = [
+            models.Index(fields=("reader", "created_at"), name="ap_reader_created"),
+            models.Index(fields=("article", "status"), name="ap_article_status"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=("reader", "article"),
@@ -348,6 +356,14 @@ class PaymentTransaction(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="pay_status_created"),
+            models.Index(fields=("reader", "created_at"), name="pay_reader_created"),
+            models.Index(
+                fields=("transaction_type", "status", "created_at"),
+                name="pay_type_status_created",
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         old_status = None
@@ -429,6 +445,9 @@ class Entitlement(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("reader", "status", "ends_at"), name="ent_reader_status_end"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=("reader", "source_membership"),

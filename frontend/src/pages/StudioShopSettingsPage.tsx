@@ -8,7 +8,6 @@ import {
   FormSection,
   Input,
   Switch,
-  Textarea,
 } from '../components/ui/StudioForm'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
@@ -26,8 +25,15 @@ function StudioShopSettingsPage() {
   const [savedMessage, setSavedMessage] = useState('')
   const [points, setPoints] = useState<PickupPoint[]>([])
   const [areas, setAreas] = useState<DeliveryArea[]>([])
-  const [pointDraft, setPointDraft] = useState({ name: '', address: '', hours: '', notes: '' })
-  const [areaDraft, setAreaDraft] = useState({ name: '', fee: '' })
+  const [pointDraft, setPointDraft] = useState({
+    name: '',
+    address: '',
+    phone: '',
+    map_url: '',
+    hours: '',
+    notes: '',
+  })
+  const [areaDraft, setAreaDraft] = useState({ name: '', fee: '', estimated_time: '' })
   const [pointError, setPointError] = useState('')
   const [areaError, setAreaError] = useState('')
 
@@ -84,6 +90,8 @@ function StudioShopSettingsPage() {
         confirmation_time_message: settings.confirmation_time_message,
         delivery_enabled: settings.delivery_enabled,
         delivery_fee: settings.delivery_fee,
+        free_delivery_threshold: settings.free_delivery_threshold || null,
+        minimum_order: settings.minimum_order || null,
         low_stock_threshold: settings.low_stock_threshold,
       })
       setSettings(updated)
@@ -107,13 +115,19 @@ function StudioShopSettingsPage() {
       return
     }
     try {
+      if (pointDraft.map_url.trim() && !/^https?:\/\//i.test(pointDraft.map_url.trim())) {
+        setPointError('Enter a map link that starts with https://.')
+        return
+      }
       await shopApi.createPickupPoint({
         name: pointDraft.name.trim(),
         address: pointDraft.address.trim(),
+        phone: pointDraft.phone.trim(),
+        map_url: pointDraft.map_url.trim(),
         hours: pointDraft.hours.trim(),
         notes: pointDraft.notes.trim(),
       })
-      setPointDraft({ name: '', address: '', hours: '', notes: '' })
+      setPointDraft({ name: '', address: '', phone: '', map_url: '', hours: '', notes: '' })
       setSavedMessage('Pickup point added.')
       await loadPointsAndAreas()
     } catch (caught) {
@@ -145,8 +159,12 @@ function StudioShopSettingsPage() {
       return
     }
     try {
-      await shopApi.createDeliveryArea({ name: areaDraft.name.trim(), fee: String(fee) })
-      setAreaDraft({ name: '', fee: '' })
+      await shopApi.createDeliveryArea({
+        name: areaDraft.name.trim(),
+        fee: String(fee),
+        estimated_time: areaDraft.estimated_time.trim(),
+      })
+      setAreaDraft({ name: '', fee: '', estimated_time: '' })
       setSavedMessage('Delivery area added.')
       await loadPointsAndAreas()
     } catch (caught) {
@@ -204,6 +222,14 @@ function StudioShopSettingsPage() {
                   </Button>
                 </header>
                 <small>{point.address}</small>
+                {point.phone && <small>Phone: {point.phone}</small>}
+                {point.map_url && (
+                  <small>
+                    <a href={point.map_url} rel="noreferrer noopener" target="_blank">
+                      Map link
+                    </a>
+                  </small>
+                )}
                 {point.hours && <small>Hours: {point.hours}</small>}
                 {point.notes && <small>{point.notes}</small>}
               </li>
@@ -228,12 +254,28 @@ function StudioShopSettingsPage() {
               value={pointDraft.address}
             />
           </FormField>
+          <FormField label="Phone">
+            <Input
+              aria-label="Pickup phone"
+              onChange={(event) => setPointDraft((d) => ({ ...d, phone: event.target.value }))}
+              placeholder="0712 345 678"
+              value={pointDraft.phone}
+            />
+          </FormField>
           <FormField label="Hours">
             <Input
               aria-label="Pickup hours"
               onChange={(event) => setPointDraft((d) => ({ ...d, hours: event.target.value }))}
               placeholder="Mon–Fri, 9:00–17:00"
               value={pointDraft.hours}
+            />
+          </FormField>
+          <FormField hint="Optional. Starts with https://." label="Map link">
+            <Input
+              aria-label="Pickup map link"
+              onChange={(event) => setPointDraft((d) => ({ ...d, map_url: event.target.value }))}
+              placeholder="https://maps.google.com/..."
+              value={pointDraft.map_url}
             />
           </FormField>
           <FormField label="Notes (optional)">
@@ -278,7 +320,10 @@ function StudioShopSettingsPage() {
                 {areas.map((area) => (
                   <li className="studio-shop-point-card" key={area.id}>
                     <header>
-                      <strong>{area.name} · {formatKes(area.fee)}</strong>
+                      <strong>
+                        {area.name} · {formatKes(area.fee)}
+                        {area.estimated_time ? ` · ${area.estimated_time}` : ''}
+                      </strong>
                       <Button
                         aria-label={`Remove ${area.name}`}
                         onClick={() => void removeArea(area)}
@@ -292,6 +337,36 @@ function StudioShopSettingsPage() {
                 ))}
               </ul>
             )}
+            <div className="studio-form-grid">
+              <FormField
+                hint="Optional. Delivery is free when the items in the cart reach this amount."
+                label="Free delivery for orders above (KES)"
+              >
+                <Input
+                  aria-label="Free delivery threshold (KES)"
+                  inputMode="numeric"
+                  onChange={(event) =>
+                    update('free_delivery_threshold', event.target.value.trim() || null)
+                  }
+                  placeholder="Leave empty for no free delivery"
+                  type="number"
+                  value={settings.free_delivery_threshold ?? ''}
+                />
+              </FormField>
+              <FormField
+                hint="Optional. Orders below this amount cannot check out."
+                label="Minimum order (KES)"
+              >
+                <Input
+                  aria-label="Minimum order (KES)"
+                  inputMode="numeric"
+                  onChange={(event) => update('minimum_order', event.target.value.trim() || null)}
+                  placeholder="Leave empty for no minimum"
+                  type="number"
+                  value={settings.minimum_order ?? ''}
+                />
+              </FormField>
+            </div>
             {areaError && <p className="studio-form-error" role="alert">{areaError}</p>}
             <form className="studio-shop-point-form" onSubmit={(event) => void addArea(event)}>
               <FormField label="Delivery area name">
@@ -309,6 +384,16 @@ function StudioShopSettingsPage() {
                   onChange={(event) => setAreaDraft((d) => ({ ...d, fee: event.target.value }))}
                   placeholder="200"
                   value={areaDraft.fee}
+                />
+              </FormField>
+              <FormField hint="Shown to buyers, for example 1 to 2 days." label="Estimated time">
+                <Input
+                  aria-label="Delivery area estimated time"
+                  onChange={(event) =>
+                    setAreaDraft((d) => ({ ...d, estimated_time: event.target.value }))
+                  }
+                  placeholder="1 to 2 days"
+                  value={areaDraft.estimated_time}
                 />
               </FormField>
               <Button type="submit" variant="secondary">
@@ -340,35 +425,6 @@ function StudioShopSettingsPage() {
                 value={settings.low_stock_threshold}
               />
             </FormField>
-          </FormSection>
-
-          <FormSection title="Old collection details (kept for older orders)">
-            <div className="studio-form-grid">
-              <FormField label="Collection address" wide>
-                <Textarea
-                  aria-label="Collection address"
-                  onChange={(event) => update('collection_address', event.target.value)}
-                  rows={2}
-                  value={settings.collection_address}
-                />
-              </FormField>
-              <FormField label="Collection hours">
-                <Input
-                  aria-label="Collection hours"
-                  onChange={(event) => update('collection_hours', event.target.value)}
-                  type="text"
-                  value={settings.collection_hours}
-                />
-              </FormField>
-              <FormField label="Instructions (optional)">
-                <Input
-                  aria-label="Collection instructions"
-                  onChange={(event) => update('instructions', event.target.value)}
-                  type="text"
-                  value={settings.instructions}
-                />
-              </FormField>
-            </div>
           </FormSection>
 
           <ActionBar>

@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import BigIntegerField, Count, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.timezone import now
@@ -15,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager, IsPublicationOwnerOrSuperuser
+from apps.core.query_params import clean_search
 from apps.articles.models import Article, ArticleComment
 from apps.memberships.models import (
     ArticlePurchase,
@@ -33,6 +37,7 @@ from .serializers import (
     StudioReaderPurchaseSerializer,
     StudioReaderSerializer,
     StudioReaderTransactionSerializer,
+    annotate_reader_stats,
 )
 
 User = get_user_model()
@@ -44,31 +49,102 @@ class StudioPagination(PageNumberPagination):
     max_page_size = 100
 
 
-def _successful_revenue(transaction_type, period_start, now):
-    records = (
+def _revenue_breakdown(period_start, today_start, now):
+    """One grouped query for today's and this month's revenue by type."""
+    rows = (
         PaymentTransaction.objects.filter(
-            transaction_type=transaction_type,
             status=PaymentTransaction.Status.SUCCESSFUL,
-            confirmed_at__gte=period_start,
-            confirmed_at__lte=now,
             refunded_at__isnull=True,
+            confirmed_at__lte=now,
         )
+        .filter(Q(confirmed_at__gte=today_start) | Q(confirmed_at__gte=period_start))
         .exclude(
             transaction_type=PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
             related_purchase__status=ArticlePurchase.Status.REFUNDED,
         )
         .values("currency")
-        .annotate(total_amount=Sum("amount"), transaction_count=Count("pk"))
+        .annotate(
+            mem_today=Sum(
+                "amount",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
+                    confirmed_at__gte=today_start,
+                ),
+            ),
+            mem_today_count=Count(
+                "pk",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
+                    confirmed_at__gte=today_start,
+                ),
+            ),
+            mem_period=Sum(
+                "amount",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
+                    confirmed_at__gte=period_start,
+                ),
+            ),
+            mem_period_count=Count(
+                "pk",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
+                    confirmed_at__gte=period_start,
+                ),
+            ),
+            art_today=Sum(
+                "amount",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
+                    confirmed_at__gte=today_start,
+                ),
+            ),
+            art_today_count=Count(
+                "pk",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
+                    confirmed_at__gte=today_start,
+                ),
+            ),
+            art_period=Sum(
+                "amount",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
+                    confirmed_at__gte=period_start,
+                ),
+            ),
+            art_period_count=Count(
+                "pk",
+                filter=Q(
+                    transaction_type=PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
+                    confirmed_at__gte=period_start,
+                ),
+            ),
+        )
         .order_by("currency")
     )
-    return [
-        {
-            "currency": record["currency"],
-            "amount": str(record["total_amount"]),
-            "successful_transactions": record["transaction_count"],
-        }
-        for record in records
-    ]
+    result = {
+        "today_memberships": [],
+        "today_articles": [],
+        "memberships": [],
+        "articles": [],
+    }
+    for row in rows:
+        for key, amount_key, count_key in (
+            ("today_memberships", "mem_today", "mem_today_count"),
+            ("today_articles", "art_today", "art_today_count"),
+            ("memberships", "mem_period", "mem_period_count"),
+            ("articles", "art_period", "art_period_count"),
+        ):
+            if row[count_key]:
+                result[key].append(
+                    {
+                        "currency": row["currency"],
+                        "amount": str(row[amount_key]),
+                        "successful_transactions": row[count_key],
+                    }
+                )
+    return result
 
 
 class StudioDashboardView(APIView):
@@ -82,19 +158,8 @@ class StudioDashboardView(APIView):
         from apps.products.models import Order as ShopOrder
 
         today_nairobi = _nairobi_day_bounds(now)
-        active_memberships = Membership.objects.filter(
-            status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
-            period_end__isnull=False,
-            period_end__gte=now,
-        ).filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
-        published_articles = Article.objects.filter(
-            status=Article.Status.PUBLISHED,
-            published_at__isnull=False,
-            published_at__lte=now,
-        )
-
-        recent_readers = User.objects.filter(
-            role=User.Role.READER,
+        recent_readers = annotate_reader_stats(
+            User.objects.filter(role=User.Role.READER), now
         ).order_by("-created_at", "-pk")[:5]
         recent_transactions = (
             PaymentTransaction.objects.select_related("reader")
@@ -105,67 +170,210 @@ class StudioDashboardView(APIView):
             .order_by("-created_at", "-pk")[:5]
         )
 
-        from apps.community.models import MessageReport
-        from apps.events.models import Event
+        from apps.community.models import (
+            CommunityChannel,
+            CommunityChannelReadState,
+            MessageReport,
+        )
+        from apps.events.models import Event, EventTicketOrder
         from apps.memberships.models import MembershipPlan
-        from apps.products.models import Product
+        from apps.products.models import Product, ShopSettings
 
-        summary = {
-            "scheduled_articles": Article.objects.filter(
-                status=Article.Status.SCHEDULED,
-            ).count(),
-            "pending_payments": PaymentTransaction.objects.filter(
-                status=PaymentTransaction.Status.PENDING,
-            ).count(),
-            "open_community_reports": MessageReport.objects.filter(
-                status=MessageReport.Status.OPEN
-            ).count(),
-            "upcoming_events": Event.objects.filter(
-                start_at__gte=now,
-            ).exclude(status="CANCELLED").count(),
-            "new_readers_this_month": User.objects.filter(
-                role=User.Role.READER, created_at__gte=period_start
-            ).count(),
-            "revenue_today": money(
-                PaymentTransaction.objects.filter(
+        last_read_subquery = CommunityChannelReadState.objects.filter(
+            user=request.user, channel=OuterRef("pk")
+        ).values("last_read_message_id")[:1]
+        unread_messages = (
+            CommunityChannel.objects.annotate(
+                last_read_id=Coalesce(
+                    Subquery(last_read_subquery, output_field=BigIntegerField()),
+                    Value(0),
+                )
+            )
+            .annotate(
+                unread=Count(
+                    "messages",
+                    filter=Q(
+                        messages__id__gt=F("last_read_id"),
+                        messages__deleted_at__isnull=True,
+                    )
+                    & ~Q(messages__author=request.user),
+                )
+            )
+            .aggregate(total=Sum("unread"))["total"]
+            or 0
+        )
+
+        week_end = now + timedelta(days=7)
+        week_events = (
+            Event.objects.filter(start_at__gte=now, start_at__lte=week_end)
+            .exclude(status=Event.Status.ARCHIVED)
+            .annotate(
+                tickets_sold=Coalesce(
+                    Sum(
+                        "ticket_orders__quantity",
+                        filter=Q(
+                            ticket_orders__status=EventTicketOrder.Status.SUCCESSFUL
+                        ),
+                    ),
+                    Value(0),
+                )
+            )
+            .order_by("start_at")[:5]
+        )
+        events_this_week = [
+            {
+                "id": event.id,
+                "title": event.title,
+                "slug": event.slug,
+                "start_at": event.start_at,
+                "tickets_sold": event.tickets_sold,
+            }
+            for event in week_events
+        ]
+
+        article_counts = Article.objects.aggregate(
+            scheduled=Count(
+                "pk", filter=Q(status=Article.Status.SCHEDULED)
+            ),
+            draft=Count("pk", filter=Q(status=Article.Status.DRAFT)),
+            published=Count(
+                "pk",
+                filter=Q(
+                    status=Article.Status.PUBLISHED,
+                    published_at__isnull=False,
+                    published_at__lte=now,
+                ),
+            ),
+        )
+        payment_counts = PaymentTransaction.objects.aggregate(
+            pending=Count(
+                "pk", filter=Q(status=PaymentTransaction.Status.PENDING)
+            ),
+            mismatched=Count(
+                "pk", filter=Q(status=PaymentTransaction.Status.MISMATCH)
+            ),
+            today_revenue=Sum(
+                "amount",
+                filter=Q(
                     status=PaymentTransaction.Status.SUCCESSFUL,
                     created_at__gte=today_nairobi[0],
                     created_at__lt=today_nairobi[1],
-                ).aggregate(total=Sum("amount"))["total"]
+                ),
             ),
-            "orders_to_prepare": ShopOrder.objects.filter(
-                status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
-            ).count(),
-            "has_membership_plans": MembershipPlan.objects.filter(
-                is_active=True, price__gt=0
-            ).exists(),
-            "has_products": Product.objects.exclude(
-                status=Product.Status.ARCHIVED
-            ).exists(),
-            "has_events": Event.objects.exists(),
+        )
+        event_counts = Event.objects.aggregate(
+            total=Count("pk"),
+            upcoming=Count(
+                "pk",
+                filter=Q(start_at__gte=now) & ~Q(status="CANCELLED"),
+            ),
+        )
+        reader_counts = User.objects.filter(role=User.Role.READER).aggregate(
+            total=Count("pk"),
+            new_this_month=Count(
+                "pk", filter=Q(created_at__gte=period_start)
+            ),
+        )
+        low_stock_threshold = (
+            ShopSettings.objects.filter(pk=1)
+            .values_list("low_stock_threshold", flat=True)
+            .first()
+        )
+        if low_stock_threshold is None:
+            low_stock_threshold = 3
+        product_counts = Product.objects.aggregate(
+            low_stock=Count(
+                "pk",
+                filter=Q(
+                    status=Product.Status.PUBLISHED,
+                    product_type=Product.ProductType.PHYSICAL,
+                    stock_quantity__isnull=False,
+                    stock_quantity__lte=low_stock_threshold,
+                ),
+            ),
+            active=Count("pk", filter=~Q(status=Product.Status.ARCHIVED)),
+        )
+        active_memberships_count = (
+            Membership.objects.filter(
+                status__in=(Membership.Status.ACTIVE, Membership.Status.CANCELLED),
+                period_end__isnull=False,
+                period_end__gte=now,
+            )
+            .filter(Q(period_start__isnull=True) | Q(period_start__lte=now))
+            .count()
+        )
+        open_reports = MessageReport.objects.filter(
+            status=MessageReport.Status.OPEN
+        ).count()
+        shop_counts = ShopOrder.objects.aggregate(
+            to_prepare=Count(
+                "pk",
+                filter=Q(
+                    status__in=(ShopOrder.Status.PAID, ShopOrder.Status.READY)
+                ),
+            ),
+            needs_attention=Count(
+                "pk", filter=Q(status=ShopOrder.Status.NEEDS_ATTENTION)
+            ),
+        )
+        orders_to_prepare = shop_counts["to_prepare"]
+        revenue_breakdown = _revenue_breakdown(period_start, today_start, now)
+        promotion_counts = Promotion.objects.aggregate(
+            total=Count("pk"),
+            eligible=Count(
+                "pk",
+                filter=Q(status=Promotion.Status.PUBLISHED)
+                & (Q(start_at__isnull=True) | Q(start_at__lte=now))
+                & (Q(end_at__isnull=True) | Q(end_at__gt=now)),
+            ),
+        )
+        promotions_total = promotion_counts["total"]
+        promotions_eligible = promotion_counts["eligible"]
+        plans_exist = MembershipPlan.objects.filter(
+            is_active=True, price__gt=0
+        ).exists()
+
+        summary = {
+            "scheduled_articles": article_counts["scheduled"],
+            "pending_payments": payment_counts["pending"],
+            "open_community_reports": open_reports,
+            "upcoming_events": event_counts["upcoming"],
+            "new_readers_this_month": reader_counts["new_this_month"],
+            "revenue_today": money(payment_counts["today_revenue"]),
+            "orders_to_prepare": orders_to_prepare,
+            "unread_messages": unread_messages,
+            "events_this_week": events_this_week,
+            "low_stock_count": product_counts["low_stock"],
+            "has_membership_plans": plans_exist,
+            "has_products": bool(product_counts["active"]),
+            "has_events": bool(event_counts["total"]),
         }
 
         needs_attention = []
-        for order in ShopOrder.objects.filter(status=ShopOrder.Status.NEEDS_ATTENTION).order_by("-created_at")[:5]:
-            needs_attention.append(
-                {
-                    "kind": "shop_order",
-                    "label": f"Shop order {order.order_number} needs attention",
-                    "amount": money(order.total),
-                    "created_at": order.created_at,
-                }
-            )
-        for payment in PaymentTransaction.objects.filter(
-            status=PaymentTransaction.Status.MISMATCH
-        ).order_by("-created_at")[:5]:
-            needs_attention.append(
-                {
-                    "kind": "payment_mismatch",
-                    "label": f"Payment {payment.internal_reference} amount mismatch",
-                    "amount": money(payment.amount),
-                    "created_at": payment.created_at,
-                }
-            )
+        if shop_counts["needs_attention"]:
+            for order in ShopOrder.objects.filter(
+                status=ShopOrder.Status.NEEDS_ATTENTION
+            ).order_by("-created_at")[:5]:
+                needs_attention.append(
+                    {
+                        "kind": "shop_order",
+                        "label": f"Shop order {order.order_number} needs attention",
+                        "amount": money(order.total),
+                        "created_at": order.created_at,
+                    }
+                )
+        if payment_counts["mismatched"]:
+            for payment in PaymentTransaction.objects.filter(
+                status=PaymentTransaction.Status.MISMATCH
+            ).order_by("-created_at")[:5]:
+                needs_attention.append(
+                    {
+                        "kind": "payment_mismatch",
+                        "label": f"Payment {payment.internal_reference} amount mismatch",
+                        "amount": money(payment.amount),
+                        "created_at": payment.created_at,
+                    }
+                )
         return Response(
             {
                 "summary_extra": summary,
@@ -178,48 +386,24 @@ class StudioDashboardView(APIView):
                     "label": "Current calendar month to date",
                 },
                 "summary": {
-                    "registered_readers": User.objects.filter(
-                        role=User.Role.READER,
-                    ).count(),
-                    "active_memberships": active_memberships.count(),
-                    "published_articles": published_articles.count(),
-                    "draft_articles": Article.objects.filter(
-                        status=Article.Status.DRAFT,
-                    ).count(),
-                    "promotions": Promotion.objects.count(),
-                    "eligible_promotions": Promotion.objects.eligible(now).count(),
-                    "scheduled_articles": Article.objects.filter(
-                        status=Article.Status.SCHEDULED,
-                    ).count(),
-                    "pending_payments": PaymentTransaction.objects.filter(
-                        status=PaymentTransaction.Status.PENDING,
-                    ).count(),
+                    "registered_readers": reader_counts["total"],
+                    "active_memberships": active_memberships_count,
+                    "published_articles": article_counts["published"],
+                    "draft_articles": article_counts["draft"],
+                    "promotions": promotions_total,
+                    "eligible_promotions": promotions_eligible,
+                    "scheduled_articles": article_counts["scheduled"],
+                    "pending_payments": payment_counts["pending"],
                     "open_community_reports": 0,
                     "upcoming_events": 0,
                 },
                 "today_revenue": {
-                    "memberships": _successful_revenue(
-                        PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
-                        today_start,
-                        now,
-                    ),
-                    "article_purchases": _successful_revenue(
-                        PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
-                        today_start,
-                        now,
-                    ),
+                    "memberships": revenue_breakdown["today_memberships"],
+                    "article_purchases": revenue_breakdown["today_articles"],
                 },
                 "revenue": {
-                    "memberships": _successful_revenue(
-                        PaymentTransaction.TransactionType.MEMBERSHIP_PURCHASE,
-                        period_start,
-                        now,
-                    ),
-                    "article_purchases": _successful_revenue(
-                        PaymentTransaction.TransactionType.ARTICLE_PURCHASE,
-                        period_start,
-                        now,
-                    ),
+                    "memberships": revenue_breakdown["memberships"],
+                    "article_purchases": revenue_breakdown["articles"],
                 },
                 "recent_readers": StudioReaderSerializer(
                     recent_readers,
@@ -259,9 +443,9 @@ class StudioReaderListView(ListAPIView):
 
     def get_queryset(self):
         queryset = User.objects.filter(role=User.Role.READER)
-        search = self.request.query_params.get("search", "").strip()
+        search = clean_search(self.request, strip_at=True)
         if search:
-            search_term = search.lstrip("@")
+            search_term = search
             queryset = queryset.filter(
                 Q(email__icontains=search_term)
                 | Q(display_name__icontains=search_term)
@@ -295,7 +479,9 @@ class StudioReaderListView(ListAPIView):
                 queryset = queryset.filter(pk__in=active_reader_ids)
             else:
                 queryset = queryset.exclude(pk__in=active_reader_ids)
-        return queryset.order_by("-created_at", "-pk")
+        return annotate_reader_stats(
+            queryset.order_by("-created_at", "-pk"), timezone.now()
+        )
 
 
 class StudioReaderDetailView(APIView):
@@ -303,7 +489,9 @@ class StudioReaderDetailView(APIView):
 
     def get(self, request, pk):
         reader = get_object_or_404(
-            User.objects.filter(role=User.Role.READER),
+            annotate_reader_stats(
+                User.objects.filter(role=User.Role.READER), timezone.now()
+            ),
             pk=pk,
         )
         return Response(StudioReaderSerializer(reader).data)
@@ -377,6 +565,11 @@ class StudioReaderRevokeMembershipView(APIView):
             ModerationError,
             revoke_reader_membership,
         )
+        from apps.accounts.step_up import check_step_up
+
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
 
         reader = get_object_or_404(
             User.objects.filter(role=User.Role.READER), pk=reader_id
@@ -407,7 +600,11 @@ class StudioReaderBanView(APIView):
 
     def post(self, request, reader_id):
         from apps.accounts.moderation import ModerationError, ban_account
+        from apps.accounts.step_up import check_step_up
 
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         reader = User.objects.filter(pk=reader_id).first()
         if reader is None:
             return Response({"detail": "Reader not found."}, status=404)
@@ -429,7 +626,11 @@ class StudioReaderUnbanView(APIView):
 
     def post(self, request, reader_id):
         from apps.accounts.moderation import ModerationError, unban_account
+        from apps.accounts.step_up import check_step_up
 
+        gate = check_step_up(request)
+        if gate is not None:
+            return gate
         reader = User.objects.filter(pk=reader_id).first()
         if reader is None:
             return Response({"detail": "Reader not found."}, status=404)
@@ -615,6 +816,49 @@ class StudioComplimentaryRevokeView(APIView):
         )
 
 
+class StudioAccountActionsLogView(ListAPIView):
+    """Owner-only log of bans, unbans, revocations and 2FA events."""
+
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+    pagination_class = StudioPagination
+    serializer_class = None
+
+    def list(self, request, *args, **kwargs):
+        from apps.accounts.models import AccountModerationAuditLog
+
+        rows = AccountModerationAuditLog.objects.select_related(
+            "actor", "target"
+        ).order_by("-created_at", "-id")
+        action = str(request.query_params.get("action", "")).strip().upper()
+        if action and action in AccountModerationAuditLog.Action.values:
+            rows = rows.filter(action=action)
+        search = clean_search(request)
+        if search:
+            rows = rows.filter(
+                Q(target_email__icontains=search)
+                | Q(reason__icontains=search)
+                | Q(actor__email__icontains=search)
+            )
+        page = self.paginate_queryset(rows)
+        items = page if page is not None else list(rows)
+        data = [
+            {
+                "id": row.pk,
+                "action": row.action,
+                "action_label": row.get_action_display(),
+                "actor_email": row.actor.email if row.actor_id else "",
+                "target_email": row.target_email,
+                "target_id": row.target_id,
+                "reason": row.reason,
+                "created_at": row.created_at,
+            }
+            for row in items
+        ]
+        if page is not None:
+            return self.get_paginated_response(data)
+        return Response({"count": len(data), "results": data})
+
+
 class StudioReaderHistoryListView(ListAPIView):
     permission_classes = (IsPublicationManager,)
     pagination_class = StudioPagination
@@ -682,7 +926,7 @@ class StudioCommunityCommentListView(ListAPIView):
         if status_filter:
             queryset = queryset.filter(status=status_filter)
 
-        search = self.request.query_params.get("search", "").strip()
+        search = clean_search(self.request)
         if search:
             queryset = queryset.filter(
                 Q(article__title__icontains=search)

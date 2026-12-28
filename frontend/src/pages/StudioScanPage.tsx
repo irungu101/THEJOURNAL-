@@ -1,4 +1,4 @@
-import { Camera, Search, Square } from 'lucide-react'
+import { Camera, History, RotateCcw, Search, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, getJson, postJson } from '../features/auth/apiClient'
@@ -18,9 +18,17 @@ interface ScanResult {
   holder_name?: string
   order_number?: string
   order_status?: string
+  fulfilment_method?: string
   items?: string[]
   used_at_label?: string
   checked_in_by?: string
+}
+
+interface ScanLogEntry {
+  code: string
+  label: string
+  tone: 'success' | 'used' | 'invalid'
+  at: string
 }
 
 interface BarcodeDetectorLike {
@@ -40,6 +48,29 @@ function formatWhen(value: string | null | undefined) {
   }).format(date)
 }
 
+function extractCode(raw: string) {
+  const text = raw.trim()
+  if (!/^https?:\/\//i.test(text)) return text
+  try {
+    const parsed = new URL(text)
+    const parts = parsed.pathname.split('/').filter(Boolean)
+    if (parts.length >= 2 && parts[parts.length - 2] === 'verify') return parts[parts.length - 1]
+    return parts[parts.length - 1] || text
+  } catch {
+    return text
+  }
+}
+
+function vibrate(pattern: number | number[]) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern)
+    }
+  } catch {
+    // Vibration is optional; ignore unsupported browsers.
+  }
+}
+
 function StudioScanPage() {
   usePageMeta('Scan — Studio', 'Scan ticket and collection codes.')
   const [code, setCode] = useState('')
@@ -50,6 +81,8 @@ function StudioScanPage() {
   const [acting, setActing] = useState(false)
   const [cameraError, setCameraError] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [feedback, setFeedback] = useState<'success' | 'used' | 'invalid' | ''>('')
+  const [history, setHistory] = useState<ScanLogEntry[]>([])
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const frameRef = useRef<number | null>(null)
@@ -73,9 +106,16 @@ function StudioScanPage() {
     }
   }, [stopCamera])
 
+  const record = useCallback((entry: Omit<ScanLogEntry, 'at'>) => {
+    setHistory((previous) => [
+      { ...entry, at: formatWhen(new Date().toISOString()) },
+      ...previous,
+    ].slice(0, 10))
+  }, [])
+
   const lookup = useCallback(
     async (rawCode: string) => {
-      const trimmed = rawCode.trim()
+      const trimmed = extractCode(rawCode)
       if (!trimmed) {
         setError('Enter a ticket or collection code.')
         setResult(null)
@@ -84,14 +124,31 @@ function StudioScanPage() {
       setLoading(true)
       setError('')
       setMessage('')
+      setFeedback('')
       try {
         const data = await getJson<ScanResult>(
           `/studio/verify/?code=${encodeURIComponent(trimmed)}`,
         )
         setResult({ ...data, code: trimmed })
         setCode(trimmed)
+        if (data.used || data.status === 'used' || data.status === 'already_used') {
+          setFeedback('used')
+          vibrate([40, 60, 40])
+          record({ code: trimmed, label: 'Already used', tone: 'used' })
+        } else {
+          setFeedback('success')
+          vibrate(60)
+          record({
+            code: trimmed,
+            label: data.kind === 'ticket' ? 'Ticket found' : data.kind === 'order' ? 'Order found' : 'Receipt found',
+            tone: 'success',
+          })
+        }
       } catch (caught) {
         setResult(null)
+        setFeedback('invalid')
+        vibrate(140)
+        record({ code: trimmed, label: 'Not valid', tone: 'invalid' })
         setError(
           caught instanceof ApiError
             ? caught.message
@@ -101,14 +158,14 @@ function StudioScanPage() {
         setLoading(false)
       }
     },
-    [],
+    [record],
   )
 
   const startCamera = useCallback(async () => {
     setCameraError('')
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        'Camera scanning is not available on this device. Type the code in the field below.',
+        'Camera permission was denied or the camera is unavailable. Type the code in the field below.',
       )
       return
     }
@@ -189,6 +246,16 @@ function StudioScanPage() {
     await lookup(code)
   }
 
+  function scanNext() {
+    stopCamera()
+    setResult(null)
+    setMessage('')
+    setError('')
+    setCode('')
+    setFeedback('')
+    setCameraError('')
+  }
+
   async function handleAction() {
     if (!result || !result.code) return
     const action = result.kind === 'ticket' ? 'checkin' : 'collect'
@@ -201,27 +268,39 @@ function StudioScanPage() {
         { code: result.code, action },
       )
       setMessage(data.detail || (action === 'checkin' ? 'Checked in.' : 'Marked collected.'))
+      setFeedback('success')
+      vibrate(60)
       setResult({
         ...result,
         used: true,
         status: data.status || 'used',
         used_at_label: data.used_at_label || formatWhen(new Date().toISOString()),
       })
+      record({
+        code: result.code,
+        label: action === 'checkin' ? 'Checked in' : result.fulfilment_method === 'DELIVERY' ? 'Marked delivered' : 'Marked collected',
+        tone: 'success',
+      })
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         setError(caught.message)
+        setFeedback('used')
+        vibrate([40, 60, 40])
         setResult({
           ...result,
           used: true,
           status: 'already_used',
           message: caught.message,
         })
+        record({ code: result.code, label: 'Already used', tone: 'used' })
       } else {
         setError(
           caught instanceof ApiError
             ? caught.message
             : 'This action could not be completed right now.',
         )
+        setFeedback('invalid')
+        vibrate(140)
       }
     } finally {
       setActing(false)
@@ -229,7 +308,8 @@ function StudioScanPage() {
   }
 
   const used = Boolean(result?.used) || result?.status === 'used' || result?.status === 'already_used'
-  const actionLabel = result?.kind === 'ticket' ? 'Check in' : 'Mark collected'
+  const isDelivery = result?.kind === 'order' && result?.fulfilment_method === 'DELIVERY'
+  const actionLabel = result?.kind === 'ticket' ? 'Check in' : isDelivery ? 'Mark delivered' : 'Mark collected'
 
   return (
     <div className="scan-page">
@@ -251,14 +331,31 @@ function StudioScanPage() {
               <Square aria-hidden="true" size={16} /> Stop camera
             </button>
           )}
+          {result && (
+            <button className="button button-outline" onClick={scanNext} type="button">
+              <RotateCcw aria-hidden="true" size={16} /> Scan next
+            </button>
+          )}
         </div>
-        <video className="scan-video" muted playsInline ref={videoRef} hidden={!scanning} />
         {cameraError && (
           <p className="studio-form-error" role="alert">
             {cameraError}
           </p>
         )}
+        <video className="scan-video" muted playsInline ref={videoRef} hidden={!scanning} />
       </section>
+
+      {scanning && (
+        <div className="scan-camera-fullscreen" role="dialog" aria-label="Camera scanner" aria-modal="true">
+          <div className="scan-camera-stage">
+            <div className="scan-frame" aria-hidden="true" />
+            <p className="scan-camera-hint">Hold the QR code inside the frame.</p>
+            <button className="button button-outline" onClick={stopCamera} type="button">
+              <Square aria-hidden="true" size={16} /> Stop camera
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="scan-panel" aria-labelledby="scan-manual-title">
         <h2 id="scan-manual-title">Code</h2>
@@ -280,6 +377,11 @@ function StudioScanPage() {
         </form>
       </section>
 
+      {feedback && (
+        <div className={`scan-feedback is-${feedback}`} role="status" aria-live="assertive">
+          {feedback === 'success' ? 'Valid code' : feedback === 'used' ? 'Already used' : 'Not valid'}
+        </div>
+      )}
       {error && (
         <p className="studio-form-error" role="alert">
           {error}
@@ -351,7 +453,7 @@ function StudioScanPage() {
           )}
           {used && result.kind !== 'receipt' && (
             <p className="studio-form-error" role="alert">
-              Already used
+              {result.kind === 'order' ? 'Already completed' : 'Already used'}
               {result.used_at_label ? ` at ${result.used_at_label}` : ''}
               {result.checked_in_by ? ` by ${result.checked_in_by}` : ''}
             </p>
@@ -359,10 +461,9 @@ function StudioScanPage() {
           {result.kind !== 'receipt' && !used && (
             <div className="scan-result-actions">
               <button
-                className="button button-primary"
+                className="button button-primary scan-checkin-button"
                 disabled={acting}
                 onClick={() => void handleAction()}
-                style={{ minHeight: '52px', fontSize: '18px', padding: '0 28px' }}
                 type="button"
               >
                 {acting ? 'Saving…' : actionLabel}
@@ -371,6 +472,25 @@ function StudioScanPage() {
           )}
         </section>
       )}
+
+      <section className="scan-panel scan-history" aria-labelledby="scan-history-title">
+        <h2 id="scan-history-title">
+          <History aria-hidden="true" size={16} /> Last 10 scans
+        </h2>
+        {history.length === 0 ? (
+          <p className="scan-history-empty">Scans you check will appear here.</p>
+        ) : (
+          <ol className="scan-history-list">
+            {history.map((entry, index) => (
+              <li className={`scan-history-row is-${entry.tone}`} key={`${entry.code}-${index}`}>
+                <span className="scan-history-code">{entry.code}</span>
+                <span className="scan-history-label">{entry.label}</span>
+                <span className="scan-history-time">{entry.at}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   )
 }

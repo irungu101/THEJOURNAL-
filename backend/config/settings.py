@@ -65,6 +65,10 @@ def parse_database_url(database_url: str) -> dict[str, object]:
     options["sslmode"] = sslmode
     options.setdefault("connect_timeout", "5")
 
+    # Supabase's transaction pooler (port 6543) must not keep session state or
+    # server-side cursors between requests. Session pooler/direct (5432) can
+    # reuse connections for a minute.
+    using_transaction_pooler = port == 6543
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": database_name,
@@ -73,8 +77,9 @@ def parse_database_url(database_url: str) -> dict[str, object]:
         "HOST": parsed.hostname,
         "PORT": port or 5432,
         "OPTIONS": options,
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": 0 if using_transaction_pooler else 60,
         "CONN_HEALTH_CHECKS": True,
+        "DISABLE_SERVER_SIDE_CURSORS": using_transaction_pooler,
     }
 
 
@@ -85,6 +90,7 @@ if not SECRET_KEY or SECRET_KEY == "replace-with-a-secret-key":
     )
 
 DEBUG = get_bool_setting("DEBUG", False)
+OWNER_STEP_UP_REQUIRED = get_bool_setting("OWNER_STEP_UP_REQUIRED", True)
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -221,6 +227,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "apps.core.middleware.DeliverySecurityMiddleware",
+    "apps.core.middleware.ServiceUnavailableMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -295,6 +302,9 @@ REST_FRAMEWORK = {
     },
 }
 
+# SENSITIVE LIMITS (login, signup, password reset, payments) survive a worker
+# restart, so they use the database cache in production. Public caches and the
+# gentle limits stay in process memory: no database write on every request.
 RATE_LIMIT_CACHE_BACKEND = os.getenv(
     "RATE_LIMIT_CACHE_BACKEND",
     (
@@ -309,11 +319,21 @@ RATE_LIMIT_CACHE_LOCATION = os.getenv(
 ).strip()
 CACHES = {
     "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "creator-platform-public-cache",
+        "TIMEOUT": 45,
+        "OPTIONS": {"MAX_ENTRIES": 2000},
+    },
+    "rate_limit": {
         "BACKEND": RATE_LIMIT_CACHE_BACKEND,
         "LOCATION": RATE_LIMIT_CACHE_LOCATION,
         "TIMEOUT": 3600,
-    }
+    },
 }
+
+# Transactional email is best effort: failures are logged, not raised, and
+# production sends after the database commit so a rollback never mails.
+EMAIL_ON_COMMIT = get_bool_setting("EMAIL_ON_COMMIT", not DEBUG)
 
 FRONTEND_ORIGINS = [FRONTEND_URL]
 if DEBUG and frontend_origin.hostname in {"localhost", "127.0.0.1"}:

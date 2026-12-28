@@ -628,3 +628,138 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Part 4: what happens next, under the pay button */
+.checkout-next-step {
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
+}
+.checkout-next-step strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.92rem;
+}
+.checkout-next-step p {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.show-pass-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.show-pass-logo {
+  display: block;
+  margin: 0 auto 6px;
+  border-radius: 8px;
+}
+
+.show-pass-title {
+  margin: 0 0 12px;
+  color: #402044;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.show-pass-overlay .show-pass-close {
+  color: #402044;
+}
+
+.receipt-pass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.receipt-pass-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-heading);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.receipt-pass-logo {
+  border-radius: 7px;
+}
+
+.receipt-pass-meta {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 14px;
+}
+
+.receipt-qr-tile {
+  justify-items: center;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-surface-soft);
+}
+
+.receipt-qr-tile .receipt-code {
+  margin: 0;
+  font-size: 24px;
+}
+
+@media print {
+  .receipt-actions,
+  .receipt-back,
+  .site-header,
+  .site-footer {
+    display: none !important;
+  }
+
+  .receipt-card {
+    break-inside: avoid;
+  }
+}
+.show-pass-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+.show-pass-card {
+  text-align: center;
+  max-width: 100%;
+}
+.show-pass-qr {
+  width: min(80vw, 80vh, 480px);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.show-pass-code {
+  font-family: monospace;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+  letter-spacing: 0.12em;
+}
+.show-pass-tip {
+  color: #555;
+  font-size: 14px;
+}

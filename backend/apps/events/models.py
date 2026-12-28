@@ -77,6 +77,7 @@ class Event(models.Model):
         ordering = ("-updated_at", "-pk")
         indexes = [
             models.Index(fields=("status", "start_at")),
+            models.Index(fields=("status", "published_at"), name="event_status_published"),
         ]
 
     def __str__(self):
@@ -448,6 +449,10 @@ class EventTicketOrder(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("event", "status"), name="eto_event_status"),
+            models.Index(fields=("reader", "created_at"), name="eto_reader_created"),
+        ]
 
     def __str__(self):
         return self.transaction_reference
@@ -484,6 +489,10 @@ class IssuedTicket(models.Model):
 
     class Meta:
         ordering = ("pk",)
+        indexes = [
+            models.Index(fields=("event", "checked_in_at"), name="ticket_event_checked"),
+            models.Index(fields=("order", "ticket_type"), name="ticket_order_type"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=("order", "ticket_index"),

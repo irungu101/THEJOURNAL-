@@ -341,7 +341,9 @@ def value_given_away():
     """Estimate of complimentary value at list prices (never revenue)."""
     total = Decimal("0")
     now = timezone.now()
-    grants = RewardGrant.objects.filter(kind=RewardGrant.Kind.PASS, revoked_at__isnull=True).select_related("plan", "membership")
+    grants = RewardGrant.objects.filter(
+        kind=RewardGrant.Kind.PASS, revoked_at__isnull=True
+    ).select_related("plan")
     for grant in grants:
         days = grant.pass_days or 0
         price = grant.plan.price if grant.plan_id and grant.plan else Decimal("0")
@@ -349,35 +351,35 @@ def value_given_away():
             total += (price * Decimal(days) / Decimal(grant.plan.duration_days)).quantize(Decimal("0.01"))
         elif price:
             total += price
-    free_purchases = ArticlePurchase.objects.filter(
-        status=ArticlePurchase.Status.SUCCESSFUL, is_complimentary=True
-    ).select_related("article")
-    paid_prices = list(
-        ArticlePurchase.objects.filter(status=ArticlePurchase.Status.SUCCESSFUL, is_complimentary=False).values_list(
-            "article_id", "article__price"
+    free_prices = list(
+        ArticlePurchase.objects.filter(
+            status=ArticlePurchase.Status.SUCCESSFUL,
+            is_complimentary=True,
         )
+        .exclude(transaction_reference__startswith="CREDIT-")
+        .values_list("article__price", flat=True)
     )
-    price_by_article = {article_id: price for article_id, price in paid_prices}
-    for purchase in free_purchases:
-        if purchase.transaction_reference.startswith("CREDIT-"):
-            continue
-        total += purchase.article.price or Decimal("0")
-    remaining_credits = sum(
+    for price in free_prices:
+        total += price or Decimal("0")
+    remaining_credits = (
         RewardGrant.objects.filter(
-            kind=RewardGrant.Kind.CREDITS, revoked_at__isnull=True, credits_remaining__gt=0
+            kind=RewardGrant.Kind.CREDITS,
+            revoked_at__isnull=True,
+            credits_remaining__gt=0,
         )
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-        .values_list("credits_remaining", flat=True)
+        .aggregate(total=Sum("credits_remaining"))["total"]
+        or 0
     )
-    avg_price = (
-        ArticlePurchase.objects.filter(status=ArticlePurchase.Status.SUCCESSFUL, is_complimentary=False).aggregate(
-            avg=Sum("amount")
-        )["avg"]
-        or Decimal("0")
-    )
-    if remaining_credits and avg_price:
-        total += (Decimal(avg_price) * Decimal(remaining_credits) / Decimal(max(1, ArticlePurchase.objects.filter(status=ArticlePurchase.Status.SUCCESSFUL, is_complimentary=False).count()))).quantize(Decimal("0.01"))
-    del price_by_article
+    paid_totals = ArticlePurchase.objects.filter(
+        status=ArticlePurchase.Status.SUCCESSFUL, is_complimentary=False
+    ).aggregate(total=Sum("amount"), count=Count("pk"))
+    paid_count = paid_totals["count"] or 0
+    paid_sum = paid_totals["total"] or Decimal("0")
+    if remaining_credits and paid_count:
+        total += (
+            paid_sum * Decimal(remaining_credits) / Decimal(paid_count)
+        ).quantize(Decimal("0.01"))
     return total.quantize(Decimal("0.01"))
 
 

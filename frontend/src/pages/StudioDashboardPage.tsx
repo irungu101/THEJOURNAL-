@@ -6,9 +6,13 @@ import {
   Check,
   FileText,
   Gift,
+  MessageCircle,
   Package,
+  Plus,
   RefreshCw,
+  ScanLine,
   ShieldAlert,
+  ShoppingBag,
   UserPlus,
   Users,
   Wallet,
@@ -134,6 +138,11 @@ function StudioDashboardPage() {
   const revenueToday = summaryExtra?.revenueToday ?? '0'
   const ordersToPrepare = summaryExtra?.ordersToPrepare ?? 0
   const reportsToReview = summaryExtra?.openCommunityReports ?? 0
+  const pendingPayments = summaryExtra?.pendingPayments ?? 0
+  const unreadMessages = summaryExtra?.unreadMessages ?? 0
+  const lowStockCount = summaryExtra?.lowStockCount ?? 0
+  const eventsThisWeek = summaryExtra?.eventsThisWeek ?? []
+  const weekTicketsSold = eventsThisWeek.reduce((total, event) => total + event.ticketsSold, 0)
   const checklistItems = dashboard
     ? [
         {
@@ -197,14 +206,7 @@ function StudioDashboardPage() {
             {plural(ordersToPrepare, 'order', 'orders')} to prepare,{' '}
             {plural(reportsToReview, 'report', 'reports')} to review
           </p>
-          <div className="studio-hero-actions">
-            <Link className="studio-hero-button is-primary" to="/studio/articles/new">
-              Write an article
-            </Link>
-            <Link className="studio-hero-button" to="/studio/products/new">
-              Add a product
-            </Link>
-          </div>
+
         </div>
       </div>
 
@@ -230,6 +232,68 @@ function StudioDashboardPage() {
 
       {dashboard && (
         <>
+          <section aria-labelledby="studio-needs-you-title" className="studio-needs-you">
+            <header className="studio-dashboard-panel-heading">
+              <div>
+                <span className="studio-eyebrow">Today at a glance</span>
+                <h2 id="studio-needs-you-title">What needs you today</h2>
+              </div>
+            </header>
+            <div className="studio-needs-you-grid">
+              <Link className="studio-needs-you-card" to="/studio/shop/orders">
+                <span><Package aria-hidden="true" size={16} /> Orders to prepare</span>
+                <strong>{ordersToPrepare}</strong>
+                <small>Paid or ready for collection</small>
+              </Link>
+              <Link className="studio-needs-you-card" to="/studio/transactions">
+                <span><Wallet aria-hidden="true" size={16} /> Payments needing attention</span>
+                <strong>{pendingPayments}</strong>
+                <small>Payments still waiting for confirmation</small>
+              </Link>
+              <Link className="studio-needs-you-card" to="/studio/community">
+                <span><MessageCircle aria-hidden="true" size={16} /> Unread messages</span>
+                <strong>{unreadMessages}</strong>
+                <small>Community channels and private messages</small>
+              </Link>
+              <Link className="studio-needs-you-card" to="/studio/events">
+                <span><CalendarDays aria-hidden="true" size={16} /> Events this week</span>
+                <strong>{eventsThisWeek.length}</strong>
+                <small>{weekTicketsSold} tickets sold</small>
+                {eventsThisWeek.length > 0 && (
+                  <ul className="studio-needs-you-events">
+                    {eventsThisWeek.map((event) => (
+                      <li key={event.id}>
+                        {event.title} · {event.ticketsSold} sold
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Link>
+              <Link className="studio-needs-you-card" to="/studio/products">
+                <span><ShoppingBag aria-hidden="true" size={16} /> Low stock</span>
+                <strong>{lowStockCount}</strong>
+                <small>Products at or below the low stock level</small>
+              </Link>
+            </div>
+            <div aria-labelledby="studio-quick-actions-title" className="studio-quick-actions">
+              <h3 id="studio-quick-actions-title">Quick actions</h3>
+              <div>
+                <Link className="studio-hero-button is-primary" to="/studio/articles/new">
+                  <FileText aria-hidden="true" size={16} /> Write an article
+                </Link>
+                <Link className="studio-hero-button" to="/studio/products/new">
+                  <Plus aria-hidden="true" size={16} /> Add a product
+                </Link>
+                <Link className="studio-hero-button" to="/studio/events/new">
+                  <CalendarDays aria-hidden="true" size={16} /> Create an event
+                </Link>
+                <Link className="studio-hero-button" to="/studio/scan">
+                  <ScanLine aria-hidden="true" size={16} /> Open scanner
+                </Link>
+              </div>
+            </div>
+          </section>
+
           <div className="studio-dashboard-groups">
             <section aria-labelledby="studio-group-today" className="studio-dashboard-group">
               <h2 id="studio-group-today">Today</h2>
@@ -239,13 +303,6 @@ function StudioDashboardPage() {
                   <strong>{formatMembershipAmount(String(revenueToday || '0'), 'KES')}</strong>
                   <small>Confirmed payments since midnight, Nairobi time</small>
                 </Link>
-                {dashboard.summaryExtra?.ordersToPrepare !== undefined && (
-                  <Link className="studio-dashboard-metric" to="/studio/shop/orders">
-                    <span><Package aria-hidden="true" size={16} /> Orders to prepare</span>
-                    <strong>{dashboard.summaryExtra.ordersToPrepare}</strong>
-                    <small>Paid or ready for collection</small>
-                  </Link>
-                )}
                 {dashboard.summaryExtra && (
                   <Link className="studio-dashboard-metric" to="/studio/community">
                     <span><ShieldAlert aria-hidden="true" size={16} /> Needs attention</span>

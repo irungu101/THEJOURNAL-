@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Gift, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Gift, MoreHorizontal, Search, ShieldAlert } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -80,11 +80,27 @@ function ReaderIdentity({ reader }: { reader: StudioReader }) {
 }
 
 function StudioReadersPage() {
+  const auth = useContext(AuthContext)
+  const user = auth?.user
+  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StudioReaderStatus>('')
   const [type, setType] = useState<'' | 'reader' | 'member'>('')
   const [page, setPage] = useState(1)
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
+  const [listAction, setListAction] = useState<{
+    reader: StudioReader
+    kind: 'revoke' | 'ban' | 'unban'
+  } | null>(null)
+  const [listReason, setListReason] = useState('')
+  const [listPassword, setListPassword] = useState('')
+  const [listError, setListError] = useState('')
+  const [listNotice, setListNotice] = useState('')
+  const [listBusy, setListBusy] = useState(false)
+  const listDialogRef = useRef<HTMLDivElement>(null)
+  const listReasonRef = useRef<HTMLTextAreaElement>(null)
+  const listPasswordRef = useRef<HTMLInputElement>(null)
   const readersQuery = useStudioReaders({
     search,
     status,
@@ -92,6 +108,59 @@ function StudioReadersPage() {
     page,
     pageSize,
   })
+
+  useEffect(() => {
+    if (menuOpenId === null) return
+    function closeOnOutside(event: Event) {
+      const target = event.target as HTMLElement | null
+      if (!target?.closest?.('.studio-reader-row-menu')) setMenuOpenId(null)
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuOpenId(null)
+    }
+    window.addEventListener('pointerdown', closeOnOutside)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutside)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpenId])
+
+  useEffect(() => {
+    if (!listAction) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    listReasonRef.current?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setListAction(null)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const dialog = listDialogRef.current
+      if (!dialog) return
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]',
+        ),
+      ).filter((element) => element.offsetParent !== null)
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus?.()
+    }
+  }, [listAction])
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -104,13 +173,120 @@ function StudioReadersPage() {
     setPage(1)
   }
 
+  function applyQuickFilter(kind: 'all' | 'members' | 'not-members' | 'suspended') {
+    if (kind === 'all') {
+      setStatus('')
+      setType('')
+    } else if (kind === 'members') {
+      setStatus('')
+      setType('member')
+    } else if (kind === 'not-members') {
+      setStatus('')
+      setType('reader')
+    } else {
+      setStatus('banned')
+      setType('')
+    }
+    setPage(1)
+  }
+
+  function openListAction(reader: StudioReader, kind: 'revoke' | 'ban' | 'unban') {
+    setMenuOpenId(null)
+    setListAction({ reader, kind })
+    setListReason('')
+    setListPassword('')
+    setListError('')
+    setListNotice('')
+  }
+
+  async function submitListAction() {
+    if (!listAction) return
+    setListBusy(true)
+    setListError('')
+    setListNotice('')
+    try {
+      const { reader, kind } = listAction
+      if (kind === 'revoke') {
+        await studioApi.revokeMembership(reader.id, {
+          reason: listReason.trim(),
+          ...(listPassword ? { current_password: listPassword } : {}),
+        })
+        setListNotice('Membership revoked. The reader has been notified.')
+      } else if (kind === 'ban') {
+        await studioApi.banReader(reader.id, listReason.trim(), listPassword)
+        setListNotice('Account suspended. Existing sessions have been ended.')
+      } else {
+        await studioApi.unbanReader(reader.id, listReason.trim(), listPassword)
+        setListNotice('Account restored.')
+      }
+      setListAction(null)
+      setListReason('')
+      setListPassword('')
+      await readersQuery.refetch()
+    } catch (caught) {
+      setListError(errorText(caught))
+      if (caught instanceof ApiError && caught.stepUpRequired) {
+        setListError('Enter your password to confirm this change.')
+        listPasswordRef.current?.focus()
+      }
+    } finally {
+      setListBusy(false)
+    }
+  }
+
   return (
     <section aria-labelledby="studio-page-title" className="studio-section-page studio-readers-page">
       <header className="studio-page-heading">
         <span className="studio-eyebrow">Reader relationships</span>
         <h1 id="studio-page-title">Readers</h1>
         <p>Find reader accounts and review their membership, purchase, payment, and access history.</p>
+        {isOwner && (
+          <Link className="studio-reader-log-link" to="/studio/account-actions">
+            <ShieldAlert aria-hidden="true" size={15} /> Account actions log
+          </Link>
+        )}
       </header>
+
+      {listNotice && (
+        <p className="studio-membership-notice" role="status">
+          {listNotice}
+        </p>
+      )}
+
+      <div className="studio-reader-quick-filters" role="group" aria-label="Reader filters">
+        <button
+          aria-pressed={!status && !type}
+          className={!status && !type ? 'is-active' : ''}
+          onClick={() => applyQuickFilter('all')}
+          type="button"
+        >
+          All readers
+        </button>
+        <button
+          aria-pressed={type === 'member'}
+          className={type === 'member' ? 'is-active' : ''}
+          onClick={() => applyQuickFilter('members')}
+          type="button"
+        >
+          Members
+        </button>
+        <button
+          aria-pressed={type === 'reader'}
+          className={type === 'reader' ? 'is-active' : ''}
+          onClick={() => applyQuickFilter('not-members')}
+          type="button"
+        >
+          Not members
+        </button>
+        <button
+          aria-pressed={status === 'banned'}
+          className={status === 'banned' ? 'is-active' : ''}
+          onClick={() => applyQuickFilter('suspended')}
+          type="button"
+        >
+          Suspended
+        </button>
+      </div>
 
       <div className="studio-reader-controls">
         <form className="studio-reader-search" onSubmit={submitSearch}>
@@ -182,6 +358,39 @@ function StudioReadersPage() {
             {readersQuery.data.count === 1 ? '' : 's'}
           </div>
           {readersQuery.data.results.length > 0 ? (
+            type === 'member' ? (
+              <section className="studio-members-quick-view" aria-labelledby="studio-members-quick-title">
+                <h2 id="studio-members-quick-title">Members</h2>
+                <p className="studio-reader-quick-help">Active passes with expiry dates.</p>
+                <div className="studio-members-quick-list">
+                  {readersQuery.data.results.map((reader) => (
+                    <article className="studio-member-quick-card" key={reader.id}>
+                      <div>
+                        <strong>{reader.displayName || 'Reader'}</strong>
+                        <small>{reader.email}</small>
+                      </div>
+                      <span className="studio-member-quick-expiry">
+                        Active pass · Expires {formatMembershipDate(reader.passExpiresAt)}
+                      </span>
+                      <span className="studio-member-quick-actions">
+                        <Link className="studio-reader-view-link" to={`/studio/readers/${reader.id}`}>
+                          View
+                        </Link>
+                        {isOwner && (
+                          <button
+                            className="studio-membership-secondary studio-moderation-danger"
+                            onClick={() => openListAction(reader, 'revoke')}
+                            type="button"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </span>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : (
             <div className="studio-data-table-wrap">
               <table className="studio-data-table">
                 <thead>
@@ -206,7 +415,7 @@ function StudioReadersPage() {
                       </td>
                       <td>{reader.passExpiresAt ? formatMembershipDate(reader.passExpiresAt) : '—'}</td>
                       <td>{reader.articlesBought}</td>
-                      <td>
+                      <td className="studio-reader-actions-cell">
                         <Link
                           aria-label={`View ${reader.displayName || reader.email}`}
                           className="studio-reader-view-link"
@@ -214,12 +423,74 @@ function StudioReadersPage() {
                         >
                           View <ArrowRight aria-hidden="true" size={14} />
                         </Link>
+                        {isOwner && (
+                          <div className="studio-reader-row-menu">
+                            <button
+                              aria-expanded={menuOpenId === reader.id}
+                              aria-haspopup="menu"
+                              aria-label={`More actions for ${reader.displayName || reader.email}`}
+                              className="studio-reader-menu-button"
+                              onClick={() =>
+                                setMenuOpenId(menuOpenId === reader.id ? null : reader.id)
+                              }
+                              type="button"
+                            >
+                              <MoreHorizontal aria-hidden="true" size={18} />
+                            </button>
+                            {menuOpenId === reader.id && (
+                              <div className="studio-reader-menu" role="menu">
+                                <Link
+                                  onClick={() => setMenuOpenId(null)}
+                                  role="menuitem"
+                                  to={`/studio/readers/${reader.id}`}
+                                >
+                                  View
+                                </Link>
+                                <Link
+                                  onClick={() => setMenuOpenId(null)}
+                                  role="menuitem"
+                                  to={`/studio/readers/${reader.id}#studio-complimentary-title`}
+                                >
+                                  Reward
+                                </Link>
+                                {!reader.isBanned ? (
+                                  <>
+                                    <button
+                                      onClick={() => openListAction(reader, 'revoke')}
+                                      role="menuitem"
+                                      type="button"
+                                    >
+                                      Revoke membership
+                                    </button>
+                                    <button
+                                      className="is-danger"
+                                      onClick={() => openListAction(reader, 'ban')}
+                                      role="menuitem"
+                                      type="button"
+                                    >
+                                      Ban account
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    onClick={() => openListAction(reader, 'unban')}
+                                    role="menuitem"
+                                    type="button"
+                                  >
+                                    Unban account
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            )
           ) : (
             <div className="studio-reader-state">
               No readers match these filters.
@@ -231,6 +502,83 @@ function StudioReadersPage() {
             page={page}
           />
         </>
+      )}
+
+      {listAction && (
+        <div className="studio-moderation-backdrop">
+          <div
+            aria-labelledby="studio-list-moderation-title"
+            aria-modal="true"
+            className="studio-moderation-dialog"
+            ref={listDialogRef}
+            role="dialog"
+          >
+            <h3 id="studio-list-moderation-title">
+              {listAction.kind === 'revoke'
+                ? 'Revoke membership?'
+                : listAction.kind === 'ban'
+                  ? 'Ban this account?'
+                  : 'Unban this account?'}
+            </h3>
+            <p>
+              <strong>{listAction.reader.displayName || listAction.reader.email}</strong>
+            </p>
+            <p>
+              {listAction.kind === 'revoke'
+                ? 'They lose access immediately. No refund is implied.'
+                : listAction.kind === 'ban'
+                  ? 'They lose access immediately. They cannot sign in, existing sessions end, and no refund is implied.'
+                  : 'They can sign in and use their account again.'}
+            </p>
+            <label htmlFor="studio-list-moderation-reason">
+              Reason (optional)
+              <textarea
+                id="studio-list-moderation-reason"
+                onChange={(event) => setListReason(event.target.value)}
+                ref={listReasonRef}
+                rows={3}
+                value={listReason}
+              />
+            </label>
+            <label htmlFor="studio-list-moderation-password">
+              Your password
+              <input
+                autoComplete="current-password"
+                id="studio-list-moderation-password"
+                onChange={(event) => setListPassword(event.target.value)}
+                placeholder="Confirm with your password"
+                ref={listPasswordRef}
+                type="password"
+                value={listPassword}
+              />
+            </label>
+            <p className="studio-moderation-hint">
+              Your password confirms this change and stays valid for 10 minutes.
+            </p>
+            {listError && (
+              <p className="studio-membership-error" role="alert">
+                {listError}
+              </p>
+            )}
+            <div className="studio-moderation-actions">
+              <button
+                className="studio-membership-secondary"
+                onClick={() => setListAction(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="studio-membership-primary"
+                disabled={listBusy}
+                onClick={() => void submitListAction()}
+                type="button"
+              >
+                {listBusy ? 'Saving…' : 'Confirm'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )
@@ -279,11 +627,13 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
     '' | 'revoke' | 'ban' | 'unban'
   >('')
   const [moderationReason, setModerationReason] = useState('')
+  const [moderationPassword, setModerationPassword] = useState('')
   const [moderationError, setModerationError] = useState('')
   const [moderationNotice, setModerationNotice] = useState('')
   const [moderationBusy, setModerationBusy] = useState(false)
   const moderationDialogRef = useRef<HTMLDivElement>(null)
   const moderationReasonRef = useRef<HTMLTextAreaElement>(null)
+  const moderationPasswordRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!moderationDialog) return
@@ -408,16 +758,13 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
   function openModerationDialog(kind: 'revoke' | 'ban' | 'unban') {
     setModerationDialog(kind)
     setModerationReason('')
+    setModerationPassword('')
     setModerationError('')
     setModerationNotice('')
   }
 
   async function submitModeration() {
     if (!moderationDialog) return
-    if (moderationDialog === 'ban' && !moderationReason.trim()) {
-      setModerationError('Enter a reason for suspending this account.')
-      return
-    }
     setModerationBusy(true)
     setModerationError('')
     setModerationNotice('')
@@ -425,17 +772,19 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
       if (moderationDialog === 'revoke') {
         await studioApi.revokeMembership(readerId, {
           reason: moderationReason.trim(),
+          ...(moderationPassword ? { current_password: moderationPassword } : {}),
         })
         setModerationNotice('Membership revoked. The reader has been notified.')
       } else if (moderationDialog === 'ban') {
-        await studioApi.banReader(readerId, moderationReason.trim())
+        await studioApi.banReader(readerId, moderationReason.trim(), moderationPassword)
         setModerationNotice('Account suspended. Existing sessions have been ended.')
       } else {
-        await studioApi.unbanReader(readerId, moderationReason.trim())
+        await studioApi.unbanReader(readerId, moderationReason.trim(), moderationPassword)
         setModerationNotice('Account restored.')
       }
       setModerationDialog('')
       setModerationReason('')
+      setModerationPassword('')
       await Promise.all([
         readerQuery.refetch(),
         memberships.refetch(),
@@ -443,6 +792,10 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
       ])
     } catch (caught) {
       setModerationError(errorText(caught))
+      if (caught instanceof ApiError && caught.stepUpRequired) {
+        setModerationError('Enter your password to confirm this change.')
+        moderationPasswordRef.current?.focus()
+      }
     } finally {
       setModerationBusy(false)
     }
@@ -509,11 +862,14 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
           aria-labelledby="studio-moderation-title"
           className="studio-complimentary studio-moderation"
         >
-          <h2 id="studio-moderation-title">Account moderation</h2>
+          <h2 id="studio-moderation-title">Account actions</h2>
           <p>
-            Owner actions only. A suspended reader sees:{' '}
-            <q>{SUSPENSION_MESSAGE}</q>
+            Owner actions only. They lose access immediately. No refund is implied.
+            A suspended reader sees: <q>{SUSPENSION_MESSAGE}</q>
           </p>
+          <Link className="studio-reader-log-link" to="/studio/account-actions">
+            <ShieldAlert aria-hidden="true" size={15} /> Account actions log
+          </Link>
           {moderationNotice && (
             <p className="studio-membership-notice" role="status">
               {moderationNotice}
@@ -571,15 +927,13 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
                 </h3>
                 <p>
                   {moderationDialog === 'revoke'
-                    ? 'This ends the active pass immediately and keeps it in history as revoked. No refund is implied.'
+                    ? 'They lose access immediately. No refund is implied.'
                     : moderationDialog === 'ban'
-                      ? 'The reader cannot log in, is removed from the community, and cannot start payments.'
-                      : 'The reader can log in and use their account again.'}
+                      ? 'They lose access immediately. They cannot sign in, existing sessions end, and no refund is implied.'
+                      : 'They can sign in and use their account again.'}
                 </p>
                 <label htmlFor="studio-moderation-reason">
-                  {moderationDialog === 'ban'
-                    ? 'Reason'
-                    : 'Reason (optional)'}
+                  Reason (optional)
                   <textarea
                     id="studio-moderation-reason"
                     onChange={(event) => setModerationReason(event.target.value)}
@@ -588,6 +942,21 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
                     value={moderationReason}
                   />
                 </label>
+                <label htmlFor="studio-moderation-password">
+                  Your password
+                  <input
+                    autoComplete="current-password"
+                    id="studio-moderation-password"
+                    onChange={(event) => setModerationPassword(event.target.value)}
+                    placeholder="Confirm with your password"
+                    ref={moderationPasswordRef}
+                    type="password"
+                    value={moderationPassword}
+                  />
+                </label>
+                <p className="studio-moderation-hint">
+                  Your password confirms this change and stays valid for 10 minutes.
+                </p>
                 {moderationError && (
                   <p className="studio-membership-error" role="alert">
                     {moderationError}

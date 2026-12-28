@@ -6,6 +6,7 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 
+from apps.core.email import run_email_safely
 from apps.core.models import SiteSettings
 from apps.core.notifications import notify
 
@@ -105,14 +106,16 @@ def notify_owner_new_order(order: Order) -> bool:
                 f"Open in Studio: {base}/studio/shop/orders/{order.pk}",
             ]
         )
-        send_mail(
-            f"New paid order {order.order_number} — The Journal",
-            "\n".join(lines),
-            settings.DEFAULT_FROM_EMAIL,
-            [recipient],
-            fail_silently=False,
+        return run_email_safely(
+            lambda: send_mail(
+                f"New paid order {order.order_number} — The Journal",
+                "\n".join(lines),
+                settings.DEFAULT_FROM_EMAIL,
+                [recipient],
+                fail_silently=False,
+            ),
+            context=f"owner order email {order.order_number}",
         )
-        return True
     except Exception:
         logger.warning("Owner order email failed for %s", order.order_number)
         return False
@@ -153,14 +156,16 @@ def send_order_confirmation(order: Order) -> bool:
                 "Thank you for supporting The Journal.",
             ]
         )
-        send_mail(
-            f"Your order {order.order_number} is confirmed — The Journal",
-            "\n".join(lines),
-            settings.DEFAULT_FROM_EMAIL,
-            [order.email],
-            fail_silently=False,
+        return run_email_safely(
+            lambda: send_mail(
+                f"Your order {order.order_number} is confirmed — The Journal",
+                "\n".join(lines),
+                settings.DEFAULT_FROM_EMAIL,
+                [order.email],
+                fail_silently=False,
+            ),
+            context=f"order confirmation {order.order_number}",
         )
-        return True
     except Exception:
         logger.warning("Order confirmation email failed for %s", order.order_number)
         return False
@@ -193,14 +198,16 @@ def send_order_ready(order: Order) -> bool:
             if address:
                 lines.append(f"Address: {address}")
         lines.extend(["", f"Confirmation time: {settings_obj.confirmation_time_message}", "", "Thank you for supporting The Journal."])
-        send_mail(
-            f"Your order {order.order_number} is ready — The Journal",
-            "\n".join(lines),
-            settings.DEFAULT_FROM_EMAIL,
-            [order.email],
-            fail_silently=False,
+        return run_email_safely(
+            lambda: send_mail(
+                f"Your order {order.order_number} is ready — The Journal",
+                "\n".join(lines),
+                settings.DEFAULT_FROM_EMAIL,
+                [order.email],
+                fail_silently=False,
+            ),
+            context=f"order ready {order.order_number}",
         )
-        return True
     except Exception:
         logger.warning("Order ready email failed for %s", order.order_number)
         return False

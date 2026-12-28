@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Download, Printer } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, Printer, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -32,6 +32,7 @@ function OrderReceiptPage() {
   const [loading, setLoading] = useState(true)
   const [resendMessage, setResendMessage] = useState('')
   const [resending, setResending] = useState(false)
+  const [showPass, setShowPass] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -202,28 +203,40 @@ function OrderReceiptPage() {
       </section>
 
       {order.fulfilment_method === 'COLLECTION' ? (
-        <section className="receipt-card receipt-collection">
-          <h2>Pick up</h2>
+        <section className="receipt-card receipt-collection receipt-pass">
+          <div className="receipt-pass-head">
+            <span className="receipt-pass-brand">
+              <img alt="The Journal" className="receipt-pass-logo" height={28} src="/favicon.svg" width={28} />
+              <span>The Journal</span>
+            </span>
+            <span className="ticket-admit-strip">Pickup pass</span>
+          </div>
+          <h2>Pickup pass</h2>
+          <p className="receipt-pass-meta">
+            Order <strong>{order.order_number}</strong> ·{' '}
+            {order.items.reduce((count, item) => count + item.quantity, 0)} item
+            {order.items.reduce((count, item) => count + item.quantity, 0) === 1 ? '' : 's'}
+          </p>
           {order.collection_code && (
             <p className="receipt-code-label">Collection code</p>
           )}
           {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
           {order.collection_code && paid && (
-            <div className="receipt-qr-block">
+            <div className="receipt-qr-block receipt-qr-tile">
               <img
                 alt="QR code for collection code"
                 className="qr-image"
-                height={200}
+                height={220}
                 src={
                   order.collection_qr_url ||
                   `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
                 }
-                width={200}
+                width={220}
               />
               <span className="receipt-code-label">Scan at pickup</span>
             </div>
           )}
-          <p>Show this code or your order number at pickup.</p>
+          <p>Show this pass or your order number at pickup.</p>
           <p>
             <strong>Pickup point:</strong> {order.pickup_point_name || 'Pickup point'}
           </p>
@@ -241,12 +254,25 @@ function OrderReceiptPage() {
           {settings?.instructions && <p>{settings.instructions}</p>}
         </section>
       ) : (
-        <section className="receipt-card">
-          <h2>Delivery</h2>
+        <section className="receipt-card receipt-pass">
+          <div className="receipt-pass-head">
+            <span className="receipt-pass-brand">
+              <img alt="The Journal" className="receipt-pass-logo" height={28} src="/favicon.svg" width={28} />
+              <span>The Journal</span>
+            </span>
+            <span className="ticket-admit-strip">Delivery pass</span>
+          </div>
+          <h2>Delivery pass</h2>
+          <p className="receipt-pass-meta">
+            Order <strong>{order.order_number}</strong> ·{' '}
+            {order.items.reduce((count, item) => count + item.quantity, 0)} item
+            {order.items.reduce((count, item) => count + item.quantity, 0) === 1 ? '' : 's'}
+          </p>
           {order.delivery_area_name && (
             <p>
               <strong>Area:</strong> {order.delivery_area_name}
               {order.delivery_area_fee ? ` · ${formatKes(order.delivery_area_fee)}` : ''}
+              {order.delivery_area_estimated_time ? ` · ${order.delivery_area_estimated_time}` : ''}
             </p>
           )}
           <p>
@@ -254,11 +280,20 @@ function OrderReceiptPage() {
               .filter(Boolean)
               .join(', ') || 'We will contact you to arrange delivery.'}
           </p>
-          {order.collection_code && (
-            <>
-              <p className="receipt-code-label">Collection code</p>
+          {order.collection_code && paid && (
+            <div className="receipt-qr-block receipt-qr-tile">
+              <img
+                alt="QR code for delivery pass"
+                className="qr-image"
+                height={220}
+                src={
+                  order.collection_qr_url ||
+                  `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
+                }
+                width={220}
+              />
               <p className="receipt-code">{order.collection_code}</p>
-            </>
+            </div>
           )}
           {settings?.instructions && <p>{settings.instructions}</p>}
         </section>
@@ -272,9 +307,23 @@ function OrderReceiptPage() {
       )}
 
       <div className="receipt-actions">
+        {order.collection_code && paid && (
+          <button className="button button-primary" onClick={() => setShowPass(true)} type="button">
+            Show pass
+          </button>
+        )}
         <button className="button button-outline" onClick={() => window.print()} type="button">
           <Printer size={15} aria-hidden="true" /> Print receipt
         </button>
+        {paid && (
+          <a
+            className="button button-outline"
+            download
+            href={`/api/v1/orders/${order.id}/pass-pdf/`}
+          >
+            <Download size={15} aria-hidden="true" /> Download pass (PDF)
+          </a>
+        )}
         {(order.payment_reference || order.order_number) && (
           <a
             className="button button-outline"
@@ -299,6 +348,42 @@ function OrderReceiptPage() {
         <p role="status" className="receipt-message">
           {resendMessage}
         </p>
+      )}
+
+      {showPass && order.collection_code && (
+        <div
+          className="show-pass-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Show pass"
+        >
+          <button
+            aria-label="Close"
+            className="show-pass-close"
+            onClick={() => setShowPass(false)}
+            type="button"
+          >
+            <X size={24} aria-hidden="true" />
+          </button>
+          <div className="show-pass-card">
+            <img alt="The Journal" className="show-pass-logo" height={36} src="/favicon.svg" width={36} />
+            <p className="show-pass-title">
+              {order.fulfilment_method === 'COLLECTION' ? 'Pickup pass' : 'Delivery pass'}
+            </p>
+            <img
+              alt="QR code for collection code"
+              className="show-pass-qr"
+              src={
+                order.collection_qr_url ||
+                `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
+              }
+            />
+            <p className="show-pass-code">{order.collection_code}</p>
+            <p className="show-pass-tip">
+              Raise your screen brightness for easier scanning.
+            </p>
+          </div>
+        </div>
       )}
     </div>
   )

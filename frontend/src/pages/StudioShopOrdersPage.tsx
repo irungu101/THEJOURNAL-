@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button, FormField, Select } from '../components/ui/StudioForm'
 import { StudioShopTabs } from '../features/cart/StudioShopTabs'
 import { shopApi } from '../features/cart/shopApi'
-import type { PickupPoint, ShopOrder, StudioShopSetup } from '../features/cart/shopApi'
+import type { DeliveryArea, PickupPoint, ShopOrder, StudioShopSetup } from '../features/cart/shopApi'
 import { ApiError } from '../features/auth/apiClient'
 import { formatKes } from '../lib/money'
 import './StudioShop.css'
@@ -67,17 +67,23 @@ function StudioShopOrdersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [setup, setSetup] = useState<StudioShopSetup | null>(null)
+  const [summary, setSummary] = useState<import('../features/cart/shopApi').ShopOrderSummary | null>(null)
   const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([])
+  const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>([])
   const [pickupPoint, setPickupPoint] = useState('')
+  const [deliveryArea, setDeliveryArea] = useState('')
+  const [tab, setTab] = useState<'todo' | 'in_progress' | 'done'>('todo')
 
   const loadOrders = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       const data = await shopApi.getStudioOrders({
-        status,
+        status: status || undefined,
         search: appliedSearch.trim() || undefined,
         pickupPoint: pickupPoint || undefined,
+        deliveryArea: deliveryArea || undefined,
+        tab,
       })
       setOrders(data)
     } catch (caught) {
@@ -89,7 +95,7 @@ function StudioShopOrdersPage() {
     } finally {
       setLoading(false)
     }
-  }, [appliedSearch, pickupPoint, status])
+  }, [appliedSearch, pickupPoint, deliveryArea, status, tab])
 
   useEffect(() => {
     void loadOrders()
@@ -107,6 +113,18 @@ function StudioShopOrdersPage() {
       .getPickupPoints()
       .then((points) => {
         if (active) setPickupPoints(points.filter((point) => point.is_active))
+      })
+      .catch(() => undefined)
+    shopApi
+      .getStudioOrderSummary()
+      .then((value) => {
+        if (active) setSummary(value)
+      })
+      .catch(() => undefined)
+    shopApi
+      .getDeliveryAreas()
+      .then((areas) => {
+        if (active) setDeliveryAreas(areas.filter((area) => area.is_active))
       })
       .catch(() => undefined)
     return () => {
@@ -164,6 +182,33 @@ function StudioShopOrdersPage() {
         </section>
       )}
 
+      {summary && (
+        <div className="studio-shop-summary-strip" role="status">
+          <span>To prepare {summary.to_prepare_count ?? 0}</span>
+          <span>Ready for pickup {summary.ready_for_pickup_count ?? 0}</span>
+          <span>Out for delivery {summary.out_for_delivery_count ?? 0}</span>
+        </div>
+      )}
+
+      <div className="studio-shop-tabs" role="tablist">
+        {([
+          { id: 'todo', label: 'To do' },
+          { id: 'in_progress', label: 'In progress' },
+          { id: 'done', label: 'Done' },
+        ] as const).map((item) => (
+          <button
+            aria-selected={tab === item.id}
+            className={`studio-shop-tab${tab === item.id ? ' is-active' : ''}`}
+            key={item.id}
+            onClick={() => setTab(item.id)}
+            role="tab"
+            type="button"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       <div className="studio-shop-toolbar">
         <form className="studio-shop-search" onSubmit={handleSearch} role="search">
           <label className="studio-shop-search-field">
@@ -200,6 +245,22 @@ function StudioShopOrdersPage() {
               {pickupPoints.map((point) => (
                 <option key={point.id} value={point.name}>
                   {point.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
+        {deliveryAreas.length > 0 && (
+          <FormField label="Delivery area">
+            <Select
+              aria-label="Delivery area"
+              onChange={(event) => setDeliveryArea(event.target.value)}
+              value={deliveryArea}
+            >
+              <option value="">All delivery areas</option>
+              {deliveryAreas.map((area) => (
+                <option key={area.id} value={area.name}>
+                  {area.name}
                 </option>
               ))}
             </Select>

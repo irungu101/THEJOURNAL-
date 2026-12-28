@@ -9,30 +9,37 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: Record<string, string>
+  readonly stepUpRequired: boolean
 
   constructor(
     message: string,
     status: number,
     fieldErrors: Record<string, string> = {},
+    stepUpRequired = false,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.stepUpRequired = stepUpRequired
   }
 }
 
 function getErrorDetails(
   payload: unknown,
-): { message: string; fieldErrors: Record<string, string> } {
+): { message: string; fieldErrors: Record<string, string>; stepUpRequired: boolean } {
   if (!payload || typeof payload !== 'object') {
-    return { message: 'The request could not be completed.', fieldErrors: {} }
+    return {
+      message: 'The request could not be completed.',
+      fieldErrors: {},
+      stepUpRequired: false,
+    }
   }
 
   const body = payload as Record<string, unknown>
   const fieldErrors: Record<string, string> = {}
   for (const [field, value] of Object.entries(body)) {
-    if (field === 'detail' || field === 'non_field_errors') continue
+    if (field === 'detail' || field === 'non_field_errors' || field === 'step_up_required') continue
     const message = Array.isArray(value) ? value[0] : value
     if (typeof message === 'string') fieldErrors[field] = message
   }
@@ -48,12 +55,19 @@ function getErrorDetails(
           ? firstFieldError
           : 'Please correct the highlighted fields and try again.',
     fieldErrors,
+    stepUpRequired: body.step_up_required === true,
   }
 }
 
 function announceWaking(active: boolean): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('api-waking', { detail: active }))
+  }
+}
+
+function announceBusy(active: boolean): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('api-busy', { detail: active }))
   }
 }
 
@@ -69,10 +83,11 @@ async function request<T>(
   const retryDelays = method === 'GET' ? [0, 400, 1200] : [0]
   let response: Response | undefined
   let lastError: unknown
+  let busy = false
 
   for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
     if (retryDelays[attempt] > 0) {
-      announceWaking(true)
+      if (!busy) announceWaking(true)
       await wait(retryDelays[attempt])
     }
     const slowTimer = setTimeout(() => announceWaking(true), 4500)
@@ -86,6 +101,21 @@ async function request<T>(
         },
       })
       clearTimeout(slowTimer)
+      const retryAfter = response.headers?.get?.('Retry-After')
+      if (
+        response.status === 503 &&
+        retryAfter !== null &&
+        retryAfter !== undefined &&
+        method === 'GET' &&
+        attempt < retryDelays.length - 1
+      ) {
+        // The server is busy and asked us to retry. Keep the calm notice visible.
+        busy = true
+        announceWaking(false)
+        announceBusy(true)
+        response = undefined
+        continue
+      }
       break
     } catch (error) {
       clearTimeout(slowTimer)
@@ -95,10 +125,12 @@ async function request<T>(
         (error instanceof DOMException && error.name === 'AbortError')
       ) {
         announceWaking(false)
+        announceBusy(false)
         throw new ApiError('The request was cancelled.', 0)
       }
       if (attempt === retryDelays.length - 1) {
         announceWaking(false)
+        announceBusy(false)
         throw new ApiError(
           'The reader service could not be reached. Please check your connection and try again.',
           0,
@@ -108,6 +140,7 @@ async function request<T>(
   }
 
   announceWaking(false)
+  announceBusy(false)
   if (!response) {
     throw lastError instanceof Error
       ? lastError
@@ -126,7 +159,12 @@ async function request<T>(
       unauthorizedHandler?.()
     }
     const details = getErrorDetails(payload)
-    throw new ApiError(details.message, response.status, details.fieldErrors)
+    throw new ApiError(
+      details.message,
+      response.status,
+      details.fieldErrors,
+      details.stepUpRequired,
+    )
   }
 
   return payload as T
@@ -154,6 +192,21 @@ export async function patchJson<T>(
   const csrf = await request<{ csrf_token: string }>('/auth/csrf/')
   return request<T>(path, {
     method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrf.csrf_token,
+    },
+    body: JSON.stringify(data),
+  })
+}
+
+export async function putJson<T>(
+  path: string,
+  data: Record<string, unknown>,
+): Promise<T> {
+  const csrf = await request<{ csrf_token: string }>('/auth/csrf/')
+  return request<T>(path, {
+    method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       'X-CSRFToken': csrf.csrf_token,

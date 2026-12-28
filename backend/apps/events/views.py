@@ -1,5 +1,9 @@
 from django.db.models import Q
+from zoneinfo import ZoneInfo
+
+from apps.core.query_params import clean_search
 from apps.core.security.sanitize import SafeCsvWriter
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -11,6 +15,7 @@ from rest_framework.views import APIView
 from django.utils import timezone
 
 from apps.accounts.permissions import IsAuthenticatedReader, IsPublicationManager
+from apps.core.public_cache import PublicCacheListMixin
 
 from .models import Event, EventSettlement, EventTicketOrder, IssuedTicket, TicketType
 from .serializers import (
@@ -50,7 +55,7 @@ class StudioEventListCreateView(APIView):
         if status_filter:
             queryset = queryset.filter(status=status_filter)
 
-        search = request.query_params.get("search", "").strip()
+        search = clean_search(request)
         if search:
             queryset = queryset.filter(
                 Q(title__icontains=search)
@@ -291,19 +296,27 @@ class StudioEventSettlementView(APIView):
         return Response(EventSettlementSerializer(settlement).data)
 
 
-class PublicEventListView(ListAPIView):
+class PublicEventListView(PublicCacheListMixin, ListAPIView):
     serializer_class = PublicEventSerializer
     permission_classes = (AllowAny,)
     pagination_class = PublicEventPagination
+    public_cache_group = "events"
 
     def get_queryset(self):
         now = timezone.now()
-        events = (
+        local_now = now.astimezone(ZoneInfo("Africa/Nairobi"))
+        today_start = local_now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).astimezone(now.tzinfo)
+        return (
             Event.objects.filter(status=Event.Status.PUBLISHED)
+            .filter(
+                Q(end_at__gt=now)
+                | Q(end_at__isnull=True, start_at__gte=today_start)
+            )
             .prefetch_related("ticket_types")
             .order_by("start_at", "pk")
         )
-        return [event for event in events if not event.has_ended(now)]
 
 
 class PublicEventDetailView(RetrieveAPIView):
@@ -324,7 +337,9 @@ class StudioEventCheckInView(APIView):
     def post(self, request, event_id):
         from django.utils import timezone
 
-        code = str(request.data.get("code", "")).strip().upper()
+        from apps.core.verification import extract_verification_code
+
+        code = extract_verification_code(request.data.get("code", "")).upper()
         if not code:
             return Response({"detail": "Enter a ticket code."}, status=400)
         ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(
@@ -368,7 +383,7 @@ class StudioEventAttendeesView(APIView):
     def get(self, request, event_id):
         event = get_object_or_404(Event, pk=event_id)
         tickets = IssuedTicket.objects.filter(event=event).select_related("ticket_type", "order")
-        search = request.query_params.get("search", "").strip().lower()
+        search = clean_search(request, lower=True)
         if search:
             tickets = tickets.filter(
                 Q(holder_name__icontains=search) | Q(code__icontains=search)
@@ -412,6 +427,83 @@ class StudioEventCancelView(APIView):
         event = get_object_or_404(Event, pk=pk)
         if event.status == Event.Status.ARCHIVED:
             return Response({"detail": "Event is already cancelled."}, status=409)
+        paid_orders = EventTicketOrder.objects.filter(
+            event=event, status=EventTicketOrder.Status.SUCCESSFUL
+        ).select_related("reader")
+        holder_ids = set()
+        for order in paid_orders:
+            if order.reader_id:
+                holder_ids.add(order.reader_id)
         event.status = Event.Status.ARCHIVED
         event.save(update_fields=("status", "updated_at"))
+        from apps.core.notifications import notify
+
+        for user_id in holder_ids:
+            from django.contrib.auth import get_user_model
+
+            user = get_user_model().objects.filter(pk=user_id).first()
+            notify(
+                user,
+                "EVENT_CANCELLED",
+                f"{event.title} has been cancelled.",
+                f"/events/{event.slug}/",
+            )
         return Response({"status": "cancelled"})
+
+
+def _ics_escape(value):
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace(";", "\;")
+        .replace(",", "\,")
+        .replace("\n", "\n")
+        .replace("\r", "")
+    )
+
+
+class PublicEventCalendarView(APIView):
+    permission_classes = (AllowAny,)
+
+    def get(self, request, slug):
+        event = get_object_or_404(Event, slug=slug)
+        start = event.start_at
+        from datetime import timedelta
+
+        end = event.effective_end_at or event.end_at or (start + timedelta(hours=1))
+        from datetime import timezone as dt_timezone
+
+        start_utc = start.astimezone(dt_timezone.utc)
+        end_utc = end.astimezone(dt_timezone.utc)
+        title = _ics_escape(event.title)
+        location = _ics_escape(
+            "Online event" if event.delivery_mode == Event.DeliveryMode.ONLINE else (event.venue or event.location or "")
+        )
+        description = _ics_escape(
+            f"{event.description or ''}\n\nEvent page: /events/{event.slug}/"
+        )
+        uid = f"event-{event.pk}@thejournal"
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//The Journal//Events//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+            "BEGIN:VEVENT",
+            f"UID:{uid}",
+            f"DTSTAMP:{timezone.now().astimezone(dt_timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
+            f"DTSTART:{start_utc.strftime('%Y%m%dT%H%M%SZ')}",
+            f"DTEND:{end_utc.strftime('%Y%m%dT%H%M%SZ')}",
+            f"SUMMARY:{title}",
+            f"DESCRIPTION:{description}",
+            f"LOCATION:{location}",
+            f"URL:/events/{event.slug}/",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]
+        body = "\r\n".join(lines) + "\r\n"
+        response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="{event.slug}.ics"'
+        )
+        return response
