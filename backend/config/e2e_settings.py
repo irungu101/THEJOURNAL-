@@ -31,9 +31,15 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "e2e-cache",
-    }
+    },
+    # Same store as default so one clear() resets both caches.
+    "rate_limit": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "e2e-cache",
+    },
 }
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+EMAIL_ON_COMMIT = False
 PAYSTACK_PUBLIC_KEY = "pk_test_local"
 PAYSTACK_SECRET_KEY = "sk_test_local"
 AUTH_PROGRESSIVE_DELAY_BASE = 0.0

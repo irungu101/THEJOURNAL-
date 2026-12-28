@@ -10,7 +10,8 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from apps.core.caching import get_rate_limit_cache
+from apps.core.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
@@ -210,7 +211,9 @@ def lazy_reconcile_reader_payments(reader):
         return []
     cache_key = f"reader-lazy-reconcile:{reader.pk}"
     try:
-        if not cache.add(cache_key, 1, LAZY_READER_RECONCILE_COOLDOWN_SECONDS):
+        if not get_rate_limit_cache().add(
+            cache_key, 1, LAZY_READER_RECONCILE_COOLDOWN_SECONDS
+        ):
             return []
     except Exception:
         return []

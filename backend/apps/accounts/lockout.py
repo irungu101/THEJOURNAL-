@@ -9,7 +9,12 @@ import hashlib
 import time
 
 from django.conf import settings
-from django.core.cache import cache
+
+from apps.core.caching import get_rate_limit_cache
+
+# Lockouts must survive a worker restart, so they use the shared rate limit
+# cache (database cache in production).
+cache = get_rate_limit_cache()
 
 LOCKOUT_THRESHOLD = 8
 LOCKOUT_SECONDS = 15 * 60

@@ -222,7 +222,10 @@ def recover_primary_ownership(target, recovered_by):
 
 def enforce_session_limit(user, session_key, limit=2):
     from django.contrib.sessions.models import Session
-    from django.core.cache import cache
+
+    from apps.core.caching import get_rate_limit_cache
+
+    cache = get_rate_limit_cache()
 
     if not session_key:
         return

@@ -21,10 +21,17 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "test-cache",
-    }
+    },
+    # Same store as default so existing cache.clear() resets both.
+    "rate_limit": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "test-cache",
+    },
 }
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+# Keep existing email tests synchronous so they see the outbox at once.
+EMAIL_ON_COMMIT = False
 PAYSTACK_PUBLIC_KEY = "pk_test_local"
 PAYSTACK_SECRET_KEY = "sk_test_local"
 PAYSTACK_BASE_URL = "https://api.paystack.co"

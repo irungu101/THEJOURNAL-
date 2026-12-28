@@ -8,6 +8,8 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.core.email import run_email_safely
+
 from .models import (
     ArticlePurchase,
     Entitlement,
@@ -180,12 +182,15 @@ def send_payment_receipt(payment):
                 "You can see your passes and purchases in your account.",
             ]
         )
-        send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [payment.reader.email],
-            fail_silently=False,
+        run_email_safely(
+            lambda: send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [payment.reader.email],
+                fail_silently=False,
+            ),
+            context=f"payment receipt {payment.internal_reference}",
         )
     except Exception:
         import logging

@@ -6,6 +6,8 @@ class CoreConfig(AppConfig):
     name = "apps.core"
 
     def ready(self):
+        from .cache_invalidation import connect_cache_invalidation_signals
         from .db_security import connect_signals
 
         connect_signals(self)
+        connect_cache_invalidation_signals()

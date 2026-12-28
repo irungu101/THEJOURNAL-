@@ -274,8 +274,9 @@ class CommunityMessageListView(APIView):
             return Response({"detail": "Message is too long."}, status=400)
 
         # Rate limit: 10 messages per minute.
-        from django.core.cache import cache
+        from apps.core.caching import get_rate_limit_cache
 
+        cache = get_rate_limit_cache()
         minute_bucket = timezone.now().replace(second=0, microsecond=0).timestamp()
         rate_key = f"community_rate:{user.id}:{int(minute_bucket)}"
         count = cache.get(rate_key, 0)

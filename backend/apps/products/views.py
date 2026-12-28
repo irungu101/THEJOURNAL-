@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAuthenticatedReader, IsPublicationManager
+from apps.core.public_cache import PublicCacheListMixin
 from apps.core.query_params import clean_search
 
 from .models import Product, ProductOrder
@@ -182,10 +183,11 @@ class StudioProductOrderDetailView(APIView):
         return Response(ProductOrderSerializer(order).data)
 
 
-class PublicProductListView(ListAPIView):
+class PublicProductListView(PublicCacheListMixin, ListAPIView):
     serializer_class = PublicProductSerializer
     permission_classes = (AllowAny,)
     pagination_class = PublicProductPagination
+    public_cache_group = "shop"
 
     def get_queryset(self):
         return with_reserved_quantities(

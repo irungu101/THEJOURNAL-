@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
+from apps.core.email import run_email_safely
 from apps.memberships.models import PaymentTransaction
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
 from apps.memberships.services import (
@@ -550,14 +551,16 @@ def send_order_receipt(order: Order) -> bool:
             lines.append("Delivery to: " + (", ".join(
                 part for part in (order.delivery_address, order.delivery_city, order.delivery_region) if part
             ) or "address to be arranged"))
-        send_mail(
-            f"Your order {order.order_number} — The Journal",
-            "\n".join(lines),
-            settings.DEFAULT_FROM_EMAIL,
-            [order.email],
-            fail_silently=False,
+        return run_email_safely(
+            lambda: send_mail(
+                f"Your order {order.order_number} — The Journal",
+                "\n".join(lines),
+                settings.DEFAULT_FROM_EMAIL,
+                [order.email],
+                fail_silently=False,
+            ),
+            context=f"order receipt {order.order_number}",
         )
-        return True
     except Exception:
         logger.warning("Order receipt email failed for order %s", order.order_number)
         return False

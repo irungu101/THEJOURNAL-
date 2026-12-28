@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from django.utils import timezone
 
 from apps.accounts.permissions import IsAuthenticatedReader, IsPublicationManager
+from apps.core.public_cache import PublicCacheListMixin
 
 from .models import Event, EventSettlement, EventTicketOrder, IssuedTicket, TicketType
 from .serializers import (
@@ -295,10 +296,11 @@ class StudioEventSettlementView(APIView):
         return Response(EventSettlementSerializer(settlement).data)
 
 
-class PublicEventListView(ListAPIView):
+class PublicEventListView(PublicCacheListMixin, ListAPIView):
     serializer_class = PublicEventSerializer
     permission_classes = (AllowAny,)
     pagination_class = PublicEventPagination
+    public_cache_group = "events"
 
     def get_queryset(self):
         now = timezone.now()

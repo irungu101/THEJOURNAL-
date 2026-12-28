@@ -11,6 +11,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPublicationManager, IsAuthenticatedReader
+from apps.core.public_cache import (
+    get_cached_public,
+    mark_public_response,
+    set_cached_public,
+)
 from apps.core.query_params import clean_search
 from apps.products.models import (
     DeliveryArea,
@@ -68,6 +73,9 @@ class PublicProductListView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request):
+        cached = get_cached_public("shop", request)
+        if cached is not None:
+            return mark_public_response(request, Response(cached))
         queryset = with_reserved_quantities(
             Product.objects.filter(
                 status=Product.Status.PUBLISHED,
@@ -97,7 +105,9 @@ class PublicProductListView(APIView):
         paginator = ShopPagination()
         page = paginator.paginate_queryset(queryset, request)
         serializer = PublicProductSerializer(page, many=True, context={"request": request})
-        return paginator.get_paginated_response(serializer.data)
+        response = paginator.get_paginated_response(serializer.data)
+        set_cached_public("shop", request, response.data)
+        return mark_public_response(request, response)
 
 
 class PublicProductDetailView(APIView):

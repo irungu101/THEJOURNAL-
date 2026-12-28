@@ -302,6 +302,9 @@ REST_FRAMEWORK = {
     },
 }
 
+# SENSITIVE LIMITS (login, signup, password reset, payments) survive a worker
+# restart, so they use the database cache in production. Public caches and the
+# gentle limits stay in process memory: no database write on every request.
 RATE_LIMIT_CACHE_BACKEND = os.getenv(
     "RATE_LIMIT_CACHE_BACKEND",
     (
@@ -316,11 +319,21 @@ RATE_LIMIT_CACHE_LOCATION = os.getenv(
 ).strip()
 CACHES = {
     "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "creator-platform-public-cache",
+        "TIMEOUT": 45,
+        "OPTIONS": {"MAX_ENTRIES": 2000},
+    },
+    "rate_limit": {
         "BACKEND": RATE_LIMIT_CACHE_BACKEND,
         "LOCATION": RATE_LIMIT_CACHE_LOCATION,
         "TIMEOUT": 3600,
-    }
+    },
 }
+
+# Transactional email is best effort: failures are logged, not raised, and
+# production sends after the database commit so a rollback never mails.
+EMAIL_ON_COMMIT = get_bool_setting("EMAIL_ON_COMMIT", not DEBUG)
 
 FRONTEND_ORIGINS = [FRONTEND_URL]
 if DEBUG and frontend_origin.hostname in {"localhost", "127.0.0.1"}:
