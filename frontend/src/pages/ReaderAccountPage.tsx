@@ -52,6 +52,7 @@ import type { MyRewards } from '../features/rewards/rewardsApi'
 import { RewardsPanel } from '../features/rewards/RewardsPanel'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import AccountDataRights from '../features/account/AccountDataRights'
+import SavedArticles from '../features/articles/components/SavedArticles'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
 import './VerificationPages.css'
@@ -888,6 +889,7 @@ function ReaderAccountPage() {
               id="purchases"
             >
               <PageHeader title="My library" description="Every story you have unlocked, newest first." />
+              <SavedArticles />
               {purchasesQuery.isPending && <Skeleton label="Loading your library…" />}
               {purchasesQuery.isError && (
                 <QueryError error={purchasesQuery.error} onRetry={() => void purchasesQuery.refetch()} />

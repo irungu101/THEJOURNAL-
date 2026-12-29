@@ -1,14 +1,14 @@
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Article, ArticleComment, Category, Tag
+from .models import Article, ArticleComment, Bookmark, Category, Tag
 from .permissions import (
     CanAccessArticleContent,
     CanAccessArticleDiscussion,
@@ -19,6 +19,7 @@ from .permissions import (
 from .serializers import (
     ArticleCreateSerializer,
     ArticleCommentSerializer,
+    BookmarkSerializer,
     CommunityDiscussionSerializer,
     ArticleDetailSerializer,
     ArticleListSerializer,
@@ -125,18 +126,28 @@ class ArticleListView(PublicCacheListMixin, ListAPIView):
 
         search = clean_search(self.request)
         if search:
-            # Only public metadata and free article bodies are searchable. Paid
-            # bodies must never be discoverable through a search oracle.
             queryset = queryset.filter(
                 Q(title__icontains=search)
                 | Q(subtitle__icontains=search)
                 | (Q(access_type=Article.AccessType.FREE) & Q(content__icontains=search))
             )
+            # Rank title matches first, then subtitle, then tag, then body.
+            queryset = queryset.annotate(
+                search_rank=Case(
+                    When(title__icontains=search, then=Value(0)),
+                    When(subtitle__icontains=search, then=Value(1)),
+                    When(tags__name__icontains=search, then=Value(2)),
+                    default=Value(3),
+                )
+            )
 
-        ordering = self.request.query_params.get("ordering", "-published_at")
-        valid_orderings = ["-published_at", "published_at", "-created_at", "created_at", "title"]
-        if ordering in valid_orderings:
-            queryset = queryset.order_by(ordering)
+        if search:
+            queryset = queryset.order_by("search_rank", "-published_at")
+        else:
+            ordering = self.request.query_params.get("ordering", "-published_at")
+            valid_orderings = ["-published_at", "published_at", "-created_at", "created_at", "title"]
+            if ordering in valid_orderings:
+                queryset = queryset.order_by(ordering)
 
         return queryset.select_related("author", "category").prefetch_related("tags")
 
@@ -281,6 +292,38 @@ class CommunityDiscussionListView(ListAPIView):
             .select_related("article", "article__category", "author")
             .order_by("-created_at", "-pk")
         )
+
+
+class BookmarkListCreateView(ListCreateAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = BookmarkSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return Bookmark.objects.filter(user=self.request.user).select_related(
+            "article", "article__author", "article__category"
+        ).prefetch_related("article__tags")
+
+    def create(self, request, *args, **kwargs):
+        slug = (request.data.get("slug") or request.data.get("article_slug") or "").strip()
+        if not slug:
+            return Response({"detail": "Article slug is required."}, status=status.HTTP_400_BAD_REQUEST)
+        article = get_object_or_404(Article.objects.publicly_accessible(), slug=slug)
+        bookmark, _ = Bookmark.objects.get_or_create(user=request.user, article=article)
+        serializer = self.get_serializer(bookmark)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class BookmarkDeleteView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, slug):
+        deleted, _ = Bookmark.objects.filter(
+            user=request.user, article__slug=slug
+        ).delete()
+        if not deleted:
+            return Response({"detail": "Bookmark not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class TagListView(ListAPIView):

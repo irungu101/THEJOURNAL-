@@ -978,3 +978,56 @@ dialog {
     box-shadow: none;
   }
 }
+
+.article-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+
+.article-toc a {
+  color: var(--ink-muted, #5b5b5b);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.article-toc a:hover {
+  color: var(--ink, #111);
+  text-decoration: underline;
+}
+
+.article-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.article-share-row .button {
+  min-height: 44px;
+}
+
+.saved-stories {
+  margin-top: 1.5rem;
+}
+
+.saved-stories-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.saved-story {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.saved-story-link {
+  display: inline-flex;
+  gap: 0.5rem;
+}

@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import Article, ArticleComment, Category, Tag
+from .models import Article, ArticleComment, Bookmark, Category, Tag
 from apps.memberships.models import MembershipPlan
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
 
@@ -207,6 +207,15 @@ class ArticleListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class BookmarkSerializer(serializers.ModelSerializer):
+    article = ArticleListSerializer(read_only=True)
+
+    class Meta:
+        model = Bookmark
+        fields = ("id", "article", "created_at")
+        read_only_fields = fields
+
+
 class ArticleDetailSerializer(serializers.ModelSerializer):
     author = ArticleAuthorSerializer(read_only=True)
     category = ArticleCategorySerializer(read_only=True)
@@ -214,6 +223,10 @@ class ArticleDetailSerializer(serializers.ModelSerializer):
     content = serializers.SerializerMethodField()
     has_full_content_access = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    toc = serializers.SerializerMethodField()
+    prev_article = serializers.SerializerMethodField()
+    next_article = serializers.SerializerMethodField()
+    related = serializers.SerializerMethodField()
 
     def get_status(self, obj):
         return obj.effective_status()
@@ -251,8 +264,84 @@ class ArticleDetailSerializer(serializers.ModelSerializer):
             "is_featured",
             "reading_time_minutes",
             "required_membership_plan",
+            "toc",
+            "prev_article",
+            "next_article",
+            "related",
         )
         read_only_fields = fields
+
+    def get_toc(self, obj):
+        """Headings from the visible content only, never from locked body."""
+        request = self.context.get("request")
+        user = request.user if request else None
+        try:
+            blocks = obj.get_visible_content(user) or []
+        except Exception:
+            blocks = []
+        sections = []
+        for index, block in enumerate(blocks):
+            if not isinstance(block, dict) or block.get("type") != "heading":
+                continue
+            text = str(block.get("text") or "").strip()
+            if not text:
+                continue
+            sections.append(
+                {
+                    "id": block.get("id") or f"section-{index}",
+                    "text": text,
+                }
+            )
+            if len(sections) >= 12:
+                break
+        return sections
+
+    def _public_siblings(self, obj):
+        if not obj.published_at:
+            return []
+        return list(
+            Article.objects.publicly_accessible()
+            .exclude(pk=obj.pk)
+            .order_by("published_at", "pk")
+            .values("slug", "title")
+        )
+
+    def get_prev_article(self, obj):
+        if not obj.published_at:
+            return None
+        older = (
+            Article.objects.publicly_accessible()
+            .exclude(pk=obj.pk)
+            .filter(published_at__lt=obj.published_at)
+            .order_by("-published_at", "-pk")
+            .values("slug", "title")
+            .first()
+        )
+        return older
+
+    def get_next_article(self, obj):
+        if not obj.published_at:
+            return None
+        newer = (
+            Article.objects.publicly_accessible()
+            .exclude(pk=obj.pk)
+            .filter(published_at__gt=obj.published_at)
+            .order_by("published_at", "pk")
+            .values("slug", "title")
+            .first()
+        )
+        return newer
+
+    def get_related(self, obj):
+        if not obj.category_id:
+            return []
+        return list(
+            Article.objects.publicly_accessible()
+            .exclude(pk=obj.pk)
+            .filter(category_id=obj.category_id)
+            .order_by("-published_at", "-pk")[:3]
+            .values("slug", "title")
+        )
 
     def get_content(self, obj):
         request = self.context.get("request")

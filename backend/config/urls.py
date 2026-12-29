@@ -22,6 +22,7 @@ from django.http import HttpResponse
 from django.urls import include, path, re_path
 
 from apps.core.client_errors import ClientErrorView
+from apps.core.contact_views import ContactMessageView
 from apps.core.health_views import HealthReadyView
 from apps.core.settings_views import PublicSiteSettingsView
 from apps.core.verification_views import (
@@ -61,6 +62,7 @@ urlpatterns = [
     path(f"{ADMIN_PATH}/", admin.site.urls),
     path("api/v1/site/settings/", PublicSiteSettingsView.as_view(), name="site-settings"),
     path("api/v1/client-errors/", ClientErrorView.as_view(), name="client-errors"),
+    path("api/v1/contact/", ContactMessageView.as_view(), name="contact-message"),
     path("api/v1/verify/<str:code>/qr/", VerifyQrView.as_view(), name="verify-qr"),
     path("api/v1/verify/<str:code>/", PublicVerifyView.as_view(), name="public-verify"),
     path("api/v1/receipts/<str:reference>/pdf/", ReceiptPdfView.as_view(), name="receipt-pdf"),

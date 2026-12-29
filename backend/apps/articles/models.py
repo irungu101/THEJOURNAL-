@@ -368,6 +368,54 @@ class Article(models.Model):
         return []
 
 
+class ArticleDailyView(models.Model):
+    article = models.ForeignKey(
+        Article,
+        on_delete=models.CASCADE,
+        related_name="daily_views",
+    )
+    date = models.DateField(db_index=True)
+    view_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("-date", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("article", "date"),
+                name="unique_article_daily_view",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.article_id} on {self.date}: {self.view_count}"
+
+
+class Bookmark(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="article_bookmarks",
+    )
+    article = models.ForeignKey(
+        Article,
+        on_delete=models.CASCADE,
+        related_name="bookmarks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "article"),
+                name="unique_bookmark_user_article",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} saved {self.article_id}"
+
+
 class ArticleComment(models.Model):
     class Status(models.TextChoices):
         PUBLISHED = "PUBLISHED", "Published"

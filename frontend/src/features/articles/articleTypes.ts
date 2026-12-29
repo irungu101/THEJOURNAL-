@@ -130,6 +130,10 @@ export interface ArticleDetailEntry {
   updated_at: string
   is_featured: boolean
   reading_time_minutes: number
+  toc?: Array<{ id: string; text: string }>
+  prev_article?: { slug: string; title: string } | null
+  next_article?: { slug: string; title: string } | null
+  related?: Array<{ slug: string; title: string }>
   buyers_count?: number
   total_earnings?: string
 }

@@ -17,6 +17,9 @@ class SiteSettings(models.Model):
     studio_banner_url = models.CharField(max_length=500, blank=True, default="")
     creator_name = models.CharField(max_length=120, blank=True, default="")
     creator_bio = models.CharField(max_length=600, blank=True, default="")
+    homepage_headline = models.CharField(max_length=200, blank=True, default="")
+    homepage_paragraph = models.TextField(blank=True, default="")
+    selected_work = models.JSONField(default=list, blank=True)
     owner_notification_email = models.EmailField(blank=True, default="")
     usd_rate_kes = models.DecimalField(
         max_digits=10,
@@ -60,6 +63,26 @@ class SiteSettings(models.Model):
         if self.announcement_end_at and self.announcement_end_at <= now:
             return False
         return True
+
+
+class ContactMessage(models.Model):
+    STATUS_CHOICES = (
+        ("PENDING", "Pending"),
+        ("READ", "Read"),
+        ("ARCHIVED", "Archived"),
+    )
+    name = models.CharField(max_length=120)
+    email = models.EmailField()
+    subject = models.CharField(max_length=200, blank=True, default="")
+    message = models.TextField()
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="PENDING")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return f"{self.name} <{self.email}>"
 
 
 class Notification(models.Model):
