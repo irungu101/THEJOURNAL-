@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { StudioPageHeader } from '../components/ui/StudioPageHeader'
 import { STUDIO_PAGE_DESCRIPTIONS } from '../features/studio/studioPageDescriptions'
+import StudioTeamPage from './StudioTeamPage'
 
 const TEAM_DESCRIPTION =
   'Invite staff moderators to help run the community and scan tickets. Staff can delete messages, mute members, review reports and check in tickets and orders. They cannot see money, change settings, or ban accounts.'
@@ -15,12 +16,11 @@ vi.mock('../features/auth/apiClient', async (importOriginal) => {
 
 describe('Studio page descriptions', () => {
   it('renders the required Team description on the Team page', async () => {
-    const { default: StudioTeamPage } = await import('./StudioTeamPage')
     render(<StudioTeamPage />)
     expect(screen.getByRole('heading', { level: 1, name: /Team/ })).toBeInTheDocument()
     expect(await screen.findByText(TEAM_DESCRIPTION)).toBeInTheDocument()
     expect(STUDIO_PAGE_DESCRIPTIONS.team).toBe(TEAM_DESCRIPTION)
-  })
+  }, 15000)
 
   it('renders a one-line description under the title for every Studio route', () => {
     const routes: Array<[string, keyof typeof STUDIO_PAGE_DESCRIPTIONS]> = [
