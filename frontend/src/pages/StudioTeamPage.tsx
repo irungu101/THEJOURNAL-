@@ -6,6 +6,8 @@ import { AuthContext } from '../features/auth/auth-context'
 import { studioApi } from '../features/studio/studioApi'
 import { Button, FormField, Input, Textarea } from '../components/ui/StudioForm'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import { StudioPageHeader } from '../components/ui/StudioPageHeader'
+import { STUDIO_PAGE_DESCRIPTIONS } from '../features/studio/studioPageDescriptions'
 import './StudioTeamPage.css'
 
 interface ManagerRow {
@@ -119,13 +121,16 @@ function StudioTeamPage() {
 
   return (
     <section aria-labelledby="studio-team-title" className="studio-section-page studio-team-page">
-      <header className="studio-page-heading">
-        <span className="studio-eyebrow">Settings</span>
-        <h1 id="studio-team-title">
-          <UserCog aria-hidden="true" size={22} /> Team
-        </h1>
-        <p>Staff can scan tickets and check in guests. They never see money or account actions.</p>
-      </header>
+      <StudioPageHeader
+        description={STUDIO_PAGE_DESCRIPTIONS.team}
+        eyebrow="Settings"
+        title={
+          <>
+            <UserCog aria-hidden="true" size={22} /> Team
+          </>
+        }
+        titleId="studio-team-title"
+      />
 
       <StudioSuccessNotice notice={notice} onDismiss={() => setNotice(null)} />
       {error && (
