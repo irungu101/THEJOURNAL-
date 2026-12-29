@@ -23,17 +23,11 @@ import ThemeToggle from './ThemeToggle'
 import { prefetchRoute } from '../../lib/routePrefetch'
 
 const navigation = [
-  { label: 'Home', to: '/', flag: null },
   { label: 'Articles', to: '/articles', flag: null },
   { label: 'Events', to: '/events', flag: 'events' },
   { label: 'Shop', to: '/products', flag: 'shop' },
   { label: 'Community', to: '/community', flag: null },
-  { label: 'Membership', to: '/membership', flag: null },
-] as const
-
-const secondaryNavigation = [
-  { label: 'About', to: '/about' },
-  { label: 'Offers', to: '/offers' },
+  { label: 'About', to: '/about', flag: null },
 ] as const
 
 function accountRoleLabel(user: AuthUser): string {
@@ -259,7 +253,6 @@ function SiteHeader() {
           {visibleNavigation.map((item) => (
             <NavLink
               className="nav-link"
-              end={item.to === '/'}
               key={item.to}
               onClick={closeOverlays}
               onMouseEnter={() => prefetchRoute(item.to)}
@@ -482,7 +475,6 @@ function SiteHeader() {
         <span className="mobile-nav-heading">Explore the journal</span>
         {visibleNavigation.map((item) => (
           <NavLink
-            end={item.to === '/'}
             key={item.to}
             onClick={closeOverlays}
             to={item.to}
@@ -493,15 +485,6 @@ function SiteHeader() {
                 {communityUnread > 99 ? '99+' : communityUnread}
               </span>
             )}
-          </NavLink>
-        ))}
-        {secondaryNavigation.map((item) => (
-          <NavLink
-            key={item.to}
-            onClick={closeOverlays}
-            to={item.to}
-          >
-            {item.label}
           </NavLink>
         ))}
         <div className="mobile-nav-settings">

@@ -6,6 +6,9 @@ export interface PublicSiteSettings {
   eventsEnabled: boolean
   shopEnabled: boolean
   communityEnabled?: boolean
+  headline?: string
+  paragraph?: string
+  selectedWork?: Array<{ title: string; url: string; description?: string }>
   creatorName?: string
   creatorBio?: string
   usdRateKes?: number
