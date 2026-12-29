@@ -7,10 +7,11 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { notificationsApi } from '../../features/notifications/notificationsApi'
+import { useSharedPoll } from '../../lib/useSharedPoll'
 import type { AppNotification } from '../../features/notifications/notificationsApi'
 import '../../pages/NotificationsPage.css'
 
@@ -51,32 +52,19 @@ export function NotificationBell() {
   const bellRef = useRef<HTMLButtonElement | null>(null)
   const closeRef = useRef<HTMLButtonElement | null>(null)
 
-  const refreshCount = useCallback(async () => {
-    if (!user) return
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
-    try {
-      setUnread(await notificationsApi.count())
-    } catch {
-      // Count refresh failures stay quiet; the next poll retries.
-    }
+  useEffect(() => {
+    if (!user) setUnread(0)
   }, [user])
 
-  useEffect(() => {
-    if (!user) {
-      setUnread(0)
-      return
-    }
-    void refreshCount()
-    const timer = window.setInterval(() => void refreshCount(), 60000)
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') void refreshCount()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [user, refreshCount])
+  const countPoll = useSharedPoll({
+    key: 'notifications-count',
+    enabled: Boolean(user),
+    baseMs: 60000,
+    poll: async () => {
+      if (!user) return
+      setUnread(await notificationsApi.count())
+    },
+  })
 
   useEffect(() => {
     if (!open) return
@@ -168,6 +156,14 @@ export function NotificationBell() {
           </span>
         )}
       </button>
+      {countPoll.stalled && (
+        <div className="notification-bell-reconnecting" role="status">
+          <span>Reconnecting…</span>
+          <button onClick={countPoll.retry} type="button">
+            Retry
+          </button>
+        </div>
+      )}
       {open && (
         <>
           <div

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { abortRequestsForOtherRoutes } from '../../features/auth/apiClient'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
 interface ScrollPosition {
@@ -95,6 +96,7 @@ function RouteScrollManager() {
   const activeKeyRef = useRef<string | null>(null)
 
   useLayoutEffect(() => {
+    abortRequestsForOtherRoutes(location.pathname)
     const previousKey = activeKeyRef.current
     if (previousKey) {
       savePosition(previousKey, {
@@ -121,7 +123,7 @@ function RouteScrollManager() {
     }
 
     scrollToTop()
-  }, [location.hash, location.key, navigationType])
+  }, [location.hash, location.key, location.pathname, navigationType])
 
   useLayoutEffect(() => {
     if (!location.hash || getHashTarget(location.hash)) return

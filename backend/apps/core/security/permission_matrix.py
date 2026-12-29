@@ -31,6 +31,7 @@ ROUTE_ROLES = {
     "/api/v1/auth/account/delete/": "authenticated",
     "/api/v1/auth/account/export/": "authenticated",
     "/api/v1/auth/csrf/": "public",
+    "/api/v1/client-errors/": "public",
     "/api/v1/auth/2fa/status/": "authenticated",
     "/api/v1/auth/2fa/setup/": "authenticated",
     "/api/v1/auth/2fa/enable/": "authenticated",

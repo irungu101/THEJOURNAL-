@@ -28,6 +28,7 @@ import { REACTION_EMOJIS, communityApi } from '../features/community/communityAp
 import type { CommunityChannel, CommunityInboxItem, CommunityMessage } from '../features/community/communityApi'
 import { communityQueryKeys, useCommunityChannels, useCommunityStatus } from '../features/community/communityQueries'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { useSharedPoll } from '../lib/useSharedPoll'
 import {
   backgroundPositionCss,
   communityExtras,
@@ -135,7 +136,6 @@ function useChannelMessages(slug: string, enabled: boolean) {
 
   const messagesRef = useRef<CommunityMessage[]>([])
   const loadingEarlierRef = useRef(false)
-  const visibleRef = useRef(typeof document === 'undefined' ? true : !document.hidden)
   const quietSinceRef = useRef(Date.now())
   const scrollToBottomRef = useRef<() => void>(() => undefined)
 
@@ -183,58 +183,35 @@ function useChannelMessages(slug: string, enabled: boolean) {
       }
     }
 
-    async function poll() {
-      if (cancelled) return
-      if (document.hidden) {
-        schedule(5000)
-        return
-      }
-      const after = lastRealId()
-      if (after > 0) {
-        try {
-          const page = await communityApi.getMessages(slug, { after })
-          if (cancelled) return
-          const incoming = page.results.filter(
-            (message) => !messagesRef.current.some((existing) => existing.id === message.id),
-          )
-          if (incoming.length > 0) {
-            quietSinceRef.current = Date.now()
-            updateMessages((current) => [...current, ...incoming])
-            setUnseenCount((count) => count + incoming.length)
-            const highest = incoming[incoming.length - 1].id
-            void communityApi.markRead(slug, highest).catch(() => undefined)
-          }
-        } catch {
-          // Polling failures stay quiet; the next poll retries.
-        }
-      }
-      const quietFor = Date.now() - quietSinceRef.current
-      schedule(quietFor > 2 * 60 * 1000 ? 15000 : 5000)
-    }
-
-    function schedule(delay: number) {
-      if (cancelled) return
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void poll(), delay)
-    }
-
-    function handleVisibility() {
-      visibleRef.current = !document.hidden
-      if (visibleRef.current && !cancelled) {
-        if (timer) clearTimeout(timer)
-        void poll()
-      }
-    }
-
     void initialLoad()
-    schedule(5000)
-    document.addEventListener('visibilitychange', handleVisibility)
     return () => {
       cancelled = true
       if (timer) clearTimeout(timer)
-      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [slug, enabled, lastRealId, updateMessages])
+
+  const chatPoll = useSharedPoll({
+    key: `community:${slug}`,
+    enabled,
+    baseMs: 5000,
+    poll: async () => {
+      const after = lastRealId()
+      if (after > 0) {
+        const page = await communityApi.getMessages(slug, { after })
+        const incoming = page.results.filter(
+          (message) => !messagesRef.current.some((existing) => existing.id === message.id),
+        )
+        if (incoming.length > 0) {
+          quietSinceRef.current = Date.now()
+          updateMessages((current) => [...current, ...incoming])
+          setUnseenCount((count) => count + incoming.length)
+          const highest = incoming[incoming.length - 1].id
+          void communityApi.markRead(slug, highest).catch(() => undefined)
+        }
+      }
+      return Date.now() - quietSinceRef.current > 2 * 60 * 1000 ? 15000 : 5000
+    },
+  })
 
   const loadEarlier = useCallback(async () => {
     if (loadingEarlierRef.current) return
@@ -263,6 +240,8 @@ function useChannelMessages(slug: string, enabled: boolean) {
     loadEarlier,
     updateMessages,
     scrollToBottomRef,
+    pollStalled: chatPoll.stalled,
+    retryPoll: chatPoll.retry,
   }
 }
 
@@ -698,6 +677,8 @@ function CommunityPage() {
     loadEarlier,
     updateMessages,
     scrollToBottomRef,
+    pollStalled,
+    retryPoll,
   } = useChannelMessages(activeSlug, Boolean(user && isMember && activeChannel))
 
   const [draft, setDraft] = useState('')
@@ -1451,6 +1432,14 @@ function CommunityPage() {
                     <span />
                     <span />
                     <p>Loading messages…</p>
+                  </div>
+                )}
+                {pollStalled && (
+                  <div className="community-error" role="status">
+                    <p>Reconnecting…</p>
+                    <button className="button button-outline" onClick={retryPoll} type="button">
+                      Retry
+                    </button>
                   </div>
                 )}
                 {error && (

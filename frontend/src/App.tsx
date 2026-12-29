@@ -126,7 +126,7 @@ function App() {
                   <Route element={<StudioEventCheckInPage />} path="events/:eventId/checkin" />
                   <Route element={<StudioScanPage />} path="scan" />
                   <Route element={<Navigate replace to="/studio" />} path="demo" />
-                  <Route element={<StudioAccountActionsLogPage />} path="security" />
+                  <Route element={<StudioSecurityLogPage />} path="security" />
                   <Route element={<StudioTeamPage />} path="team" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
                   <Route element={<StudioEventsPage />} path="events" />
@@ -144,7 +144,6 @@ function App() {
                   <Route element={<StudioSectionPage section="coming-soon" />} path="sponsorships" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="analytics" />
                   <Route element={<StudioSettingsPage />} path="settings" />
-                  <Route element={<StudioSecurityLogPage />} path="security" />
                   <Route element={<StudioSectionPage section="unavailable" />} path="*" />
                 </Route>
               </Route>
