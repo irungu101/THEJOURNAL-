@@ -118,7 +118,7 @@ const navigationGroups: StudioNavigationGroup[] = [
     label: 'Settings',
     items: [
       { label: 'Site', path: '/studio/settings', icon: Cog },
-      { label: 'Security', path: '/studio/security', icon: ShieldCheck },
+      { label: 'Security', path: '/studio/security', icon: ShieldCheck, ownerOnly: true },
       { label: 'Team', path: '/studio/team', icon: UserCog },
     ],
   },

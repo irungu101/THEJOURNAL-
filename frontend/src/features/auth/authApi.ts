@@ -6,8 +6,14 @@ import type {
   RegistrationDetails,
 } from './authTypes'
 
-export async function requestPasswordReset(email: string): Promise<{ detail: string }> {
-  return postJson<{ detail: string }>('/auth/password-reset/', { email })
+export async function requestPasswordReset(
+  email: string,
+  turnstileToken?: string,
+): Promise<{ detail: string }> {
+  return postJson<{ detail: string }>('/auth/password-reset/', {
+    email,
+    turnstile_token: turnstileToken,
+  })
 }
 
 export async function confirmPasswordReset(
@@ -106,6 +112,7 @@ export const authApi: AuthApi = {
       email: credentials.email,
       password: credentials.password,
       remember_me: credentials.rememberMe,
+      turnstile_token: credentials.turnstileToken,
     })
     return toReaderProfile(response.user)
   },
@@ -117,6 +124,7 @@ export const authApi: AuthApi = {
       password: details.password,
       password_confirmation: details.passwordConfirmation,
       terms_accepted: details.termsAccepted,
+      turnstile_token: details.turnstileToken,
     })
     return toReaderProfile(response.user)
   },

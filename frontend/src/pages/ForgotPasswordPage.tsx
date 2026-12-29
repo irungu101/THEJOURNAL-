@@ -8,6 +8,8 @@ import { ApiError } from '../features/auth/apiClient'
 import { requestPasswordReset } from '../features/auth/authApi'
 import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail } from '../features/auth/validation'
+import TurnstileField from '../components/ui/TurnstileField'
+import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 function ForgotPasswordPage() {
@@ -18,6 +20,8 @@ function ForgotPasswordPage() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const { turnstileSiteKey = '' } = useSiteSettings()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,7 +40,7 @@ function ForgotPasswordPage() {
     setStatus('')
     setIsSubmitting(true)
     try {
-      const response = await requestPasswordReset(email.trim())
+      const response = await requestPasswordReset(email.trim(), turnstileToken || undefined)
       setStatus(response.detail)
     } catch (requestError) {
       if (requestError instanceof ApiError) setError(requestError.message)
@@ -75,6 +79,7 @@ function ForgotPasswordPage() {
             value={email}
           />
         </FormField>
+        <TurnstileField onToken={setTurnstileToken} siteKey={turnstileSiteKey} />
         <Button loading={isSubmitting} type="submit" variant="primary">
           {isSubmitting ? 'Sending…' : 'Request password reset'}
           {!isSubmitting && <ArrowRight size={16} aria-hidden="true" />}

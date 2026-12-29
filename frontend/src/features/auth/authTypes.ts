@@ -17,6 +17,7 @@ export interface LoginCredentials {
   email: string
   password: string
   rememberMe: boolean
+  turnstileToken?: string
 }
 
 export interface RegistrationDetails {
@@ -26,6 +27,7 @@ export interface RegistrationDetails {
   password: string
   passwordConfirmation: string
   termsAccepted: boolean
+  turnstileToken?: string
 }
 
 export interface AuthApi {

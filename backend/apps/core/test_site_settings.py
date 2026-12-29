@@ -141,6 +141,7 @@ class SiteSettingsTests(TestCase):
                 "usdMarkupPercent",
                 "usdDisplayEnabled",
                 "googleEnabled",
+                "turnstileSiteKey",
                 "announcement",
             },
         )

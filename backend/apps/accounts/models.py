@@ -384,6 +384,11 @@ class AccountModerationAuditLog(models.Model):
         DISABLE_2FA = "DISABLE_2FA", "Two-factor authentication disabled"
         FAILED_2FA = "FAILED_2FA", "Two-factor verification failed"
         RECOVERY_CODE_USED = "RECOVERY_CODE_USED", "Recovery code used"
+        FAILED_LOGIN = "FAILED_LOGIN", "Failed login"
+        LOCKOUT = "LOCKOUT", "Login locked"
+        ROLE_CHANGE = "ROLE_CHANGE", "Role changed"
+        PAYMENT_RESOLVED = "PAYMENT_RESOLVED", "Payment checked by owner"
+        ACCOUNT_DELETED = "ACCOUNT_DELETED", "Account deleted"
 
     action = models.CharField(max_length=24, choices=Action.choices)
     actor = models.ForeignKey(

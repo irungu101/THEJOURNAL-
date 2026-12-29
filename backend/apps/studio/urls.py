@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.accounts.step_up import OwnerStepUpView
 
+from .security_views import StudioSecurityLogView
 from .account_views import (
     StudioAccountDetailView,
     StudioAccountExtendPassView,
@@ -65,6 +66,7 @@ urlpatterns = [
     path("dashboard/", StudioDashboardView.as_view(), name="dashboard"),
     path("step-up/", OwnerStepUpView.as_view(), name="owner-step-up"),
     path("account-actions/", StudioAccountActionsLogView.as_view(), name="account-actions-log"),
+    path("security-log/", StudioSecurityLogView.as_view(), name="security-log"),
     path("settings/", StudioSiteSettingsView.as_view(), name="settings"),
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),

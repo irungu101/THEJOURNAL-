@@ -12,6 +12,7 @@ import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../features/auth/validation'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
+import TurnstileField from '../components/ui/TurnstileField'
 
 interface ReaderAuthPageProps {
   mode: 'login' | 'register'
@@ -82,6 +83,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
   const [slowNotice, setSlowNotice] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [loginFailures, setLoginFailures] = useState(0)
+  const turnstileSiteKey = siteSettings.turnstileSiteKey ?? ''
   const slowTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -205,11 +209,21 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
           password,
           passwordConfirmation: password,
           termsAccepted,
+          turnstileToken: turnstileToken || undefined,
         })
       } else {
-        await login({ email: email.trim(), password, rememberMe: false })
+        await login({
+          email: email.trim(),
+          password,
+          rememberMe: false,
+          turnstileToken: turnstileToken || undefined,
+        })
       }
     } catch (error) {
+      if (!isRegister) {
+        setLoginFailures((count) => count + 1)
+        setTurnstileToken('')
+      }
       if (error instanceof ApiError) {
         const fieldNames: Partial<Record<string, AuthField>> = {
           display_name: 'name',
@@ -470,6 +484,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
           </div>
         )}
 
+        {turnstileSiteKey && (isRegister || loginFailures >= 3) && (
+          <TurnstileField onToken={setTurnstileToken} siteKey={turnstileSiteKey} />
+        )}
         <Button
           disabled={isSubmitting || isLoading || (isRegister && !registerValid)}
           loading={isSubmitting || isLoading}

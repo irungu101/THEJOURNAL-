@@ -50,7 +50,12 @@ class CommunityMessageSerializer(serializers.ModelSerializer):
 
     def get_author(self, obj):
         if obj.author is None:
-            return None
+            return {
+                "id": None,
+                "username": "Deleted user",
+                "display_name": "Deleted user",
+                "is_creator": False,
+            }
         return {
             "id": obj.author.id,
             "username": obj.author.username or obj.author.display_name,
