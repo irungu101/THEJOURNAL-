@@ -54,6 +54,11 @@ Values are set in Render's dashboard. Never commit values.
 | `ACCOUNT_INVITATION_TIMEOUT` | Invitation token lifetime in seconds |
 | `RATE_LIMIT_CACHE_BACKEND`, `RATE_LIMIT_CACHE_LOCATION` | Database cache used for throttles (table `creator_platform_throttle_cache`) |
 | `FRONTEND_DIST_DIR` | Optional override for the React build directory |
+| `SENTRY_DSN` | Optional. When set, error reporting is enabled with PII disabled and scrubbing; when unset Sentry is never imported |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. When both are set, Cloudflare Turnstile appears on sign-up, login after 3 failures and password reset and is verified server-side; unset means no UI change |
+| `WEB_THREADS`, `WEB_CONCURRENCY` | Optional gunicorn tuning values used by hosting commands; keep concurrency at 1 on the Render free plan |
+| `BACKUP_DATABASE_URL` | GitHub Actions secret only (never Render). Read-only PostgreSQL connection URI used by the nightly backup workflow |
+| `BACKUP_PASSPHRASE` | GitHub Actions secret only. Passphrase used to encrypt the backup with GPG AES256 |
 
 ## Payments and reconciliation
 
@@ -307,6 +312,71 @@ risky change (migration, bulk edit, owner transfer), export a database dump
 from Supabase or take a manual backup in the Supabase dashboard. Never test
 restores against the live database. Keep `.env` files and database URLs out of
 git and chat.
+
+#### Automated encrypted backups (`.github/workflows/db-backup.yml`)
+
+The workflow runs every night at 01:00 UTC (04:00 Nairobi) and can be started
+by hand from the repository's **Actions** tab (`Nightly database backup` ->
+`Run workflow`). It installs `postgresql-client`, runs `pg_dump` in custom
+format with `--no-owner --no-privileges`, encrypts the dump with GPG symmetric
+AES256, deletes the plaintext dump, and uploads only the encrypted file as a
+private workflow artifact kept for 14 days. If either secret is missing it
+prints a notice and exits successfully without creating a backup.
+
+Add both secrets under **GitHub repository settings -> Secrets and variables
+-> Actions**:
+
+- `BACKUP_DATABASE_URL`: a read-only PostgreSQL URI for the backup role (use
+  the Supabase Session Pooler host so it works over IPv4).
+- `BACKUP_PASSPHRASE`: a long random passphrase (for example 32+ characters).
+  Store a copy in a password manager; without it the backup cannot be
+  decrypted.
+
+#### Create a read-only backup role in Supabase
+
+Run this once in the Supabase SQL editor, replacing the password with a long
+random value. Never reuse the application role or the postgres superuser.
+
+```sql
+create role journal_backup login password 'REPLACE_WITH_LONG_RANDOM_PASSWORD';
+grant connect on database postgres to journal_backup;
+grant usage on schema public to journal_backup;
+grant select on all tables in schema public to journal_backup;
+grant select on all sequences in schema public to journal_backup;
+alter default privileges in schema public grant select on tables to journal_backup;
+alter default privileges in schema public grant select on sequences to journal_backup;
+-- Needed when tables have row level security so pg_dump can read every row:
+alter role journal_backup bypassrls;
+```
+
+If `bypassrls` is not permitted on the plan, grant the role `pg_read_all_data`
+instead (or add a select policy for `journal_backup`), then verify by connecting
+with the backup URI and running `select count(*) from accounts_user;`.
+
+#### Decrypt, restore into a fresh project, and verify
+
+1. Download the artifact `db-backup-<run id>` from the workflow run (artifacts
+   are private to the repository).
+2. Decrypt on a trusted machine (GPG asks for `BACKUP_PASSPHRASE`):
+
+   ```bash
+   gpg --batch --pinentry-mode loopback --passphrase-fd 0      --decrypt journal-backup.dump.gpg > journal-backup.dump
+   ```
+
+3. Restore only into a fresh Supabase project or a local PostgreSQL database,
+   never over the live database:
+
+   ```bash
+   pg_restore --no-owner --no-privileges --dbname "$RESTORE_DATABASE_URL" journal-backup.dump
+   ```
+
+4. Run migrations on the restored database if the backup is older than the
+   current code: `cd backend && DATABASE_URL="$RESTORE_DATABASE_URL" python manage.py migrate --noinput`.
+5. Verify a restore by checking row counts for users, articles, orders,
+   tickets and payments, opening the restored site against the staging
+   database, signing in as a test reader, and loading an article, a receipt and
+   the Studio Accounts page.
+6. Delete the decrypted `journal-backup.dump` from disk when finished.
 
 ### Custom domain with Cloudflare
 
