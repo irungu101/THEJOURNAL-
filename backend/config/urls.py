@@ -22,6 +22,7 @@ from django.http import HttpResponse
 from django.urls import include, path, re_path
 
 from apps.core.client_errors import ClientErrorView
+from apps.core.health_views import HealthReadyView
 from apps.core.settings_views import PublicSiteSettingsView
 from apps.core.verification_views import (
     OrderPassPdfView,
@@ -52,6 +53,8 @@ FRONTEND_EXCLUDE = (
 urlpatterns = [
     path("health", health, name="health"),
     path("health/", health),
+    path("health/ready", HealthReadyView.as_view(), name="health-ready"),
+    path("health/ready/", HealthReadyView.as_view()),
     path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots"),
     path(".well-known/security.txt", SecurityTxtView.as_view(), name="security-txt"),
