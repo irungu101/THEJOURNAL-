@@ -2,6 +2,7 @@ import { Clock3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AccessPill from './AccessPill'
 import EditorialPhoto from './EditorialPhoto'
+import { UsdEstimate } from './Money'
 import { usePrefetchArticle } from '../../features/articles/articleQueries'
 import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
 import { formatArticleDate } from '../../features/articles/articleUtils'
@@ -54,6 +55,7 @@ function ArticleCard({ article }: ArticleCardProps) {
               <Clock3 size={13} aria-hidden="true" />
               {article.readingTime} min read
             </span>
+            <UsdEstimate amount={article.price} currency={article.currency} />
           </div>
         </div>
       </div>

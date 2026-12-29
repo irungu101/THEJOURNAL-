@@ -4565,7 +4565,7 @@
 }
 
 .landing-membership-copy .eyebrow {
-  color: var(--color-line);
+  color: var(--color-lavender);
 }
 
 .landing-membership-copy h2 {
@@ -4573,7 +4573,7 @@
 }
 
 .landing-membership-copy h2::after {
-  background: var(--color-line);
+  background: var(--color-lavender);
 }
 
 .landing-benefits {
@@ -4588,7 +4588,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  color: #f1e9f8;
+  color: var(--color-lavender);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -4596,17 +4596,25 @@
 .landing-benefits svg {
   flex: none;
   margin-top: 2px;
-  color: var(--color-line);
+  color: var(--color-lavender);
 }
 
 .landing-price-teaser {
   margin: 0;
-  color: #f1e9f8;
+  color: var(--color-lavender);
   font-size: 15px;
 }
 
 .landing-price-teaser strong {
   color: var(--color-white);
+}
+
+.landing-membership-band .money-main {
+  color: var(--color-white);
+}
+
+.landing-membership-band .money-estimate {
+  color: var(--color-lavender);
 }
 
 .landing-community-card,

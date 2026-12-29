@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import CurrencySwitcher from '../components/common/CurrencySwitcher'
-import Money from '../components/common/Money'
-import {
-  CURRENCY_STORAGE_KEY,
-  CurrencyProvider,
-  readStoredCurrency,
-} from '../features/currency/CurrencyContext'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import AccessPill from '../components/common/AccessPill'
+import Money, { UsdEstimate } from '../components/common/Money'
+import SiteHeader from '../components/common/SiteHeader'
+import { AuthContext } from '../features/auth/auth-context'
+import type { AuthContextValue } from '../features/auth/authTypes'
+import { CurrencyProvider } from '../features/currency/CurrencyContext'
 import {
   formatKesWhole,
   formatUsd,
@@ -19,30 +19,50 @@ import {
 import { defaultSiteSettings } from '../features/site/siteSettingsApi'
 import { SiteSettingsContext } from '../features/site/SiteSettingsContext'
 
-const memoryStorage = new Map<string, string>()
-const mockStorage = {
-  getItem: (key: string) => (memoryStorage.has(key) ? memoryStorage.get(key)! : null),
-  setItem: (key: string, value: string) => {
-    memoryStorage.set(key, String(value))
-  },
-  removeItem: (key: string) => {
-    memoryStorage.delete(key)
-  },
-  clear: () => {
-    memoryStorage.clear()
-  },
+const currencyCss = readFileSync(
+  resolve(__dirname, '../features/currency/currency.css'),
+  'utf8',
+)
+const appCss = readFileSync(resolve(__dirname, '../App.css'), 'utf8')
+const themeCss = readFileSync(resolve(__dirname, '../styles/theme.css'), 'utf8')
+const indexCss = readFileSync(resolve(__dirname, '../index.css'), 'utf8')
+
+function cssBlock(css: string, selector: string): string {
+  const start = css.indexOf(`${selector} {`)
+  if (start === -1) return ''
+  const end = css.indexOf('}', start)
+  return css.slice(start, end)
 }
 
-beforeEach(() => {
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true,
-    value: mockStorage,
-  })
-})
+function token(css: string, name: string): string {
+  const match = css.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{3,6})`))
+  if (!match) throw new Error(`Token ${name} not found`)
+  return match[1]
+}
 
-afterEach(() => {
-  memoryStorage.clear()
-})
+function luminance(hex: string): number {
+  const clean = hex.replace('#', '')
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(full.slice(offset, offset + 2), 16) / 255
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+}
+
+function contrast(foreground: string, background: string): number {
+  const a = luminance(foreground)
+  const b = luminance(background)
+  const lighter = Math.max(a, b)
+  const darker = Math.min(a, b)
+  return (lighter + 0.05) / (darker + 0.05)
+}
 
 describe('USD estimate formula', () => {
   it('converts KES 10 at rate 129 with 20% markup to $0.09', () => {
@@ -78,64 +98,167 @@ function renderWithCurrency(
   )
 }
 
-describe('Money and currency switcher', () => {
-  it('shows KES as the main figure with a muted USD estimate by default', () => {
+describe('Money presentation', () => {
+  it('shows KES as the bold main figure with a muted USD line beneath', () => {
     const { container } = renderWithCurrency(
       { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
       <Money amount={10} />,
     )
-    expect(screen.getByText('KES 10')).toHaveClass('money-main')
-    expect(screen.getByText('≈ $0.09')).toHaveClass('money-estimate')
+    const main = screen.getByText('KES 10')
+    const estimate = screen.getByText('≈ $0.09')
+    expect(main).toHaveClass('money-main')
+    expect(estimate).toHaveClass('money-estimate')
+    expect(main.compareDocumentPosition(estimate)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
     expect(container.querySelector('.money')).not.toBeNull()
+
+    const mainBlock = cssBlock(currencyCss, '.money-main')
+    const estimateBlock = cssBlock(currencyCss, '.money-estimate')
+    expect(mainBlock).toContain('font-weight: 700')
+    const mainSize = Number(mainBlock.match(/font-size:\s*([\d.]+)em/)?.[1])
+    const estimateSize = Number(estimateBlock.match(/font-size:\s*([\d.]+)em/)?.[1])
+    expect(mainSize).toBeGreaterThan(estimateSize)
+    expect(estimateBlock).toContain('color: var(--color-muted)')
+    expect(estimateBlock).toContain('line-height: 1.4')
+    expect(estimateBlock).toContain('white-space: nowrap')
+    expect(cssBlock(currencyCss, '.money')).toContain('gap: 4px')
   })
 
-  it('switches to USD as the main figure, keeps KES secondary and persists the choice', () => {
-    renderWithCurrency(
-      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
-      <>
-        <CurrencySwitcher />
-        <Money amount={1500} />
-      </>,
-    )
-    const select = screen.getByLabelText('Display currency')
-    expect(select).toHaveValue('KES')
-    fireEvent.change(select, { target: { value: 'USD' } })
-    expect(screen.getByText('$13.95')).toHaveClass('money-main')
-    expect(screen.getByText('KES 1,500')).toHaveClass('money-estimate')
-    expect(mockStorage.getItem(CURRENCY_STORAGE_KEY)).toBe('USD')
-    expect(readStoredCurrency()).toBe('USD')
-  })
-
-  it('reads the saved USD choice on mount', () => {
-    mockStorage.setItem(CURRENCY_STORAGE_KEY, 'USD')
-    renderWithCurrency(
-      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
-      <Money amount={10} />,
-    )
-    expect(screen.getByText('$0.09')).toHaveClass('money-main')
-    expect(screen.getByText('KES 10')).toHaveClass('money-estimate')
-  })
-
-  it('hides the estimate and the switcher when the owner turns USD display off', () => {
-    renderWithCurrency(
-      { usdDisplayEnabled: false, usdRateKes: 129, usdMarkupPercent: 20 },
-      <>
-        <CurrencySwitcher />
-        <Money amount={10} />
-      </>,
-    )
-    expect(screen.getByText('KES 10')).toBeInTheDocument()
-    expect(screen.queryByText('≈ $0.09')).toBeNull()
-    expect(screen.queryByLabelText('Display currency')).toBeNull()
-  })
-
-  it('does not change the main figure when the rate changes', () => {
+  it('keeps KES fixed when the USD rate changes', () => {
     renderWithCurrency(
       { usdDisplayEnabled: true, usdRateKes: 100, usdMarkupPercent: 20 },
       <Money amount={10} />,
     )
     expect(screen.getByText('KES 10')).toHaveClass('money-main')
     expect(screen.getByText('≈ $0.12')).toBeInTheDocument()
+  })
+
+  it('hides the USD line when the owner turns USD display off', () => {
+    renderWithCurrency(
+      { usdDisplayEnabled: false, usdRateKes: 129, usdMarkupPercent: 20 },
+      <Money amount={10} />,
+    )
+    expect(screen.getByText('KES 10')).toBeInTheDocument()
+    expect(screen.queryByText('≈ $0.09')).toBeNull()
+  })
+
+  it('shows Free for a zero amount', () => {
+    renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <Money amount={0} />,
+    )
+    expect(screen.getByText('Free')).toBeInTheDocument()
+    expect(screen.queryByText(/≈/)).toBeNull()
+  })
+
+  it('renders the standalone estimate only when USD display is on', () => {
+    const { unmount } = renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <UsdEstimate amount={20} />,
+    )
+    expect(screen.getByText('≈ $0.19')).toHaveClass('money-estimate')
+    unmount()
+
+    renderWithCurrency(
+      { usdDisplayEnabled: false, usdRateKes: 129, usdMarkupPercent: 20 },
+      <UsdEstimate amount={20} />,
+    )
+    expect(screen.queryByText(/≈/)).toBeNull()
+  })
+
+  it('keeps the article access pill to KES only with the lock icon', () => {
+    const { container } = renderWithCurrency(
+      { usdDisplayEnabled: true, usdRateKes: 129, usdMarkupPercent: 20 },
+      <AccessPill
+        hasActivePass={false}
+        hasUnlocked={false}
+        price="20.00"
+        currency="KES"
+        type="ONE_TIME_PURCHASE"
+      />,
+    )
+    const pill = container.querySelector('.article-access-pill')
+    expect(pill).toHaveTextContent('KES 20')
+    expect(pill?.textContent).not.toContain('≈')
+    expect(pill?.querySelector('svg')).not.toBeNull()
+    expect(cssBlock(currencyCss, '.article-access-pill .money-main')).toContain(
+      'font-size: 11px',
+    )
+  })
+})
+
+const anonymousAuth: AuthContextValue = {
+  user: null,
+  isLoading: false,
+  authError: null,
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+  retrySession: async () => {},
+}
+
+describe('header currency control removed', () => {
+  it('has no currency control in the desktop header or mobile menu', () => {
+    render(
+      <AuthContext.Provider value={anonymousAuth}>
+        <SiteSettingsContext.Provider value={defaultSiteSettings}>
+          <MemoryRouter>
+            <SiteHeader />
+          </MemoryRouter>
+        </SiteSettingsContext.Provider>
+      </AuthContext.Provider>,
+    )
+    expect(screen.queryByLabelText('Display currency')).toBeNull()
+    expect(document.querySelector('.header-actions select')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const mobileNav = document.getElementById('mobile-navigation') as HTMLElement
+    expect(mobileNav).not.toBeNull()
+    expect(mobileNav.querySelector('select')).toBeNull()
+    expect(mobileNav).not.toHaveTextContent('Display currency')
+  })
+
+  it('has no switcher component or stored currency key left in the source', () => {
+    const header = readFileSync(
+      resolve(__dirname, '../components/common/SiteHeader.tsx'),
+      'utf8',
+    )
+    const context = readFileSync(
+      resolve(__dirname, '../features/currency/CurrencyContext.tsx'),
+      'utf8',
+    )
+    expect(header).not.toContain('CurrencySwitcher')
+    expect(header).not.toContain('currency-switcher')
+    expect(context).not.toContain('localStorage')
+    expect(context).not.toContain('journal-currency')
+  })
+})
+
+describe('membership band contrast in both themes', () => {
+  it('uses light text tokens with at least 4.5:1 on the purple band', () => {
+    const white = token(indexCss, '--color-white')
+    const lavender = token(indexCss, '--color-lavender')
+    const darkThemeBlock = themeCss.slice(themeCss.indexOf("[data-theme='dark']"))
+    expect(darkThemeBlock).not.toContain('--color-lavender:')
+
+    const bandColors = ['#402044', '#5b2a86']
+    for (const background of bandColors) {
+      expect(contrast(white, background)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(lavender, background)).toBeGreaterThanOrEqual(4.5)
+    }
+
+    expect(cssBlock(appCss, '.landing-membership-band .money-estimate')).toContain(
+      'var(--color-lavender)',
+    )
+    expect(cssBlock(appCss, '.landing-price-teaser strong')).toContain(
+      'var(--color-white)',
+    )
+    expect(cssBlock(appCss, '.landing-benefits li')).toContain(
+      'var(--color-lavender)',
+    )
+    expect(cssBlock(appCss, '.landing-membership-copy .eyebrow')).toContain(
+      'var(--color-lavender)',
+    )
   })
 })
 
@@ -159,15 +282,5 @@ describe('checkout and settings wiring', () => {
     expect(api).toContain('usd_rate_kes')
     expect(api).toContain('usdDisplayEnabled')
     expect(api).toContain('usdRateKes')
-  })
-
-  it('wires the currency switcher into the header and mobile menu', () => {
-    const header = readFileSync(
-      resolve(__dirname, '../components/common/SiteHeader.tsx'),
-      'utf8',
-    )
-    expect(header).toContain('<CurrencySwitcher className="header-currency" />')
-    expect(header).toContain('showLabel')
-    expect(header).toContain('mobile-nav-currency')
   })
 })
