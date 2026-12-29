@@ -959,3 +959,16 @@
     font-size: 1.1rem;
   }
 }
+
+/* Studio messages inbox */
+.studio-message-list { display: grid; gap: 16px; }
+.studio-message-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--hairline, #ddd5c8); border-radius: 6px; background: var(--paper-raised, #fffdf9); }
+.studio-message-card.is-unread { border-left: 3px solid var(--accent, #6b3f96); }
+.studio-message-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.studio-message-head h2 { margin: 0 0 4px; font-size: 18px; }
+.studio-message-head p { margin: 0; color: var(--ink-muted, #5f5865); font-size: 14px; overflow-wrap: anywhere; }
+.studio-message-body { margin: 0; white-space: pre-line; line-height: 1.6; overflow-wrap: anywhere; }
+.studio-message-note { display: grid; gap: 4px; font-size: 14px; color: var(--ink-muted, #5f5865); }
+.studio-message-note textarea { padding: 8px 10px; border: 1px solid var(--hairline, #ddd5c8); border-radius: 6px; background: var(--paper, #f7f2ea); color: var(--ink, #211d24); font: inherit; }
+.studio-message-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.studio-message-actions .studio-secondary-action { min-height: 44px; }

@@ -8,6 +8,45 @@ local app. It lists evidence (page, component, file), not opinions.
 
 ---
 
+## Implementation status
+
+Updated 29 December 2026. Branch `fix/editorial-redesign`.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Design tokens | Done | `frontend/src/styles/editorial.css` (:root tokens, light and dark) |
+| Shared Button, Card, Input | Done | `frontend/src/components/ui/Button.tsx`, `Card.tsx`, `Input.tsx`, `StudioForm.tsx` |
+| Header | Done | `frontend/src/components/common/SiteHeader.tsx` (links, search, theme, account, member action) |
+| Footer | Partly | `frontend/src/components/common/SiteFooter.tsx`; contact link added; some repeated links remain |
+| Homepage sections | Partly | `frontend/src/pages/HomePage.tsx`; redesign exists, final section check pending |
+| ArticleCard | Done | `frontend/src/components/common/ArticleCard.tsx` |
+| Search | Done | `backend/apps/articles/views.py` (title, subtitle, tag, free-body ranking only) |
+| Article page | Done | byline, TOC, share, related, previous/next, progress bar, code copy in article components |
+| Bookmarks (model, endpoints, UI, IDOR tests) | Done | `backend/apps/articles/models.py`, `views.py`, saved stories UI, `backend/apps/core/test_redesign_contracts.py` |
+| Contact endpoint | Done | `backend/apps/core/contact_views.py` (validation, honeypot, rate limit, optional Turnstile, one owner notice) |
+| Contact public page | Done | `frontend/src/pages/ContactPage.tsx`, route `/contact`, footer and About links |
+| Studio contact inbox | Done | `/api/v1/studio/messages/`, `frontend/src/pages/StudioMessagesPage.tsx`, nav unread badge |
+| Homepage management in Studio | Missing | `SiteSettings.homepage_*` and `selected_work` fields exist only; no editor screen |
+| Categories and tags organiser | Missing | models exist; no create/rename/reorder/delete/reassign or merge screen/endpoints |
+| Article subtitle field | Done | `Article.subtitle` and editor support |
+| SEO panel | Partly | `seo_title`, `seo_description` fields and API exist; collapsed editor panel and share image field not added |
+| Site default SEO | Missing | no site-level SEO fields |
+| Subscribers screen | Partly | CSV export exists in Studio newsletter; search/status/remove list not built |
+| Reading insights counting and card | Done | daily counter plus cookie dedupe, `/api/v1/studio/insights/`, Studio Reading card, views in articles list |
+| About page | Done | `frontend/src/pages/AboutPage.tsx`, contact link added |
+| Legal page layout | Partly | legal pages exist; 680px readable column/content list not verified |
+| Event date/time rules and pickers | Done | `Event.multi_day`, server `clean()`, `DateTimePicker`, `nairobiTime.ts` |
+| Paywall box | Done | `frontend/src/features/articles/components/ArticleAccessPanel.tsx` |
+| Public events pages | Done | `EventDetailPage.tsx` two-column layout and states; `EventsPage.tsx` date cards, filters, past collapse |
+| Studio event form | Done | sections, Nairobi pickers, duration presets, multi-day switch, warnings, live summary, publish bar last |
+| Studio event dashboard | Partly | cards, public page, attendees/check-in/export, scanner link and share link exist; sold/revenue progress bars and resend-ticket action not built |
+| Ticket and pass codes and scanning | Done | `backend/apps/core/codes.py`, `verification_resolve.py`, short codes/backfill, Verify/Scan pages, pass actions |
+| Public contact page tests, backend tests | Done | `ContactPage.test.tsx`, `test_contact_inbox.py` |
+| Playwright browser crawl and screenshots | Missing | not run in this session |
+| Bundle and security checks | Partly | build, manage.py check, makemigrations --check run; crawl/audit tools not run |
+
+---
+
 ## 1. Evaluation
 
 ### What feels generic, cluttered or inconsistent
@@ -226,3 +265,52 @@ future list.
 | Digital product store | Not now | The shop sells physical merchandise; paid articles already cover digital reading. | Large |
 | Creator portfolio | Light version now | "Selected work" items on the home page, managed in Studio (max 6, hidden when empty). | Small |
 | Sponsored content management | Future | Add a "Sponsored" label flag on articles when sponsorship exists. | Small |
+
+
+---
+
+## Final redesign notes (29 December 2026)
+
+### Event date rules as built
+
+- All event times are Africa/Nairobi (UTC+3), converted to UTC for storage.
+- Start must be in the future (today only if later than now); editing cannot move a start into the past.
+- The end is always stored explicitly. Default duration is 2 hours; presets are 1 hour, 2 hours, 3 hours, half day (4 hours), all day (until 23:59 the same day), and Custom.
+- Minimum duration is 15 minutes. Maximum is 24 hours unless `multi_day` is on, which raises the limit to 14 days.
+- Changing the start keeps the duration and shifts the end.
+- Sales controls stay disabled until a valid start exists. Sales open defaults to now or a chosen future time before close. Sales close presets are event end, event start, 1 hour before, 2 hours before, 1 day before, or a custom time after open and not after the event end. Presets recalculate when the event changes unless custom.
+- Soft warnings (never block saving): start between 00:00 and 05:00, end after midnight on another day, duration over 12 hours, start more than 12 months away.
+- The reusable `DateTimePicker` uses React and CSS only: month grid, 5-minute time steps in 24-hour clock, "Nairobi time", past dates/times disabled, minimum end time start + 15 minutes, arrow keys move days, Cancel/OK footer, nothing written until OK, Escape/Cancel/outside discards, focus moves to the next field after OK, and it becomes a bottom sheet on phones.
+
+### Code and scan model
+
+- Every ticket, order pass and receipt has a long token (used in the `/verify/<token>` QR URL) and a 10-character short code from `ABCDEFGHJKMNPQRSTVWXYZ23456789`, shown grouped as `XXXXX-XXXXX`.
+- `apps/core/verification_resolve.py` is the single resolver used by public `/verify`, Studio Scan and manual lookup. It normalises case, spaces, dashes, zero-width characters, URL encoding, query strings, trailing slashes and lookalike characters (O to 0, I/L to 1), accepts full verify URLs, tokens, short codes, order numbers and ticket numbers, and answers payment references with a helpful message.
+- Outcomes have distinct HTTP statuses and UI messages: valid, already used at time by who (409), check-in window early/late (409), cancelled event or ticket (410), unpaid order (409), unknown code (404), sign-in needed (401), 2FA needed (`mfa_required`), rate limited (429), and server error with Retry.
+- Check-in opens 12 hours before the start and closes 2 hours after the event ends; orders have no time window. Check-in is atomic and one-time.
+- Repair tools: management command `repair_verification_codes` and owner-only Studio > Payments > Repair codes.
+
+### Feature verdicts
+
+| Feature | Verdict | Reasoning and effort |
+| --- | --- | --- |
+| Newsletter subscriptions | Keep | Double opt-in, unsubscribe and CSV export already exist. |
+| Paid articles | Keep | Core entitlement and Paystack flow; paywall redesigned only. |
+| Reader bookmarks | Built now | Model, endpoints, saved-stories UI and IDOR tests exist. |
+| Personal media kit | Future | Small static page later; not needed for launch. |
+| Donations or voluntary support | Future | Reuse the Paystack pipeline later; adds payment complexity now. |
+| Consultation booking | Future | Start with an external booking link and "Work with me" button later. |
+| Downloadable resources library | Future | Needs private file storage and signed access. |
+| Digital product store | Not now | Shop already sells physical products; digital delivery adds tax and refund scope. |
+| Creator portfolio (light) | Built now | Selected work items stored in `SiteSettings.selected_work` and shown on the homepage when present; editor screen still to add. |
+| Sponsored content management | Future | Add a simple "Sponsored" flag later; no workflow now. |
+
+### What remains deferred
+
+- Studio homepage editor (featured article, intro copy, categories, selected work).
+- Studio categories/tags organiser and tag merge.
+- Studio subscriber list with search, status filter and removal (export exists).
+- Collapsed article SEO panel with share image and site-level default SEO.
+- Studio event dashboard revenue/sold progress bars and resend-ticket action.
+- Playwright crawl, screenshots and browser journey re-run in a real Edge browser.
+- Optional Part 13 merge into `main` was not done.

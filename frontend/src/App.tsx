@@ -40,6 +40,7 @@ const MembershipPage = lazy(() => import('./pages/MembershipPage'))
 const MembershipPaymentReturnPage = lazy(() => import('./pages/MembershipPaymentReturnPage'))
 const NewsletterActionPage = lazy(() => import('./pages/NewsletterActionPage'))
 const StudioNewsletterPage = lazy(() => import('./pages/StudioNewsletterPage'))
+const StudioMessagesPage = lazy(() => import('./pages/StudioMessagesPage'))
 const StudioSectionPage = lazy(() => import('./pages/StudioSectionPage'))
 const StudioSettingsPage = lazy(() => import('./pages/StudioSettingsPage'))
 const StudioSecurityLogPage = lazy(() => import('./pages/StudioSecurityLogPage'))
@@ -130,6 +131,7 @@ function App() {
                   <Route element={<StudioSecurityLogPage />} path="security" />
                   <Route element={<StudioTeamPage />} path="team" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
+                  <Route element={<StudioMessagesPage />} path="messages" />
                   <Route element={<StudioEventsPage />} path="events" />
                   <Route element={<StudioEventFormPage />} path="events/new" />
                   <Route element={<StudioEventFormPage />} path="events/:id/edit" />

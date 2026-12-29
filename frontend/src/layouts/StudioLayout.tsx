@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ApiError } from '../features/auth/apiClient'
+import { ApiError, getJson } from '../features/auth/apiClient'
 import { useAuth } from '../features/auth/useAuth'
 import { communityApi } from '../features/community/communityApi'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
@@ -34,7 +34,7 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { installIdlePrefetch, prefetchRoute } from '../lib/routePrefetch'
 import './StudioLayout.css'
 
-type StudioBadgeKey = 'orders' | 'payments' | 'messages' | 'reports'
+type StudioBadgeKey = 'orders' | 'payments' | 'messages' | 'reports' | 'contact'
 
 interface StudioNavigationItem {
   label: string
@@ -97,6 +97,7 @@ const navigationGroups: StudioNavigationGroup[] = [
       { label: 'Members', path: '/studio/community?view=members', icon: Users },
       { label: 'Reports', path: '/studio/community?view=reports', icon: ShieldAlert, badge: 'reports' },
       { label: 'Newsletter', path: '/studio/newsletter', icon: Mail },
+      { label: 'Contact messages', path: '/studio/messages', icon: Inbox, badge: 'contact', ownerOnly: true },
     ],
   },
   {
@@ -160,7 +161,7 @@ function StudioLayout() {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [communityUnread, setCommunityUnread] = useState(0)
-  const [attentionBadges, setAttentionBadges] = useState({ orders: 0, payments: 0, reports: 0 })
+  const [attentionBadges, setAttentionBadges] = useState({ orders: 0, payments: 0, reports: 0, contact: 0 })
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [studioBackdrop, setStudioBackdrop] = useState(DEFAULT_STUDIO_BACKDROP)
   const stripRef = useRef<HTMLElement>(null)
@@ -223,7 +224,21 @@ function StudioLayout() {
           orders: dashboard.summaryExtra?.ordersToPrepare ?? 0,
           payments: dashboard.summaryExtra?.pendingPayments ?? 0,
           reports: dashboard.summaryExtra?.openCommunityReports ?? 0,
+          contact: 0,
         })
+        try {
+          const contactCount = await getJson<{ unread_count: number }>(
+            '/studio/messages/count/',
+          )
+          if (!cancelled) {
+            setAttentionBadges((current) => ({
+              ...current,
+              contact: contactCount.unread_count ?? 0,
+            }))
+          }
+        } catch {
+          // The contact badge is optional and never blocks the other badges.
+        }
       } catch {
         // Badges are a quiet hint; the pages still load normally.
       }
@@ -285,6 +300,7 @@ function StudioLayout() {
     if (key === 'messages') return `${value} unread community messages`
     if (key === 'orders') return `${value} orders to do`
     if (key === 'payments') return `${value} payments needing attention`
+    if (key === 'contact') return `${value} unread contact messages`
     return `${value} open reports`
   }
 

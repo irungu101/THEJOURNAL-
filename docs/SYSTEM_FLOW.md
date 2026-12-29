@@ -172,3 +172,24 @@ Paid payments + paid orders (each currency separately)
 The Refund Policy and Terms of Service hold the only no-refunds wording. Any
 failed delivery or a cancelled event is handled directly between the owner and
 the buyer.
+
+
+## Events, tickets and codes (redesign update)
+
+- Event times are entered and shown in Africa/Nairobi time and stored in UTC.
+- A start must be in the future. The end is explicit, at least 15 minutes after the start, at most 24 hours unless the event is marked multi-day (then at most 14 days).
+- Ticket sales have an open and close window; purchases outside the window or after the event end are blocked, while a payment started inside the window is still fulfilled after confirmation.
+- Every issued ticket, paid/free order and receipt has a long token for the QR URL and a 10-character short human code. One resolver (`apps/core/verification_resolve.py`) accepts tokens, short codes, order numbers, ticket numbers and full verify URLs, for tickets, order passes and receipts.
+- The public `/verify` page shows only generic details. Studio Scan shows distinct outcomes (valid, already used, too early/late, cancelled, unpaid, not found, sign-in, 2FA, rate limit, server error) and a "Why?" line.
+- Check-in opens 12 hours before the event starts and closes 2 hours after it ends. The second scan is rejected with the first scan time and person.
+
+## Reading insights
+
+- Public article requests count one view per browser per Nairobi day using a first-party cookie and a neutral user-agent check. Bots, the owner and staff are excluded.
+- Only article, date and count are stored in `ArticleDailyView` (no IP address, no user id). Errors are logged and never block the page.
+- Studio Overview shows the Reading card: views in the last 7 and 30 days, top five articles, a 14-day SVG bar chart, and new subscribers and members this week. The Studio articles list shows views in the last 30 days.
+
+## Contact messages
+
+- Public `/contact` posts name, email, optional subject and message with a honeypot, rate limit and optional Turnstile. Valid messages save as pending and send one best-effort plain-text notice to the owner notification email.
+- Studio > Audience > Contact messages lists, searches, marks read, archives, deletes and stores a private note, with an unread badge in the Studio menu and a "Reply by email" mailto link.
