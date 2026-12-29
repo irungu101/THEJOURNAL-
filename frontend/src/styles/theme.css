@@ -2,6 +2,7 @@
    Light is always the default. Dark mode is opt-in through [data-theme='dark']. */
 :root {
   --color-page: var(--color-ivory);
+  --color-blush: #f3e6ec;
   --color-surface: #ffffff;
   --color-surface-soft: #f6f2fa;
   --color-heading: var(--color-plum);
@@ -19,6 +20,7 @@
 [data-theme='dark'] {
   color-scheme: dark;
   --color-page: #141118;
+  --color-blush: #141118;
   --color-surface: #1d1924;
   --color-surface-soft: #262030;
   --color-heading: #f2e9ff;
