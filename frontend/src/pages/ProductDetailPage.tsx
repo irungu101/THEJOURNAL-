@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowLeft, Minus, Plus, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -324,7 +325,11 @@ function ProductDetailPage() {
           {!unavailable && !user && (
             <p className="product-signin-note">
               You will sign in or create a reader account at checkout.{' '}
-              <Link className="text-link" to={loginPath}>
+              <Link
+                className="text-link"
+                onClick={() => rememberLoginIntent(`/products/${product.slug}`, 'checkout')}
+                to={loginPath}
+              >
                 Sign in first
               </Link>
             </p>

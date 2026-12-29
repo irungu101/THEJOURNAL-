@@ -1,10 +1,19 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { rememberLoginIntent } from './postLoginRedirect'
 import { getAuthPath } from './returnPath'
 import { useAuth } from './useAuth'
 
 function RequireAuth() {
   const { authError, isLoading, retrySession, user } = useAuth()
   const { hash, pathname, search } = useLocation()
+  const returnTo = `${pathname}${search}${hash}`
+
+  useEffect(() => {
+    if (!isLoading && !user && !authError) {
+      rememberLoginIntent(returnTo, 'protected')
+    }
+  }, [authError, isLoading, returnTo, user])
 
   if (isLoading && !user) {
     return <p className="account-intro" role="status">Checking your reader session…</p>
@@ -23,10 +32,7 @@ function RequireAuth() {
 
   if (!user) {
     return (
-      <Navigate
-        replace
-        to={getAuthPath('/login', `${pathname}${search}${hash}`)}
-      />
+      <Navigate replace to={getAuthPath('/login', returnTo)} />
     )
   }
 

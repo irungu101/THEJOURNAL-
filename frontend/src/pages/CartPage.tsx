@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
@@ -137,10 +138,18 @@ function CartPage() {
               </Link>
             ) : (
               <>
-                <Link className="button button-primary" to="/login?next=%2Fcart">
+                <Link
+                  className="button button-primary"
+                  onClick={() => rememberLoginIntent('/cart', 'checkout')}
+                  to="/login?next=%2Fcart"
+                >
                   Log in to check out <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                <Link className="button button-outline" to="/register?next=%2Fcart">
+                <Link
+                  className="button button-outline"
+                  onClick={() => rememberLoginIntent('/cart', 'checkout')}
+                  to="/register?next=%2Fcart"
+                >
                   Create an account
                 </Link>
                 <p className="cart-summary-note">

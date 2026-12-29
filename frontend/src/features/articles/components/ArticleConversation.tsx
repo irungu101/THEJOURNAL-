@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../../auth/postLoginRedirect'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -196,7 +197,10 @@ function ArticleConversation({ article }: ArticleConversationProps) {
           The discussion is available to readers with full access to this
           article.{' '}
           {!user && (
-            <Link to={getAuthPath('/login', returnTo)}>
+            <Link
+              onClick={() => rememberLoginIntent(returnTo, 'community')}
+              to={getAuthPath('/login', returnTo)}
+            >
               Log in to check your access
             </Link>
           )}
@@ -315,8 +319,19 @@ function ArticleConversation({ article }: ArticleConversationProps) {
 
       {!user && (
         <p className="article-conversation-signin">
-          <Link to={getAuthPath('/login', returnTo)}>Log in</Link> or{' '}
-          <Link to={getAuthPath('/register', returnTo)}>create an account</Link>{' '}
+          <Link
+            onClick={() => rememberLoginIntent(returnTo, 'community')}
+            to={getAuthPath('/login', returnTo)}
+          >
+            Log in
+          </Link>{' '}
+          or{' '}
+          <Link
+            onClick={() => rememberLoginIntent(returnTo, 'community')}
+            to={getAuthPath('/register', returnTo)}
+          >
+            create an account
+          </Link>{' '}
           to comment or reply.
         </p>
       )}

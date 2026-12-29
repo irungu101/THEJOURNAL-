@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -95,7 +96,8 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             Order status and entitlements can only be checked from the reader
             account that started checkout.
           </p>
-          <Link className="button button-primary" to={getAuthPath('/login', returnPath)}>
+          <Link className="button button-primary" onClick={() => rememberLoginIntent(returnPath, 'payment-return')}
+            to={getAuthPath('/login', returnPath)}>
             Log in <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </section>

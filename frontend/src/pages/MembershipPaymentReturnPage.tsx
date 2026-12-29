@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -79,6 +80,7 @@ function MembershipPaymentReturnPage() {
           </p>
           <Link
             className="button button-primary"
+            onClick={() => rememberLoginIntent(returnPath, 'payment-return')}
             to={getAuthPath('/login', returnPath)}
           >
             Log in <ArrowRight size={15} aria-hidden="true" />

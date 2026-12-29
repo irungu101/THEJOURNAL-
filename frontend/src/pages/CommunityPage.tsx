@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import type { CSSProperties, ReactNode } from 'react'
 import {
   ArrowDown,
@@ -1006,7 +1007,11 @@ function CommunityPage() {
           <h2 id="community-locked-title">Log in to continue</h2>
           <p>The community is available to members with an active pass.</p>
           <div className="community-locked-actions">
-            <Link className="button button-primary" to="/login?next=%2Fcommunity">
+            <Link
+              className="button button-primary"
+              onClick={() => rememberLoginIntent('/community', 'community')}
+              to="/login?next=%2Fcommunity"
+            >
               Log in <ArrowRight size={15} aria-hidden="true" />
             </Link>
             <Link className="button button-outline" to="/membership">See membership</Link>

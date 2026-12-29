@@ -1,3 +1,4 @@
+import { postLoginDestination } from '../features/auth/postLoginRedirect'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -135,7 +136,7 @@ function ChooseUsernamePage() {
     try {
       if (needsTerms) await chooseUsername(cleaned, termsAccepted)
       else await chooseUsername(cleaned)
-      navigate(nextPath ?? '/account', { replace: true })
+      navigate(postLoginDestination(user, nextPath), { replace: true })
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.fieldErrors.username || caught.message)
