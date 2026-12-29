@@ -51,6 +51,7 @@ import { rewardsApi } from '../features/rewards/rewardsApi'
 import type { MyRewards } from '../features/rewards/rewardsApi'
 import { RewardsPanel } from '../features/rewards/RewardsPanel'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
+import AccountDataRights from '../features/account/AccountDataRights'
 import './MembershipExperience.css'
 import './AccountNavigation.css'
 import './VerificationPages.css'
@@ -1222,6 +1223,8 @@ function ReaderAccountPage() {
                     Log out <LogOut size={15} aria-hidden="true" />
                   </button>
                 </div>
+
+                <AccountDataRights />
               </div>
             </section>
           </div>

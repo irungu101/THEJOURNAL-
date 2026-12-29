@@ -11,3 +11,6 @@ class CoreConfig(AppConfig):
 
         connect_signals(self)
         connect_cache_invalidation_signals()
+        from .monitoring import init_sentry
+
+        init_sentry()

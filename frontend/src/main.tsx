@@ -8,6 +8,9 @@ import App from './App.tsx'
 import { CartProvider } from './features/cart/CartContext'
 import { ThemeProvider } from './features/theme/ThemeContext'
 import { queryClient } from './lib/queryClient'
+import { installClientErrorReporting } from './lib/clientErrorReporter'
+
+installClientErrorReporting()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowLeft, CalendarDays, LoaderCircle, MapPin, Share2, Ticket } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -309,7 +310,13 @@ function EventDetailPage() {
         )}
         {event.ticketTypes.length > 0 && freeOrderId === null && !user && (
           <p className="public-event-meta">
-            <Link className="text-link" to={loginPath}>
+            <Link
+              className="text-link"
+              onClick={() =>
+                rememberLoginIntent(`${location.pathname}${location.search}`, 'tickets')
+              }
+              to={loginPath}
+            >
               Log in
             </Link>{' '}
             with a reader account to buy tickets.

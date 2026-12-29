@@ -455,8 +455,8 @@ def _ics_escape(value):
     return (
         str(value or "")
         .replace("\\", "\\\\")
-        .replace(";", "\;")
-        .replace(",", "\,")
+        .replace(";", r"\;")
+        .replace(",", r"\,")
         .replace("\n", "\n")
         .replace("\r", "")
     )

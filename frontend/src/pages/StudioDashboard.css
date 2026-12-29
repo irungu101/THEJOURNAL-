@@ -120,6 +120,14 @@
   line-height: 1.5;
 }
 
+.studio-hero-description {
+  margin: 0 0 0.35rem;
+  color: #f8f4ff;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
 .studio-hero-actions {
   display: flex;
   flex-wrap: wrap;

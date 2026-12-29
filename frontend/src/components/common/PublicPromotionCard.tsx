@@ -1,6 +1,6 @@
 import { ArrowUpRight, Image } from 'lucide-react'
 import type { PublicPromotion } from '../../features/promotions/promotionTypes'
-import { formatMoney } from '../../lib/money'
+import Money from './Money'
 import './PublicPromotionCard.css'
 
 const typeLabels: Record<PublicPromotion['promotionType'], string> = {
@@ -13,11 +13,6 @@ const typeLabels: Record<PublicPromotion['promotionType'], string> = {
   OTHER: 'From the creator',
 }
 
-function formatPrice(price: string | null, currency: string) {
-  if (price === null) return null
-  return formatMoney(price, currency)
-}
-
 function PublicPromotionCard({
   promotion,
   featured = false,
@@ -25,8 +20,6 @@ function PublicPromotionCard({
   promotion: PublicPromotion
   featured?: boolean
 }) {
-  const price = formatPrice(promotion.price, promotion.currency)
-
   return (
     <article className={`public-promotion-card${featured ? ' is-featured' : ''}`}>
       {promotion.imageUrl ? (
@@ -46,7 +39,11 @@ function PublicPromotionCard({
         <h2>{promotion.title}</h2>
         {promotion.description && <p>{promotion.description}</p>}
         <div className="public-promotion-footer">
-          {price && <span className="public-promotion-price">{price}</span>}
+          {promotion.price !== null && (
+            <span className="public-promotion-price">
+              <Money amount={promotion.price} currency={promotion.currency} />
+            </span>
+          )}
           <a
             className="public-promotion-link"
             href={promotion.clickUrl}

@@ -21,6 +21,8 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path, re_path
 
+from apps.core.client_errors import ClientErrorView
+from apps.core.health_views import HealthReadyView
 from apps.core.settings_views import PublicSiteSettingsView
 from apps.core.verification_views import (
     OrderPassPdfView,
@@ -51,11 +53,14 @@ FRONTEND_EXCLUDE = (
 urlpatterns = [
     path("health", health, name="health"),
     path("health/", health),
+    path("health/ready", HealthReadyView.as_view(), name="health-ready"),
+    path("health/ready/", HealthReadyView.as_view()),
     path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots"),
     path(".well-known/security.txt", SecurityTxtView.as_view(), name="security-txt"),
     path(f"{ADMIN_PATH}/", admin.site.urls),
     path("api/v1/site/settings/", PublicSiteSettingsView.as_view(), name="site-settings"),
+    path("api/v1/client-errors/", ClientErrorView.as_view(), name="client-errors"),
     path("api/v1/verify/<str:code>/qr/", VerifyQrView.as_view(), name="verify-qr"),
     path("api/v1/verify/<str:code>/", PublicVerifyView.as_view(), name="public-verify"),
     path("api/v1/receipts/<str:reference>/pdf/", ReceiptPdfView.as_view(), name="receipt-pdf"),

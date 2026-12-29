@@ -310,3 +310,22 @@
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+.notification-bell-reconnecting {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.notification-bell-reconnecting button {
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  cursor: pointer;
+  font: inherit;
+}

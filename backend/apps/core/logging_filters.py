@@ -17,6 +17,8 @@ REDACTIONS: list[re.Pattern[str]] = [
 ]
 
 MASK = "[REDACTED]"
+EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+PHONE_PATTERN = re.compile(r"(?<![\w])(?:\+?254|0)[17]\d{8}(?![\w])|\+\d{10,15}(?![\w])")
 
 
 def redact_text(value: str) -> str:
@@ -26,6 +28,8 @@ def redact_text(value: str) -> str:
             text = pattern.sub(lambda match: match.group(1) + MASK, text)
         else:
             text = pattern.sub(MASK, text)
+    text = EMAIL_PATTERN.sub("[REDACTED_EMAIL]", text)
+    text = PHONE_PATTERN.sub("[REDACTED_PHONE]", text)
     return text
 
 

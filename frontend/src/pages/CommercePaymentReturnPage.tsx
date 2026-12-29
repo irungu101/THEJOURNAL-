@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, CheckCircle2, Clock3, XCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
@@ -10,12 +11,8 @@ import { usePaymentAutoRetry } from '../features/memberships/usePaymentAutoRetry
 import { useVerifyProductOrder } from '../features/products/productQueries'
 import type { ProductOrderVerification } from '../features/products/productTypes'
 import type { EventTicketVerification } from '../features/events/eventTypes'
-import { formatMoney } from '../lib/money'
+import Money from '../components/common/Money'
 import './MembershipExperience.css'
-
-function formatAmount(amount: string, currency: string) {
-  return formatMoney(amount, currency)
-}
 
 function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {
   const order = data?.order
@@ -27,7 +24,7 @@ function ProductReturnContent({ data }: { data?: ProductOrderVerification }) {
       <h1>Your order is confirmed.</h1>
       <p>
         {order.productName} · Quantity {order.quantity} · Total{' '}
-        {formatAmount(order.amount, order.currency)}
+        <Money amount={order.amount} currency={order.currency} />
       </p>
       {order.productType === 'PHYSICAL' && (
         <p>
@@ -52,7 +49,7 @@ function EventReturnContent({ data }: { data?: EventTicketVerification }) {
       <h1>Your tickets are issued.</h1>
       <p>
         {order.eventTitle} · {order.ticketTypeName} · Quantity {order.quantity} · Total{' '}
-        {formatAmount(order.amount, order.currency)}
+        <Money amount={order.amount} currency={order.currency} />
       </p>
       <ul>
         {order.tickets.map((ticket) => (
@@ -99,7 +96,8 @@ function CommercePaymentReturnPage({ kind }: { kind: 'product' | 'event' }) {
             Order status and entitlements can only be checked from the reader
             account that started checkout.
           </p>
-          <Link className="button button-primary" to={getAuthPath('/login', returnPath)}>
+          <Link className="button button-primary" onClick={() => rememberLoginIntent(returnPath, 'payment-return')}
+            to={getAuthPath('/login', returnPath)}>
             Log in <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </section>

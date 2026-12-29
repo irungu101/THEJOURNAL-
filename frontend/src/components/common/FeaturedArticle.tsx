@@ -5,6 +5,7 @@ import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
 import { formatArticleDate } from '../../features/articles/articleUtils'
 import AccessPill from './AccessPill'
 import EditorialPhoto from './EditorialPhoto'
+import { UsdEstimate } from './Money'
 import type { ArticleCardData } from '../../types/article'
 
 interface FeaturedArticleProps {
@@ -54,6 +55,7 @@ function FeaturedArticle({ article }: FeaturedArticleProps) {
               <Clock3 size={13} aria-hidden="true" />
               {currentArticle.readingTime} min read
             </span>
+            <UsdEstimate amount={currentArticle.price} currency={currentArticle.currency} />
           </div>
         </div>
         <Link className="text-link featured-read-link" to={`/articles/${currentArticle.slug}`}>

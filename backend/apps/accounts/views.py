@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from .models import (
     AccountActionToken,
+    AccountModerationAuditLog,
     PublicationManager,
     PublicationManagerAuditLog,
     User,
@@ -121,6 +122,15 @@ class RegistrationView(APIView):
         from .lockout import clear_failures, client_ip, ip_key, is_locked, register_failure
 
         ip = client_ip(request)
+        from .turnstile import turnstile_enabled, verify_turnstile
+
+        if turnstile_enabled() and not verify_turnstile(
+            request.data.get("turnstile_token"), ip, timeout=8
+        ):
+            return Response(
+                {"detail": "Please complete the security check and try again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if is_locked("register", ip_key(ip)):
             return Response(
                 {"detail": "Too many attempts. Try again later."},
@@ -291,7 +301,28 @@ class LoginView(APIView):
         email = serializer.validated_data["email"].strip().lower()
         ip = client_ip(request)
         locked_message = "Too many attempts. Try again later."
+        from .turnstile import turnstile_enabled, verify_turnstile
+
+        if turnstile_enabled():
+            from .lockout import failure_count
+
+            recent_failures = max(
+                failure_count("login", account_key(email)),
+                failure_count("login", ip_key(ip)),
+            )
+            if recent_failures >= 3 and not verify_turnstile(
+                request.data.get("turnstile_token"), ip, timeout=3
+            ):
+                return Response(
+                    {"detail": "Please complete the security check and try again."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         if is_locked("login", account_key(email)) or is_locked("login", ip_key(ip)):
+            AccountModerationAuditLog.objects.create(
+                action=AccountModerationAuditLog.Action.LOCKOUT,
+                target_email=email,
+                reason="Login blocked while locked",
+            )
             return Response(
                 {"detail": locked_message},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -305,6 +336,18 @@ class LoginView(APIView):
         if user is None or not user.is_active:
             attempts = register_failure("login", account_key(email))
             register_failure("login", ip_key(ip), limit=20)
+            AccountModerationAuditLog.objects.create(
+                action=AccountModerationAuditLog.Action.FAILED_LOGIN,
+                target_email=email,
+                reason="Wrong email or password",
+                metadata={"attempts": attempts},
+            )
+            if attempts >= 8:
+                AccountModerationAuditLog.objects.create(
+                    action=AccountModerationAuditLog.Action.LOCKOUT,
+                    target_email=email,
+                    reason="Too many failed attempts",
+                )
             delay = progressive_delay(attempts)
             if delay:
                 import time
@@ -839,6 +882,15 @@ class PasswordResetRequestView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
         ip = client_ip(request)
+        from .turnstile import turnstile_enabled, verify_turnstile
+
+        if turnstile_enabled() and not verify_turnstile(
+            request.data.get("turnstile_token"), ip, timeout=3
+        ):
+            return Response(
+                {"detail": "Please complete the security check and try again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         generic = {
             "detail": "If an active account matches that email, reset instructions will be sent."
         }

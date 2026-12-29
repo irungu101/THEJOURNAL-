@@ -15,6 +15,12 @@ interface MoneyProps {
   as?: ElementType
 }
 
+interface UsdEstimateProps {
+  amount: string | number | null | undefined
+  currency?: string | null
+  className?: string
+}
+
 function formatOtherCurrency(amount: number, code: string): string {
   if (!Number.isFinite(amount)) return `${code} 0`
   try {
@@ -28,6 +34,27 @@ function formatOtherCurrency(amount: number, code: string): string {
   }
 }
 
+/** Small muted USD estimate shown under a KES figure (when USD display is on). */
+export function UsdEstimate({
+  amount,
+  currency = 'KES',
+  className = '',
+}: UsdEstimateProps) {
+  const { usdDisplayEnabled, usdRateKes, usdMarkupPercent } = useCurrency()
+  const code = (currency || 'KES').trim().toUpperCase() || 'KES'
+  const numeric = Number(amount)
+  if (code !== 'KES' || !usdDisplayEnabled || !Number.isFinite(numeric) || numeric <= 0) {
+    return null
+  }
+  const usdAmount = kesToUsd(numeric, usdRateKes, usdMarkupPercent)
+  if (!Number.isFinite(usdAmount)) return null
+  return (
+    <span className={className ? `money-estimate ${className}` : 'money-estimate'}>
+      ≈ {formatUsd(usdAmount)}
+    </span>
+  )
+}
+
 export function Money({
   amount,
   currency = 'KES',
@@ -35,7 +62,7 @@ export function Money({
   showEstimate = true,
   as: Tag = 'span',
 }: MoneyProps) {
-  const { currency: mode, usdDisplayEnabled, usdRateKes, usdMarkupPercent } = useCurrency()
+  const { usdDisplayEnabled, usdRateKes, usdMarkupPercent } = useCurrency()
   const code = (currency || 'KES').trim().toUpperCase() || 'KES'
   const numeric = Number(amount)
   const baseClass = className ? `money ${className}` : 'money'
@@ -50,17 +77,23 @@ export function Money({
     )
   }
 
+  if (numeric === 0) {
+    return (
+      <Tag className={baseClass}>
+        <span className="money-main">Free</span>
+      </Tag>
+    )
+  }
+
   const kesText = formatKesWhole(numeric)
   const usdAmount = kesToUsd(numeric, usdRateKes, usdMarkupPercent)
   const showUsd = usdDisplayEnabled && Number.isFinite(usdAmount) && numeric > 0
-  const main = mode === 'USD' && showUsd ? formatUsd(usdAmount) : kesText
-  const secondary = mode === 'USD' && showUsd ? kesText : `≈ ${formatUsd(usdAmount)}`
 
   return (
     <Tag className={baseClass}>
-      <span className="money-main">{main}</span>
+      <span className="money-main">{kesText}</span>
       {showEstimate && showUsd && (
-        <span className="money-estimate">{secondary}</span>
+        <span className="money-estimate">≈ {formatUsd(usdAmount)}</span>
       )}
     </Tag>
   )

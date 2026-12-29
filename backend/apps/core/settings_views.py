@@ -9,6 +9,12 @@ from apps.accounts.permissions import IsPublicationOwnerOrSuperuser
 from .models import SiteSettings
 
 
+def _turnstile_site_key():
+    from apps.accounts.turnstile import turnstile_enabled, turnstile_site_key
+
+    return turnstile_site_key() if turnstile_enabled() else ""
+
+
 def public_settings_payload(settings_obj):
     return {
         "siteName": settings_obj.site_name,
@@ -20,6 +26,7 @@ def public_settings_payload(settings_obj):
         "usdRateKes": float(settings_obj.usd_rate_kes),
         "usdMarkupPercent": float(settings_obj.usd_markup_percent),
         "usdDisplayEnabled": settings_obj.usd_display_enabled,
+        "turnstileSiteKey": _turnstile_site_key(),
         "googleEnabled": bool(
             settings.GOOGLE_OAUTH_CLIENT_ID
             and settings.GOOGLE_OAUTH_CLIENT_SECRET

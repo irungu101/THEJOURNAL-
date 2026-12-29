@@ -1,3 +1,4 @@
+import { STUDIO_PAGE_DESCRIPTIONS } from '../features/studio/studioPageDescriptions'
 import {
   ArrowRight,
   BookOpen,
@@ -201,6 +202,7 @@ function StudioDashboardPage() {
           <h1 id="studio-page-title">
             {nairobiGreeting()}, {ownerName}
           </h1>
+          <p className="studio-hero-description">{STUDIO_PAGE_DESCRIPTIONS.overview}</p>
           <p className="studio-hero-summary">
             Today: {formatMembershipAmount(String(revenueToday || '0'), 'KES')} earned,{' '}
             {plural(ordersToPrepare, 'order', 'orders')} to prepare,{' '}

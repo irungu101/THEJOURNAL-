@@ -29,7 +29,7 @@ function AccessPill({
         <Check aria-hidden="true" size={12} />
       )}
       {pill.tone === 'paid' && price && Number(price) > 0 ? (
-        <Money amount={price} currency={currency} />
+        <Money amount={price} currency={currency} showEstimate={false} />
       ) : (
         pill.label
       )}

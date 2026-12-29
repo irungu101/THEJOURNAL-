@@ -119,11 +119,24 @@ export function PrivacyPolicyPage() {
         Payments are processed by Paystack. Transactional emails, such as
         password resets and receipts, are sent only when email is configured.
       </p>
-      <h2>Your rights</h2>
+      <h2>Your data rights</h2>
       <p>
-        You can ask for a copy of your data, ask us to correct it, or ask us to
-        delete your account. Some payment records must be kept for legal
-        reasons. To make a request, contact us through the About page.
+        Under Kenya&apos;s Data Protection Act 2019 you can ask for a copy of your
+        data, ask us to correct it, or ask us to delete your account. Signed-in
+        readers can do this from <Link to="/account">your account</Link>: use
+        &quot;Download my data&quot; for a copy, or &quot;Delete my account&quot; to remove
+        your account. Deleting your account removes your name, email and
+        messages; payment, order and ticket records stay for accounting with
+        your personal details removed, and active passes get no refund.
+      </p>
+      <p>
+        You can also contact us through the About page. Some payment records
+        must be kept for legal and accounting reasons.
+      </p>
+      <p className="legal-owner-note">
+        Note for the owner: have this section and the data rights process reviewed
+        by a qualified Kenyan data protection adviser under the Data Protection
+        Act, 2019 before relying on it.
       </p>
       <h2>Cookies</h2>
       <p>

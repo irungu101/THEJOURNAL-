@@ -62,6 +62,11 @@ def lock_remaining(scope, identifier):
     return max(0, int(entry.get("locked_until", 0) - time.time()))
 
 
+def failure_count(scope, identifier):
+    entry = _entry(scope, identifier)
+    return int(entry.get("count", 0)) if entry else 0
+
+
 def register_failure(scope, identifier, limit=LOCKOUT_THRESHOLD):
     now = time.time()
     key = _key(scope, identifier)

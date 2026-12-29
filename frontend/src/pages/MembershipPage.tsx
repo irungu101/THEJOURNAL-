@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, Check } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -186,6 +187,12 @@ function MembershipPage() {
                   ) : !user ? (
                     <Link
                       className="button button-primary"
+                      onClick={() =>
+                        rememberLoginIntent(
+                          `/membership?plan=${encodeURIComponent(plan.slug)}#plan-${encodeURIComponent(plan.slug)}`,
+                          'membership',
+                        )
+                      }
                       to={getAuthPath(
                         '/login',
                         `/membership?plan=${encodeURIComponent(plan.slug)}#plan-${encodeURIComponent(plan.slug)}`,

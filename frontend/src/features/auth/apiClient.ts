@@ -10,18 +10,21 @@ export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: Record<string, string>
   readonly stepUpRequired: boolean
+  readonly retryAfterMs?: number
 
   constructor(
     message: string,
     status: number,
     fieldErrors: Record<string, string> = {},
     stepUpRequired = false,
+    retryAfterMs?: number,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
     this.stepUpRequired = stepUpRequired
+    this.retryAfterMs = retryAfterMs
   }
 }
 
@@ -75,68 +78,122 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function request<T>(
+const inFlightGets = new Map<string, Promise<unknown>>()
+const activeControllers = new Map<AbortController, string>()
+
+function currentRoute(): string {
+  return typeof window !== 'undefined' ? window.location.pathname : ''
+}
+
+export function abortRequestsForOtherRoutes(route: string = currentRoute()): void {
+  for (const [controller, controllerRoute] of [...activeControllers.entries()]) {
+    if (controllerRoute !== route) {
+      controller.abort()
+      activeControllers.delete(controller)
+    }
+  }
+}
+
+function announceNotice(message: string): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('api-notice', { detail: message }))
+  }
+}
+
+function parseRetryAfter(value: string | null | undefined): number | null {
+  if (!value) return null
+  const trimmed = String(value).trim()
+  if (!trimmed) return null
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    return Math.max(0, Math.round(Number(trimmed) * 1000))
+  }
+  const date = Date.parse(trimmed)
+  if (Number.isNaN(date)) return null
+  return Math.max(0, date - Date.now())
+}
+
+async function performRequest<T>(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit,
+  route: string,
 ): Promise<T> {
   const method = (options.method ?? 'GET').toUpperCase()
   const retryDelays = method === 'GET' ? [0, 400, 1200] : [0]
   let response: Response | undefined
   let lastError: unknown
   let busy = false
+  const controller = options.signal ? null : new AbortController()
+  if (controller) activeControllers.set(controller, route)
+  const signal = options.signal ?? controller?.signal
 
-  for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
-    if (retryDelays[attempt] > 0) {
-      if (!busy) announceWaking(true)
-      await wait(retryDelays[attempt])
+  try {
+    for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
+      if (retryDelays[attempt] > 0) {
+        if (!busy) announceWaking(true)
+        await wait(retryDelays[attempt])
+      }
+      const slowTimer = setTimeout(() => announceWaking(true), 4500)
+      try {
+        response = await fetch(`${apiBaseUrl}${path}`, {
+          ...options,
+          signal,
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+            ...options.headers,
+          },
+        })
+        clearTimeout(slowTimer)
+        const retryAfter = response.headers?.get?.('Retry-After')
+        if (response.status === 429) {
+          announceNotice('Too many requests. Please wait a moment and try again.')
+          if (method === 'GET' && attempt < retryDelays.length - 1) {
+            const waitMs = Math.min(parseRetryAfter(retryAfter) ?? retryDelays[attempt + 1], 30_000)
+            if (waitMs > 0) await wait(waitMs)
+            response = undefined
+            continue
+          }
+        }
+        if (
+          response.status === 503 &&
+          retryAfter !== null &&
+          retryAfter !== undefined &&
+          method === 'GET' &&
+          attempt < retryDelays.length - 1
+        ) {
+          // The server is busy and asked us to retry. Keep the calm notice visible.
+          announceNotice('The service is busy right now. Please wait a moment. We will try again.')
+          busy = true
+          announceWaking(false)
+          announceBusy(true)
+          response = undefined
+          continue
+        }
+        break
+      } catch (error) {
+        clearTimeout(slowTimer)
+        lastError = error
+        if (
+          options.signal?.aborted ||
+          signal?.aborted ||
+          (error instanceof DOMException && error.name === 'AbortError')
+        ) {
+          announceWaking(false)
+          announceBusy(false)
+          throw new ApiError('The request was cancelled.', 0)
+        }
+        if (attempt === retryDelays.length - 1) {
+          announceWaking(false)
+          announceBusy(false)
+          throw new ApiError(
+            'The reader service could not be reached. Please check your connection and try again.',
+            0,
+          )
+        }
+      }
     }
-    const slowTimer = setTimeout(() => announceWaking(true), 4500)
-    try {
-      response = await fetch(`${apiBaseUrl}${path}`, {
-        ...options,
-        credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-          ...options.headers,
-        },
-      })
-      clearTimeout(slowTimer)
-      const retryAfter = response.headers?.get?.('Retry-After')
-      if (
-        response.status === 503 &&
-        retryAfter !== null &&
-        retryAfter !== undefined &&
-        method === 'GET' &&
-        attempt < retryDelays.length - 1
-      ) {
-        // The server is busy and asked us to retry. Keep the calm notice visible.
-        busy = true
-        announceWaking(false)
-        announceBusy(true)
-        response = undefined
-        continue
-      }
-      break
-    } catch (error) {
-      clearTimeout(slowTimer)
-      lastError = error
-      if (
-        options.signal?.aborted ||
-        (error instanceof DOMException && error.name === 'AbortError')
-      ) {
-        announceWaking(false)
-        announceBusy(false)
-        throw new ApiError('The request was cancelled.', 0)
-      }
-      if (attempt === retryDelays.length - 1) {
-        announceWaking(false)
-        announceBusy(false)
-        throw new ApiError(
-          'The reader service could not be reached. Please check your connection and try again.',
-          0,
-        )
-      }
-    }
+  } finally {
+    if (controller) activeControllers.delete(controller)
   }
 
   announceWaking(false)
@@ -158,16 +215,43 @@ async function request<T>(
     if (response.status === 401 && !path.startsWith('/auth/')) {
       unauthorizedHandler?.()
     }
+    if (response.status === 429) {
+      announceNotice('Too many requests. Please wait a moment and try again.')
+    } else if (response.status === 503) {
+      announceNotice('The service is busy right now. Please wait a moment. We will try again.')
+    }
     const details = getErrorDetails(payload)
+    const retryAfterMs = parseRetryAfter(response.headers?.get?.('Retry-After')) ?? undefined
     throw new ApiError(
       details.message,
       response.status,
       details.fieldErrors,
       details.stepUpRequired,
+      retryAfterMs,
     )
   }
 
   return payload as T
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase()
+  const route = currentRoute()
+  abortRequestsForOtherRoutes(route)
+  if (method === 'GET' && !options.signal) {
+    const key = `${path}|${String(options.cache ?? '')}`
+    const existing = inFlightGets.get(key)
+    if (existing) return existing as Promise<T>
+    const promise = performRequest<T>(path, options, route).finally(() => {
+      if (inFlightGets.get(key) === promise) inFlightGets.delete(key)
+    })
+    inFlightGets.set(key, promise)
+    return promise
+  }
+  return performRequest<T>(path, options, route)
 }
 
 export async function postJson<T>(

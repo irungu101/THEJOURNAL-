@@ -8,6 +8,7 @@ from .twofa_views import (
     TwoFactorStatusView,
     TwoFactorVerifyView,
 )
+from .privacy_views import AccountDeleteView, AccountExportView
 from .views import (
     ChangePasswordView,
     CurrentUserView,
@@ -49,6 +50,8 @@ urlpatterns = [
     path("google/callback/", GoogleOAuthCallbackView.as_view(), name="google-oauth-callback"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", CurrentUserView.as_view(), name="me"),
+    path("account/export/", AccountExportView.as_view(), name="account-export"),
+    path("account/delete/", AccountDeleteView.as_view(), name="account-delete"),
     path("password/change/", ChangePasswordView.as_view(), name="password-change"),
     path("possible-sharing/", PossibleSharingView.as_view(), name="possible-sharing"),
     path("managers/", PublicationManagerListCreateView.as_view(), name="publication-manager-list-create"),

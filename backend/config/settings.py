@@ -226,6 +226,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.logging_json.RequestIdMiddleware",
     "apps.core.middleware.DeliverySecurityMiddleware",
     "apps.core.middleware.ServiceUnavailableMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -446,6 +447,9 @@ if not DEBUG:
 
 REWARD_REDEEM_PER_HOUR = 10
 
+TURNSTILE_SITE_KEY = os.getenv("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "")
+
 
 LOGGING = {
     "version": 1,
@@ -454,13 +458,13 @@ LOGGING = {
         "redact_secrets": {"()": "apps.core.logging_filters.RedactSecretsFilter"},
     },
     "formatters": {
-        "simple": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+        "json": {"()": "apps.core.logging_json.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "filters": ["redact_secrets"],
-            "formatter": "simple",
+            "formatter": "json",
         },
     },
     "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO").upper()},

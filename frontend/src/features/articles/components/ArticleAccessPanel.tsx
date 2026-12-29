@@ -1,3 +1,4 @@
+import { rememberLoginIntent } from '../../auth/postLoginRedirect'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -161,6 +162,7 @@ function ArticleAccessPanel({
         {!user && (
           <Link
             className="button button-primary"
+            onClick={() => rememberLoginIntent(returnTo, 'paywall')}
             to={getAuthPath('/login', returnTo)}
           >
             Log in to continue <ArrowRight size={15} aria-hidden="true" />

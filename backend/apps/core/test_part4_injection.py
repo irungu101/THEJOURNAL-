@@ -149,6 +149,7 @@ class Part4InjectionTests(TestCase):
         )
         allowed_sql = {
             "core/db_security.py",
+            "core/health_views.py",
             "core/migrations/0004_supabase_row_level_security.py",
             "core/views.py",
         }

@@ -1,3 +1,4 @@
+import { STUDIO_PAGE_DESCRIPTIONS } from '../features/studio/studioPageDescriptions'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -172,7 +173,7 @@ function StudioSettingsPage() {
       <header className="studio-page-heading">
         <span className="studio-eyebrow">Site controls</span>
         <h1>Settings</h1>
-        <p>Switch parts of the public site on or off, and edit the shared name and announcement.</p>
+        <p>{STUDIO_PAGE_DESCRIPTIONS.siteSettings}</p>
       </header>
 
       <StudioSuccessNotice

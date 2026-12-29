@@ -1,3 +1,4 @@
+import { postLoginDestination, rememberLoginIntent } from '../features/auth/postLoginRedirect'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -11,6 +12,7 @@ import { getAuthPath, getSafeReturnPath } from '../features/auth/returnPath'
 import { isValidEmail, MIN_PASSWORD_LENGTH } from '../features/auth/validation'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
+import TurnstileField from '../components/ui/TurnstileField'
 
 interface ReaderAuthPageProps {
   mode: 'login' | 'register'
@@ -81,6 +83,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
   const [slowNotice, setSlowNotice] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [loginFailures, setLoginFailures] = useState(0)
+  const turnstileSiteKey = siteSettings.turnstileSiteKey ?? ''
   const slowTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -89,7 +94,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
         navigate('/choose-username', { replace: true })
         return
       }
-      navigate(returnTo ?? (user.isPublicationManager ? '/studio' : '/account'), { replace: true })
+      navigate(postLoginDestination(user, returnTo), { replace: true })
     }
   }, [isLoading, navigate, returnTo, user])
 
@@ -204,11 +209,21 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
           password,
           passwordConfirmation: password,
           termsAccepted,
+          turnstileToken: turnstileToken || undefined,
         })
       } else {
-        await login({ email: email.trim(), password, rememberMe: false })
+        await login({
+          email: email.trim(),
+          password,
+          rememberMe: false,
+          turnstileToken: turnstileToken || undefined,
+        })
       }
     } catch (error) {
+      if (!isRegister) {
+        setLoginFailures((count) => count + 1)
+        setTurnstileToken('')
+      }
       if (error instanceof ApiError) {
         const fieldNames: Partial<Record<string, AuthField>> = {
           display_name: 'name',
@@ -239,6 +254,7 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
   async function handleGoogleStart() {
     setIsGoogleSubmitting(true)
+    if (returnTo) rememberLoginIntent(returnTo, 'google')
     try {
       const response = await fetch(
         `/api/v1/auth/google/start/?next=${encodeURIComponent(returnTo ?? '/account')}`,
@@ -468,6 +484,9 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
           </div>
         )}
 
+        {turnstileSiteKey && (isRegister || loginFailures >= 3) && (
+          <TurnstileField onToken={setTurnstileToken} siteKey={turnstileSiteKey} />
+        )}
         <Button
           disabled={isSubmitting || isLoading || (isRegister && !registerValid)}
           loading={isSubmitting || isLoading}
@@ -507,11 +526,19 @@ function ReaderAuthPage({ mode }: ReaderAuthPageProps) {
 
       <div className="auth-secondary-links">
         {!isRegister && (
-          <Link to={getAuthPath('/forgot-password', returnTo)}>Forgot password?</Link>
+          <Link
+            onClick={() => returnTo && rememberLoginIntent(returnTo, 'auth')}
+            to={getAuthPath('/forgot-password', returnTo)}
+          >
+            Forgot password?
+          </Link>
         )}
         <span>
           {isRegister ? 'Already have an account?' : 'New to the journal?'}{' '}
-          <Link to={getAuthPath(isRegister ? '/login' : '/register', returnTo)}>
+          <Link
+            onClick={() => returnTo && rememberLoginIntent(returnTo, 'auth')}
+            to={getAuthPath(isRegister ? '/login' : '/register', returnTo)}
+          >
             {isRegister ? 'Log in' : 'Create an account'}
           </Link>
         </span>

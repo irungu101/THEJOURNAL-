@@ -12,6 +12,7 @@ export interface PublicSiteSettings {
   usdMarkupPercent?: number
   usdDisplayEnabled?: boolean
   googleEnabled: boolean
+  turnstileSiteKey?: string
   announcement: {
     active: boolean
     text: string
@@ -50,6 +51,7 @@ export const defaultSiteSettings: PublicSiteSettings = {
   usdMarkupPercent: 20,
   usdDisplayEnabled: true,
   googleEnabled: false,
+  turnstileSiteKey: '',
   announcement: { active: false, text: '', link: '' },
 }
 

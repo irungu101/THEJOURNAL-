@@ -10,6 +10,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from './useAuth'
 import { ParticipationGateContext } from './ParticipationGateContext'
 import { getAuthPath, getSafeReturnPath } from './returnPath'
+import { rememberLoginIntent } from './postLoginRedirect'
 
 export function ParticipationGateProvider({
   children,
@@ -34,7 +35,9 @@ export function ParticipationGateProvider({
   const requireLogin = useCallback(
     (destination?: string) => {
       const currentPath = `${location.pathname}${location.search}${location.hash}`
-      setReturnTo(getSafeReturnPath(destination ?? currentPath) ?? '/')
+      const safeDestination = getSafeReturnPath(destination ?? currentPath) ?? '/'
+      rememberLoginIntent(safeDestination, 'action')
+      setReturnTo(safeDestination)
       setDialogOpen(true)
     },
     [location.hash, location.pathname, location.search],

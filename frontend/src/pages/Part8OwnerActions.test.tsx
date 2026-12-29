@@ -10,22 +10,19 @@ afterEach(() => {
 })
 
 describe('Part 8 owner account actions discoverability', () => {
-  it('reader page has owner row menus, quick filters, consequence dialogs and the actions log link', async () => {
+  it('accounts page has owner filters, consequence dialogs and a reward action', async () => {
     const fs = await import('node:fs')
     const path = await import('node:path')
     const page = fs.readFileSync(path.resolve(__dirname, 'StudioReadersPage.tsx'), 'utf8')
-    expect(page).toContain('More actions for')
-    expect(page).toContain('studio-reader-row-menu')
+    expect(page).toContain('studio-account-panel')
     expect(page).toContain('Account actions')
     expect(page).toContain('Account actions log')
     expect(page).toContain('They lose access immediately. No refund is implied.')
     expect(page).toContain('Not members')
     expect(page).toContain('Suspended')
-    expect(page).toContain('studio-members-quick-view')
-    expect(page).toContain('Active pass · Expires')
     expect(page).toContain('Ban account')
     expect(page).toContain('Unban account')
-    expect(page).toContain('isOwner && (')
+    expect(page).toContain('Reward selected')
     expect(page).toContain('current_password')
     expect(page).toContain('stays valid for 10 minutes')
     const api = fs.readFileSync(
@@ -50,7 +47,9 @@ describe('Part 8 owner account actions discoverability', () => {
           action: 'BAN_ACCOUNT',
           actionLabel: 'Account suspended',
           actorEmail: 'owner@example.test',
+          actorUsername: '',
           targetEmail: 'reader@example.test',
+          targetUsername: '',
           targetId: 4,
           reason: 'Abuse',
           createdAt: '2026-12-26T10:00:00Z',

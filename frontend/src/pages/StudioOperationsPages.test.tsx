@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext } from '../features/auth/auth-context'
+import type { AuthContextValue } from '../features/auth/authTypes'
 import { studioApi } from '../features/studio/studioApi'
 import StudioDashboardPage from './StudioDashboardPage'
 import StudioReadersPage, { StudioReaderDetailRoute } from './StudioReadersPage'
@@ -70,59 +72,90 @@ describe('Studio operational pages', () => {
     expect(screen.getByText(/shown separately by currency/i)).toBeInTheDocument()
   })
 
-  it('supports reader search, account filters and paginated reader results', async () => {
-    const getReaders = vi.spyOn(studioApi, 'getReaders')
-      .mockResolvedValueOnce({
-        count: 21,
-        next: '?page=2',
-        previous: null,
-        results: [{
+  it('supports account search, filters and paginated account results', async () => {
+    const ownerAuth: AuthContextValue = {
+      user: {
+        id: 1,
+        email: 'owner@example.test',
+        displayName: 'Owner',
+        role: 'ADMIN',
+        createdAt: '2025-01-01T00:00:00Z',
+        isPlatformOwner: true,
+        isPublicationManager: true,
+        isPrimaryOwner: true,
+      },
+      isLoading: false,
+      authError: null,
+      login: async () => {},
+      register: async () => {},
+      logout: async () => {},
+      retrySession: async () => {},
+    }
+    const getAccounts = vi.spyOn(studioApi, 'getAccounts').mockResolvedValue({
+      count: 26,
+      next: '?page=2',
+      previous: null,
+      results: [
+        {
           id: 8,
-          email: 'reader@example.test',
+          username: 'readerone',
           displayName: 'Reader One',
-          createdAt: '2025-01-01T00:00:00Z',
+          email: 'reader@example.test',
+          role: 'READER',
+          isStaffAccount: false,
+          isSelf: false,
           isActive: true,
-          ownerNote: '',
+          isBanned: false,
+          bannedAt: null,
+          bannedReason: '',
           accountType: 'Reader',
           passExpiresAt: null,
           articlesBought: 0,
-        }],
-      })
-      .mockResolvedValue({
-        count: 0,
-        next: null,
-        previous: null,
-        results: [],
-      })
+          createdAt: '2025-01-01T00:00:00Z',
+          lastLogin: null,
+        },
+      ],
+    })
 
-    renderStudioPage(<StudioReadersPage />, '/studio/readers')
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <AuthContext.Provider value={ownerAuth}>
+          <MemoryRouter initialEntries={['/studio/readers']}>
+            <Routes>
+              <Route element={<StudioReadersPage />} path="/studio/readers" />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
 
-    expect(await screen.findByText('Reader One')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /view reader one/i }))
-      .toHaveAttribute('href', '/studio/readers/8')
+    expect(await screen.findByText('@readerone')).toBeInTheDocument()
+    expect(screen.getByText('Reader One')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search readers' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search accounts' }), {
       target: { value: 'sample reader' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Search readers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     await waitFor(() => {
-      expect(getReaders).toHaveBeenLastCalledWith({
+      expect(getAccounts).toHaveBeenLastCalledWith({
         search: 'sample reader',
-        status: '',
+        filter: 'all',
+        sort: 'newest',
         page: 1,
-        pageSize: 20,
+        pageSize: 25,
       })
     })
 
-    fireEvent.change(screen.getByLabelText('Account status'), {
-      target: { value: 'inactive' },
+    fireEvent.change(screen.getByLabelText('Filter accounts'), {
+      target: { value: 'not_members' },
     })
     await waitFor(() => {
-      expect(getReaders).toHaveBeenLastCalledWith({
+      expect(getAccounts).toHaveBeenLastCalledWith({
         search: 'sample reader',
-        status: 'inactive',
+        filter: 'not_members',
+        sort: 'newest',
         page: 1,
-        pageSize: 20,
+        pageSize: 25,
       })
     })
   })
