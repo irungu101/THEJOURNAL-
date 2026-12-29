@@ -43,6 +43,7 @@ interface EventResponse {
   delivery_mode: CreatorEvent['deliveryMode']
   start_at: string
   end_at: string | null
+  multi_day?: boolean
   effective_end_at?: string | null
   sales_start_at?: string | null
   sales_end_at?: string | null
@@ -109,6 +110,7 @@ function toCreatorEvent(event: EventResponse): CreatorEvent {
     deliveryMode: event.delivery_mode,
     startAt: event.start_at,
     endAt: event.end_at,
+    multiDay: Boolean(event.multi_day),
     effectiveEndAt: event.effective_end_at ?? event.end_at,
     salesStartAt: event.sales_start_at ?? null,
     salesEndAt: event.sales_end_at ?? null,
@@ -139,6 +141,7 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     deliveryMode: event.delivery_mode,
     startAt: event.start_at,
     endAt: event.end_at,
+    multiDay: Boolean(event.multi_day),
     effectiveEndAt: event.effective_end_at ?? event.end_at,
     salesStartAt: event.sales_start_at ?? null,
     salesEndAt: event.sales_end_at ?? null,
@@ -230,6 +233,7 @@ function toEventPayload(payload: Partial<EventPayload>): Record<string, unknown>
     deliveryMode: 'delivery_mode',
     startAt: 'start_at',
     endAt: 'end_at',
+    multiDay: 'multi_day',
     salesStartAt: 'sales_start_at',
     salesEndAt: 'sales_end_at',
     stopSalesAtStart: 'stop_sales_at_start',

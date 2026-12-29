@@ -19,6 +19,13 @@ import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
 import { StudioSuccessNotice } from '../components/ui/StudioSuccessNotice'
+import DateTimePicker from '../components/ui/DateTimePicker'
+import {
+  formatDurationMinutes,
+  formatNairobiRange,
+  nairobiDateKey,
+  nairobiParts,
+} from '../lib/nairobiTime'
 import { editorialPhotos } from '../features/articles/photos'
 import {
   useCreateEvent,
@@ -51,6 +58,7 @@ interface EventFormValues {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string
+  multiDay: boolean
   durationPreset: string
   salesOpenMode: 'now' | 'custom'
   salesStartAt: string
@@ -228,6 +236,7 @@ function initialValues(event?: CreatorEvent): EventFormValues {
     deliveryMode: event?.deliveryMode ?? 'IN_PERSON',
     startAt: toNairobiInput(event?.startAt),
     endAt: event?.endAt ? toNairobiInput(event.endAt) : '',
+    multiDay: Boolean(event?.multiDay),
     durationPreset: inferDurationPreset(event),
     salesOpenMode: event?.salesStartAt ? 'custom' : 'now',
     salesStartAt: event?.salesStartAt ? toNairobiInput(event.salesStartAt) : '',
@@ -730,11 +739,6 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
 
   const title = event ? 'Edit event' : 'Create event'
   const status = event?.status
-  const todayInput = useMemo(
-    () => `${toNairobiInput(new Date().toISOString()).slice(0, 10)}T00:00`,
-    [],
-  )
-
   const startDate = nairobiInputToDate(values.startAt)
   const endDate = nairobiInputToDate(values.endAt)
   const startIsValid = Boolean(
@@ -743,6 +747,39 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       endDate &&
       endDate.getTime() > startDate.getTime(),
   )
+  const minEndDate = startDate
+    ? new Date(startDate.getTime() + 15 * 60_000)
+    : null
+  const durationMinutes =
+    startDate && endDate ? (endDate.getTime() - startDate.getTime()) / 60_000 : 0
+  const liveSummary =
+    startDate && endDate && endDate.getTime() > startDate.getTime()
+      ? (() => {
+          const ep = nairobiParts(endDate)
+          const startText = formatNairobiRange(startDate, startDate).split(' to ')[0]
+          const endText =
+            nairobiDateKey(startDate) === nairobiDateKey(endDate)
+              ? `${String(ep.hour).padStart(2, '0')}:${String(ep.minute).padStart(2, '0')}`
+              : formatNairobiRange(endDate, endDate).split(' to ')[0]
+          return `Starts ${startText} · Ends ${endText} (${formatDurationMinutes(durationMinutes)})`
+        })()
+      : ''
+  const softWarnings: string[] = []
+  if (startDate && endDate && endDate.getTime() > startDate.getTime()) {
+    const sp = nairobiParts(startDate)
+    if (sp.hour < 5) {
+      softWarnings.push('This event starts between midnight and 5:00 Nairobi time.')
+    }
+    if (nairobiDateKey(startDate) !== nairobiDateKey(endDate)) {
+      softWarnings.push('This event ends after midnight on a different day.')
+    }
+    if (durationMinutes > 12 * 60) {
+      softWarnings.push('This event lasts more than 12 hours.')
+    }
+    if (startDate.getTime() - Date.now() > 365 * 24 * 60 * 60_000) {
+      softWarnings.push('This event starts more than 12 months away.')
+    }
+  }
 
   function setValue<K extends keyof EventFormValues>(
     key: K,
@@ -758,14 +795,25 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
   }
 
   function handleStartChange(nextStart: string) {
-    setValues((current) => ({
-      ...current,
-      startAt: nextStart,
-      endAt:
-        current.durationPreset === 'custom'
-          ? current.endAt
-          : durationToEnd(nextStart, current.durationPreset),
-    }))
+    setValues((current) => {
+      if (current.durationPreset === 'custom') {
+        const oldStart = nairobiInputToDate(current.startAt)
+        const oldEnd = nairobiInputToDate(current.endAt)
+        const newStart = nairobiInputToDate(nextStart)
+        if (oldStart && oldEnd && newStart) {
+          const shiftedEnd = new Date(
+            newStart.getTime() + (oldEnd.getTime() - oldStart.getTime()),
+          )
+          return { ...current, startAt: nextStart, endAt: toNairobiInput(shiftedEnd.toISOString()) }
+        }
+        return { ...current, startAt: nextStart }
+      }
+      return {
+        ...current,
+        startAt: nextStart,
+        endAt: durationToEnd(nextStart, current.durationPreset),
+      }
+    })
     setErrors((current) => {
       if (!current.startAt) return current
       const next = { ...current }
@@ -842,6 +890,9 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
         nextErrors.endAt = 'The event must last at least 15 minutes.'
       } else if (end.getTime() - start.getTime() > 14 * 24 * 60 * 60_000) {
         nextErrors.endAt = 'An event cannot be longer than 14 days.'
+      } else if (!values.multiDay && end.getTime() - start.getTime() > 24 * 60 * 60_000) {
+        nextErrors.endAt =
+          'An event can last at most 24 hours. Turn on Multi-day for longer events.'
       }
     }
     if (start && end && start.getTime() > Date.now() && end.getTime() > start.getTime()) {
@@ -900,6 +951,7 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
       deliveryMode: values.deliveryMode,
       startAt: startIso,
       endAt: endIso,
+      multiDay: values.multiDay,
       salesStartAt: values.salesOpenMode === 'custom' ? fromNairobiInput(values.salesStartAt) : null,
       salesEndAt: closeIso,
       stopSalesAtStart: values.salesClosePreset === 'event_start',
@@ -1359,25 +1411,21 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
             Times are shown and entered in East Africa Time (Nairobi).
           </p>
           <div className="studio-event-form-grid">
-            <label className="studio-event-field">
-              <span>Start date and time</span>
-              <input
-                aria-invalid={Boolean(errors.startAt)}
-                min={todayInput}
-                onChange={(event) => handleStartChange(event.target.value)}
-                required
-                type="datetime-local"
-                value={values.startAt}
-              />
-              {errors.startAt && (
-                <span className="studio-event-field-error">
-                  {errors.startAt}
-                </span>
-              )}
-            </label>
+            <DateTimePicker
+              disablePast
+              error={errors.startAt}
+              id="event-start-at"
+              label="Start date and time"
+              nextFocusId="event-duration-select"
+              onChange={(date) =>
+                handleStartChange(date ? toNairobiInput(date.toISOString()) : '')
+              }
+              value={startDate}
+            />
             <label className="studio-event-field">
               <span>Duration</span>
               <select
+                id="event-duration-select"
                 onChange={(event) =>
                   handleDurationChange(event.target.value)
                 }
@@ -1391,26 +1439,26 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
               </select>
             </label>
             {values.durationPreset === 'custom' ? (
-              <label className="studio-event-field">
-                <span>End date and time</span>
-                <input
-                  aria-invalid={Boolean(errors.endAt)}
-                  onChange={(event) => setValue('endAt', event.target.value)}
-                  type="datetime-local"
-                  value={values.endAt}
+              <div className="studio-event-custom-end">
+                <DateTimePicker
+                  disablePast
+                  error={errors.endAt}
+                  hint="End must be after the start. Up to 24 hours, or 14 days for multi-day events."
+                  id="event-end-at"
+                  label="End date and time"
+                  minDate={minEndDate}
+                  onChange={(date) =>
+                    setValue('endAt', date ? toNairobiInput(date.toISOString()) : '')
+                  }
+                  value={endDate}
                 />
-                {errors.endAt && (
-                  <span className="studio-event-field-error">
-                    {errors.endAt}
-                  </span>
-                )}
-              </label>
+              </div>
             ) : (
               <div className="studio-event-field">
                 <span>Ends</span>
                 <strong className="studio-event-derived-value">
-                  {values.endAt
-                    ? formatDate(values.endAt)
+                  {endDate
+                    ? formatNairobiRange(endDate, endDate).split(' to ')[0]
                     : 'Choose a start date and time'}
                 </strong>
                 {errors.endAt && (
@@ -1420,7 +1468,44 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                 )}
               </div>
             )}
+            <label className="studio-event-multiday">
+              <input
+                checked={values.multiDay}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setValues((current) => ({
+                    ...current,
+                    multiDay: checked,
+                    endAt:
+                      !checked &&
+                      current.startAt &&
+                      current.endAt &&
+                      nairobiInputToDate(current.endAt)!.getTime() -
+                        nairobiInputToDate(current.startAt)!.getTime() >
+                        24 * 60 * 60_000
+                        ? durationToEnd(current.startAt, '120')
+                        : current.endAt,
+                  }))
+                }}
+                type="checkbox"
+              />
+              <span>
+                <strong>Multi-day event</strong>
+                <small>Allow events longer than 24 hours, up to 14 days.</small>
+              </span>
+            </label>
           </div>
+          {errors.endAt && values.durationPreset !== 'custom' && (
+            <span className="studio-event-field-error">{errors.endAt}</span>
+          )}
+          {liveSummary && (
+            <p className="studio-event-live-summary">{liveSummary}</p>
+          )}
+          {softWarnings.map((warning) => (
+            <p className="studio-event-warning" key={warning}>
+              {warning}
+            </p>
+          ))}
         </section>
 
         <section className="studio-event-form-panel">
@@ -1451,23 +1536,16 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                 </select>
               </label>
               {values.salesOpenMode === 'custom' && (
-                <label className="studio-event-field">
-                  <span>Sales open date and time</span>
-                  <input
-                    aria-invalid={Boolean(errors.salesStartAt)}
-                    min={`${toNairobiInput(new Date().toISOString()).slice(0, 10)}T00:00`}
-                    onChange={(event) =>
-                      setValue('salesStartAt', event.target.value)
-                    }
-                    type="datetime-local"
-                    value={values.salesStartAt}
-                  />
-                  {errors.salesStartAt && (
-                    <span className="studio-event-field-error">
-                      {errors.salesStartAt}
-                    </span>
-                  )}
-                </label>
+                <DateTimePicker
+                  disablePast
+                  error={errors.salesStartAt}
+                  id="event-sales-open-at"
+                  label="Sales open date and time"
+                  onChange={(date) =>
+                    setValue('salesStartAt', date ? toNairobiInput(date.toISOString()) : '')
+                  }
+                  value={nairobiInputToDate(values.salesStartAt)}
+                />
               )}
               <label className="studio-event-field">
                 <span>Sales close</span>
@@ -1485,22 +1563,21 @@ function EventEditor({ event }: { event?: CreatorEvent }) {
                 </select>
               </label>
               {values.salesClosePreset === 'custom' && (
-                <label className="studio-event-field">
-                  <span>Sales close date and time</span>
-                  <input
-                    aria-invalid={Boolean(errors.salesCloseAt)}
-                    onChange={(event) =>
-                      setValue('salesCloseAt', event.target.value)
-                    }
-                    type="datetime-local"
-                    value={values.salesCloseAt}
-                  />
-                  {errors.salesCloseAt && (
-                    <span className="studio-event-field-error">
-                      {errors.salesCloseAt}
-                    </span>
-                  )}
-                </label>
+                <DateTimePicker
+                  disablePast
+                  error={errors.salesCloseAt}
+                  id="event-sales-close-at"
+                  label="Sales close date and time"
+                  minDate={
+                    values.salesOpenMode === 'custom' && nairobiInputToDate(values.salesStartAt)
+                      ? nairobiInputToDate(values.salesStartAt)
+                      : new Date()
+                  }
+                  onChange={(date) =>
+                    setValue('salesCloseAt', date ? toNairobiInput(date.toISOString()) : '')
+                  }
+                  value={nairobiInputToDate(values.salesCloseAt)}
+                />
               )}
             </div>
             {salesSummary && (

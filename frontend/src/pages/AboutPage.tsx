@@ -38,9 +38,14 @@ function AboutPage() {
               biography, and photography can take its place when they are
               ready.
             </p>
-            <Link className="button button-primary" to="/community">
-              Find the conversation <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+            <div className="about-page-actions">
+              <Link className="button button-primary" to="/community">
+                Find the conversation <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <Link className="button button-secondary" to="/contact">
+                Contact the creator
+              </Link>
+            </div>
           </div>
         </div>
       </section>

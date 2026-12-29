@@ -49,6 +49,11 @@ from .finance_views import (
     StudioFinancialSummaryView,
 )
 from apps.core.settings_views import StudioSiteSettingsView
+from apps.core.contact_views import (
+    StudioContactMessageDetailView,
+    StudioContactMessageListView,
+    StudioContactUnreadCountView,
+)
 from apps.core.verification_views import RepairCodesView, StudioVerifyView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import (
@@ -68,6 +73,9 @@ urlpatterns = [
     path("account-actions/", StudioAccountActionsLogView.as_view(), name="account-actions-log"),
     path("security-log/", StudioSecurityLogView.as_view(), name="security-log"),
     path("settings/", StudioSiteSettingsView.as_view(), name="settings"),
+    path("messages/", StudioContactMessageListView.as_view(), name="message-list"),
+    path("messages/count/", StudioContactUnreadCountView.as_view(), name="message-count"),
+    path("messages/<int:pk>/", StudioContactMessageDetailView.as_view(), name="message-detail"),
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
     path("payments/repair-codes/", RepairCodesView.as_view(), name="repair-codes"),

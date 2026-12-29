@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -125,6 +126,7 @@ class EventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "effective_end_at",
             "sales_start_at",
             "sales_end_at",
@@ -167,6 +169,7 @@ class EventWriteSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "sales_start_at",
             "sales_end_at",
             "stop_sales_at_start",
@@ -195,6 +198,10 @@ class EventWriteSerializer(serializers.ModelSerializer):
         instance = self.instance or Event()
         for field, value in attrs.items():
             setattr(instance, field, value)
+        if instance.start_at and not instance.end_at:
+            # Keep older callers working and always store an explicit end.
+            instance.end_at = instance.start_at + timedelta(hours=2)
+            attrs["end_at"] = instance.end_at
         try:
             instance.clean()
         except DjangoValidationError as error:
@@ -231,6 +238,7 @@ class PublicEventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "effective_end_at",
             "sales_start_at",
             "sales_end_at",

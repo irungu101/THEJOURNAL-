@@ -30,6 +30,7 @@ export interface CreatorEvent {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   effectiveEndAt?: string | null
   salesStartAt?: string | null
   salesEndAt?: string | null
@@ -57,6 +58,7 @@ export interface EventPayload {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   salesStartAt?: string | null
   salesEndAt?: string | null
   stopSalesAtStart: boolean
@@ -104,6 +106,7 @@ export interface PublicEvent {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   effectiveEndAt?: string | null
   salesStartAt?: string | null
   salesEndAt?: string | null

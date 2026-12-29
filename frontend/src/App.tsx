@@ -16,6 +16,7 @@ import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 const AboutPage = lazy(() => import('./pages/AboutPage'))
+const ContactPage = lazy(() => import('./pages/ContactPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
 const OrderReceiptPage = lazy(() => import('./pages/OrderReceiptPage'))
@@ -158,6 +159,7 @@ function App() {
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/offers" element={<OffersPage />} />
                 <Route path="/about" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
                 <Route path="/community" element={<RequireUsername><CommunityPage /></RequireUsername>} />
                 <Route path="/membership" element={<MembershipPage />} />
                 <Route path="/login" element={<ReaderAuthPage mode="login" />} />

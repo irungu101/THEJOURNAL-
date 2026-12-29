@@ -299,6 +299,7 @@ REST_FRAMEWORK = {
         "newsletter_action": "10/hour",
         "payment_initialize": "30/hour",
         "studio_payment_reverify": "60/hour",
+        "contact": "5/hour",
         "public_verify": "60/min",
     },
 }

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../features/auth/apiClient'
@@ -41,6 +41,37 @@ const standardTicket: EventTicketType = {
   isActive: true,
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function pickNairobi(
+  label: string,
+  target: { year: number; month: number; day: number; hour: number; minute: number },
+) {
+  fireEvent.click(screen.getByLabelText(label))
+  const dialog = screen.getByRole('dialog', { name: label })
+  for (let step = 0; step < 30; step += 1) {
+    const header = dialog.querySelector('.dtp-month-bar strong')?.textContent ?? ''
+    const [monthName, yearText] = header.split(' ')
+    const currentIndex = MONTH_NAMES.indexOf(monthName)
+    const currentMonths = Number(yearText) * 12 + currentIndex
+    const targetMonths = target.year * 12 + (target.month - 1)
+    if (currentMonths >= targetMonths) break
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next month' }))
+  }
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: `${target.day} ${MONTH_NAMES[target.month - 1]} ${target.year}`,
+    }),
+  )
+  fireEvent.change(within(dialog).getByLabelText('Hour (24-hour clock)'), {
+    target: { value: String(target.hour) },
+  })
+  fireEvent.change(within(dialog).getByLabelText('Minute'), {
+    target: { value: String(target.minute) },
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
 }
 
 function renderForm(entry: string) {
@@ -90,18 +121,19 @@ describe('StudioEventFormPage', () => {
     fireEvent.change(screen.getByLabelText(/^Title/), {
       target: { value: 'A launch evening' },
     })
-    fireEvent.change(screen.getByLabelText(/^Start date and time/), {
-      target: { value: '2027-03-10T20:00' },
-    })
+    pickNairobi('Start date and time', { year: 2027, month: 3, day: 10, hour: 20, minute: 0 })
     fireEvent.change(screen.getByLabelText(/^Duration/), {
       target: { value: 'custom' },
     })
-    fireEvent.change(screen.getByLabelText(/^End date and time/), {
-      target: { value: '2027-03-10T18:00' },
+    fireEvent.click(screen.getByLabelText('End date and time'))
+    const endDialog = screen.getByRole('dialog', { name: 'End date and time' })
+    fireEvent.change(within(endDialog).getByLabelText('Hour (24-hour clock)'), {
+      target: { value: '18' },
     })
+    fireEvent.click(within(endDialog).getByRole('button', { name: 'OK' }))
+    expect(screen.getByText('Choose a date and time after the start.')).toBeInTheDocument()
+    fireEvent.click(within(endDialog).getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
-
-    expect(screen.getByText('The end must be after the start.')).toBeInTheDocument()
     expect(createEvent).not.toHaveBeenCalled()
   })
 
@@ -119,13 +151,11 @@ describe('StudioEventFormPage', () => {
     fireEvent.change(screen.getByLabelText(/^Venue/), {
       target: { value: 'The Hall' },
     })
-    fireEvent.change(screen.getByLabelText(/^Start date and time/), {
-      target: { value: '2027-03-10T18:00' },
-    })
+    pickNairobi('Start date and time', { year: 2027, month: 3, day: 10, hour: 18, minute: 0 })
     fireEvent.change(screen.getByLabelText(/^Duration/), {
       target: { value: '120' },
     })
-    expect(screen.getAllByText(/10 Mar, 20:00/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Starts Wed 10 Mar 2027, 18:00 · Ends 20:00 \(2 hours\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
 
     await waitFor(() => expect(createEvent).toHaveBeenCalledOnce())
@@ -152,9 +182,7 @@ describe('StudioEventFormPage', () => {
     fireEvent.change(screen.getByLabelText(/^Venue/), {
       target: { value: 'The Hall' },
     })
-    fireEvent.change(screen.getByLabelText(/^Start date and time/), {
-      target: { value: '2027-03-10T18:00' },
-    })
+    pickNairobi('Start date and time', { year: 2027, month: 3, day: 10, hour: 18, minute: 0 })
     fireEvent.change(screen.getByLabelText(/^Sales close/), {
       target: { value: '1h' },
     })
@@ -162,18 +190,14 @@ describe('StudioEventFormPage', () => {
       /1 hour before it starts/,
     )
 
-    fireEvent.change(screen.getByLabelText(/^Sales open/), {
-      target: { value: 'custom' },
-    })
-    fireEvent.change(screen.getByLabelText(/^Sales open date and time/), {
-      target: { value: '2027-03-09T10:00' },
-    })
     fireEvent.change(screen.getByLabelText(/^Sales close/), {
       target: { value: 'custom' },
     })
-    fireEvent.change(screen.getByLabelText(/^Sales close date and time/), {
-      target: { value: '2027-03-09T09:00' },
+    pickNairobi('Sales close date and time', { year: 2027, month: 3, day: 9, hour: 10, minute: 30 })
+    fireEvent.change(screen.getByLabelText(/^Sales open/), {
+      target: { value: 'custom' },
     })
+    pickNairobi('Sales open date and time', { year: 2027, month: 3, day: 9, hour: 11, minute: 0 })
     fireEvent.click(screen.getByRole('button', { name: /save draft/i }))
     expect(
       screen.getByText('Ticket sales must close after they open.'),
