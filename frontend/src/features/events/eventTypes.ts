@@ -151,6 +151,8 @@ export interface EventTicketOrder {
     id: number
     ticketIndex: number
     code: string
+    shortCode?: string | null
+    shortCodeDisplay?: string
     holderName: string
     checkedInAt: string | null
   }>

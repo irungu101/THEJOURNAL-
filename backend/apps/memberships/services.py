@@ -445,6 +445,9 @@ def confirm_payment_transaction(confirmation):
             "updated_at",
         )
     )
+    from apps.core.verification_resolve import ensure_receipt_code
+
+    ensure_receipt_code(payment)
     return payment
 
 

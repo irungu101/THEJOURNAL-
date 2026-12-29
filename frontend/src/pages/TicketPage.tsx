@@ -1,10 +1,13 @@
-import { ArrowLeft, CalendarDays, Download, FileText, MapPin, Printer, Send, Ticket, X } from 'lucide-react'
+import { ArrowLeft, CalendarDays, MapPin, Send, Ticket, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import CopyCodeButton from '../components/common/CopyCodeButton'
+import DownloadMenu from '../components/common/DownloadMenu'
 import { ApiError } from '../features/auth/apiClient'
 import { ticketApi } from '../features/events/ticketApi'
 import type { ReaderTicket } from '../features/events/ticketApi'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatShortCode } from '../lib/codes'
 import './TicketPage.css'
 import './VerificationPages.css'
 
@@ -21,6 +24,10 @@ function formatDate(value: string | null) {
 
 type TicketItem = ReaderTicket['tickets'][number]
 
+function ticketDisplayCode(ticket: TicketItem) {
+  return ticket.shortCodeDisplay || formatShortCode(ticket.shortCode || ticket.code)
+}
+
 function TicketPassCard({
   order,
   ticket,
@@ -33,6 +40,14 @@ function TicketPassCard({
   onShow: () => void
 }) {
   const qrSrc = ticket.qrUrl || `/api/v1/verify/${encodeURIComponent(ticket.code)}/qr/`
+  const displayCode = ticketDisplayCode(ticket)
+  const downloads = [{ label: 'Ticket (PDF)', href: `/api/v1/tickets/${order.id}/pdf/` }]
+  if (order.status === 'SUCCESSFUL' && Number(order.amount) > 0) {
+    downloads.push({
+      label: 'Receipt (PDF)',
+      href: `/api/v1/receipts/${encodeURIComponent(order.transactionReference)}/pdf/`,
+    })
+  }
   return (
     <article className="ticket-pass">
       <div className="ticket-pass-head">
@@ -69,20 +84,17 @@ function TicketPassCard({
           src={qrSrc}
           width={300}
         />
-        <strong className="ticket-code">{ticket.code}</strong>
+        <div className="ticket-code-row">
+          <strong className="ticket-code">{displayCode}</strong>
+          <CopyCodeButton code={displayCode} />
+        </div>
         {ticket.checkedInAt && <span className="ticket-checked">Checked in</span>}
       </div>
-      <div className="ticket-pass-actions">
+      <div className="pass-actions-row">
         <button className="button button-primary" onClick={onShow} type="button">
           Show ticket
         </button>
-        <a
-          className="button button-outline"
-          download
-          href={`/api/v1/tickets/${order.id}/png/?ticket=${ticket.id}`}
-        >
-          <Download aria-hidden="true" size={15} /> Download ticket (PNG)
-        </a>
+        <DownloadMenu items={downloads} />
       </div>
       <div className="ticket-admit-strip ticket-admit-footer">Admit one</div>
     </article>
@@ -196,38 +208,17 @@ function TicketPage() {
         <p className="ticket-note">Tickets appear here once payment is confirmed.</p>
       )}
 
-      <div className="ticket-actions">
-        <button className="button button-outline" onClick={() => window.print()} type="button">
-          <Printer aria-hidden="true" size={15} /> Print ticket
-        </button>
-        {order.tickets.length > 0 && (
-          <a
-            className="button button-outline"
-            download
-            href={`/api/v1/tickets/${order.id}/pdf/`}
-          >
-            <Download aria-hidden="true" size={15} /> Download ticket (PDF)
-          </a>
-        )}
-        {order.status === 'SUCCESSFUL' && Number(order.amount) > 0 && (
-          <a
-            className="button button-outline"
-            download
-            href={`/api/v1/receipts/${encodeURIComponent(order.transactionReference)}/pdf/`}
-          >
-            <FileText aria-hidden="true" size={15} /> Download receipt (PDF)
-          </a>
-        )}
+      <div className="ticket-actions ticket-footer-actions">
         {order.status === 'SUCCESSFUL' && (
-          <button className="button button-primary" disabled={resending} onClick={() => void resend()} type="button">
-            <Send aria-hidden="true" size={15} /> {resending ? 'Sending…' : 'Resend receipt'}
+          <button className="text-link" disabled={resending} onClick={() => void resend()} type="button">
+            <Send aria-hidden="true" size={14} /> {resending ? 'Sending…' : 'Resend receipt'}
           </button>
         )}
+        <p className="ticket-note">
+          <Ticket aria-hidden="true" size={14} /> Reference: <code>{order.transactionReference}</code>
+        </p>
       </div>
       {message && <p className="ticket-note" role="status">{message}</p>}
-      <p className="ticket-note">
-        <Ticket aria-hidden="true" size={14} /> Reference: <code>{order.transactionReference}</code>
-      </p>
 
       {showTicket && (
         <div
@@ -250,7 +241,8 @@ function TicketPage() {
               className="show-pass-qr"
               src={showTicket.qrUrl || `/api/v1/verify/${encodeURIComponent(showTicket.code)}/qr/`}
             />
-            <p className="show-pass-code">{showTicket.code}</p>
+            <p className="show-pass-code">{ticketDisplayCode(showTicket)}</p>
+            <CopyCodeButton code={ticketDisplayCode(showTicket)} />
             <p className="show-pass-tip">Raise your screen brightness for easier scanning.</p>
           </div>
         </div>

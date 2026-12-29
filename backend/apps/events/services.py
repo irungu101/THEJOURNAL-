@@ -8,6 +8,7 @@ from django.db.models import Q, Sum
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.core.codes import format_short_code
 from apps.core.email import run_email_safely
 from apps.memberships.models import Entitlement, PaymentTransaction
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
@@ -30,7 +31,10 @@ def send_ticket_receipt(order):
         from django.conf import settings as dj_settings
         from django.core.mail import send_mail
 
-        codes = ", ".join(order.tickets.values_list("code", flat=True))
+        codes = ", ".join(
+            format_short_code(t.short_code) if t.short_code else t.code
+            for t in order.tickets.all()
+        )
         return run_email_safely(
             lambda: send_mail(
                 subject=f"Your tickets for {order.event_title}",
@@ -102,6 +106,8 @@ def recalculate_settlement(event):
 
 
 def issue_tickets(order):
+    from apps.core.verification_resolve import ensure_short_code
+
     tickets = []
     for index in range(1, order.quantity + 1):
         ticket, _ = IssuedTicket.objects.get_or_create(
@@ -114,6 +120,8 @@ def issue_tickets(order):
                 "holder_name": order.holder_name,
             },
         )
+        if not ticket.short_code:
+            ensure_short_code(ticket, IssuedTicket)
         tickets.append(ticket)
     return tickets
 

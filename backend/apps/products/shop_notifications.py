@@ -10,6 +10,8 @@ from apps.core.email import run_email_safely
 from apps.core.models import SiteSettings
 from apps.core.notifications import notify
 
+from apps.core.codes import format_short_code
+
 from .models import Order, ShopSettings
 
 logger = logging.getLogger(__name__)
@@ -141,7 +143,7 @@ def send_order_confirmation(order: Order) -> bool:
         lines.extend(
             [
                 "",
-                f"Collection code: {order.collection_code}",
+                f"Collection code: {format_short_code(order.short_code) if order.short_code else order.collection_code}",
                 "",
                 "Pickup point: "
                 + (
@@ -188,7 +190,7 @@ def send_order_ready(order: Order) -> bool:
                 lines.append(f"Address: {order.pickup_point_address}")
             if order.pickup_point_hours:
                 lines.append(f"Hours: {order.pickup_point_hours}")
-            lines.append(f"Collection code: {order.collection_code}")
+            lines.append(f"Collection code: {format_short_code(order.short_code) if order.short_code else order.collection_code}")
         else:
             if order.delivery_area_name:
                 lines.append(f"Delivery area: {order.delivery_area_name}")

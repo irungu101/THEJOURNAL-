@@ -258,6 +258,7 @@ class PublicEventDetailSerializer(PublicEventSerializer):
 
 class IssuedTicketSerializer(serializers.ModelSerializer):
     qr_url = serializers.SerializerMethodField()
+    short_code_display = serializers.SerializerMethodField()
 
     class Meta:
         model = IssuedTicket
@@ -265,6 +266,8 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
             "id",
             "ticket_index",
             "code",
+            "short_code",
+            "short_code_display",
             "holder_name",
             "checked_in_at",
             "qr_url",
@@ -273,6 +276,11 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
 
     def get_qr_url(self, obj):
         return f"/api/v1/verify/{obj.code}/qr/"
+
+    def get_short_code_display(self, obj):
+        from apps.core.codes import format_short_code
+
+        return format_short_code(obj.short_code) if obj.short_code else obj.code
 
 
 class PublicEventTicketOrderSerializer(serializers.ModelSerializer):

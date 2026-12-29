@@ -49,7 +49,7 @@ from .finance_views import (
     StudioFinancialSummaryView,
 )
 from apps.core.settings_views import StudioSiteSettingsView
-from apps.core.verification_views import StudioVerifyView
+from apps.core.verification_views import RepairCodesView, StudioVerifyView
 from apps.core.storage_views import StudioImageUploadView
 from apps.memberships.studio_views import (
     StudioPaymentExportView,
@@ -70,6 +70,7 @@ urlpatterns = [
     path("settings/", StudioSiteSettingsView.as_view(), name="settings"),
     path("uploads/image/", StudioImageUploadView.as_view(), name="image-upload"),
     path("payments/", StudioPaymentListView.as_view(), name="payment-list"),
+    path("payments/repair-codes/", RepairCodesView.as_view(), name="repair-codes"),
     path("payments/export/", StudioPaymentExportView.as_view(), name="payment-export"),
     path(
         "payments/reconcile-all/",

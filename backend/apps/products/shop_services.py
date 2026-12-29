@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
+from apps.core.codes import format_short_code, generate_short_code
 from apps.core.email import run_email_safely
 from apps.memberships.models import PaymentTransaction
 from apps.memberships.paystack import PaystackError, amount_to_paystack_subunits
@@ -380,6 +381,7 @@ def checkout_cart(reader, raw_items, customer, fulfilment_method=Order.Fulfilmen
         currency="KES",
         payment_reference=reference,
         collection_code=generate_collection_code(),
+        short_code=generate_short_code(Order),
         reservation_expires_at=now + timedelta(minutes=RESERVATION_MINUTES),
     )
     OrderItem.objects.bulk_create(
@@ -514,7 +516,7 @@ def send_order_receipt(order: Order) -> bool:
             f"Thank you for your order from The Journal.",
             "",
             f"Order number: {order.order_number}",
-            f"Collection code: {order.collection_code}",
+            f"Collection code: {format_short_code(order.short_code) if order.short_code else order.collection_code}",
             "",
         ]
         for item in order.items.all():
@@ -748,6 +750,8 @@ def collect_order_by_code(raw_code):
         .first()
     )
     if order is None:
+        order = Order.objects.select_for_update().filter(short_code=code).first()
+    if order is None:
         order = (
             Order.objects.select_for_update()
             .filter(order_number__iexact=code)
@@ -866,6 +870,8 @@ def find_order_by_code(raw_code):
     if not code:
         raise OrderCollectionError("Enter the collection code or order number.")
     order = Order.objects.prefetch_related("items").filter(collection_code=code).first()
+    if order is None:
+        order = Order.objects.prefetch_related("items").filter(short_code=code).first()
     if order is None:
         order = Order.objects.prefetch_related("items").filter(order_number__iexact=code).first()
     if order is None:

@@ -17,7 +17,7 @@ import {
   Select,
   Textarea,
 } from '../components/ui/StudioForm'
-import { ApiError } from '../features/auth/apiClient'
+import { ApiError, postJson } from '../features/auth/apiClient'
 import {
   useReconcileAllStudioPayments,
   useResolveStudioPayment,
@@ -161,6 +161,7 @@ function StudioTransactionsPage() {
   const resolve = useResolveStudioPayment()
   const reconcileAll = useReconcileAllStudioPayments()
   const [reconcilingAll, setReconcilingAll] = useState(false)
+  const [repairingCodes, setRepairingCodes] = useState(false)
   const result = transactionsQuery.data
   const totalPages = Math.max(1, Math.ceil((result?.count ?? 0) / pageSize))
 
@@ -179,6 +180,23 @@ function StudioTransactionsPage() {
     setDateTo('')
     setPage(1)
     setNotice('')
+  }
+
+  async function repairCodes() {
+    setNotice('')
+    setRepairingCodes(true)
+    try {
+      const data = await postJson<{ detail: string }>('/studio/payments/repair-codes/', {})
+      setNotice(data.detail || 'Codes repaired.')
+    } catch (caught) {
+      setNotice(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Codes could not be repaired right now.',
+      )
+    } finally {
+      setRepairingCodes(false)
+    }
   }
 
   async function reconcileAllPending() {
@@ -270,6 +288,15 @@ function StudioTransactionsPage() {
             >
               <Download aria-hidden="true" size={15} /> Export CSV
             </a>
+            <button
+              className="studio-membership-secondary"
+              disabled={repairingCodes}
+              onClick={() => void repairCodes()}
+              type="button"
+            >
+              <ShieldCheck aria-hidden="true" size={15} />
+              {repairingCodes ? 'Repairing…' : 'Repair codes'}
+            </button>
           </div>
         </header>
 

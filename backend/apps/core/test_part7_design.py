@@ -56,7 +56,8 @@ class Part7DesignTests(TestCase):
             slug="future-talk-7",
             delivery_mode=Event.DeliveryMode.IN_PERSON,
             venue="Nairobi Hall",
-            start_at=now + timedelta(days=3),
+            start_at=now + timedelta(hours=3),
+            end_at=now + timedelta(hours=5),
             status=Event.Status.PUBLISHED,
             published_at=now,
         )
@@ -359,9 +360,9 @@ class Part7DesignTests(TestCase):
         response = self.client.get(
             f"/api/v1/verify/{self.ticket.code}/"
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 409)
         data = response.json()
-        self.assertEqual(data["status"], "used")
+        self.assertEqual(data["reason"], "already_used")
         self.assertIn("Already used at", data["message"])
         self.assertTrue(data["used_at_label"])
         raw = response.content.decode("utf-8")

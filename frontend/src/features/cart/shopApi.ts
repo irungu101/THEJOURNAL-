@@ -111,6 +111,8 @@ export interface ShopOrder {
   currency: string
   payment_reference: string | null
   collection_code: string
+  short_code?: string | null
+  short_code_display?: string
   collection_qr_url?: string
   status_note: string
   owner_note: string

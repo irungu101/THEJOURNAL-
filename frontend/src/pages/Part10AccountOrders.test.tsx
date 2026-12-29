@@ -235,7 +235,10 @@ describe('Part 10 Orders and tickets screen', () => {
     expect(within(passDialog).getByAltText(/QR code for code PICK-123/)).toBeInTheDocument()
     fireEvent.click(within(passDialog).getByRole('button', { name: 'Close' }))
 
-    const receiptLinks = screen.getAllByRole('link', { name: 'Receipt' })
+    for (const button of screen.getAllByRole('button', { name: /Download/i })) {
+      fireEvent.click(button)
+    }
+    const receiptLinks = screen.getAllByRole('menuitem', { name: 'Receipt (PDF)' })
     expect(receiptLinks.some((link) => link.getAttribute('href') === '/api/v1/receipts/PAY-ORDER-1/pdf/')).toBe(true)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Tickets' }))
@@ -255,8 +258,11 @@ describe('Part 10 Orders and tickets screen', () => {
     expect(within(receiptsPanel).getByText('MEM-membership-payment')).toBeInTheDocument()
     expect(within(receiptsPanel).getByText('PAY-ORDER-1')).toBeInTheDocument()
     expect(within(receiptsPanel).getByText('PAY-TICKET-1')).toBeInTheDocument()
+    for (const button of within(receiptsPanel).getAllByRole('button', { name: /Download/i })) {
+      fireEvent.click(button)
+    }
     expect(
-      within(receiptsPanel).getAllByRole('link', { name: 'Receipt' }).length,
+      within(receiptsPanel).getAllByRole('menuitem', { name: 'Receipt (PDF)' }).length,
     ).toBeGreaterThanOrEqual(3)
   })
 

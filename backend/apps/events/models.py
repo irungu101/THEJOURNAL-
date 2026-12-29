@@ -476,6 +476,9 @@ class IssuedTicket(models.Model):
     )
     ticket_index = models.PositiveIntegerField()
     code = models.CharField(max_length=64, unique=True)
+    short_code = models.CharField(
+        max_length=12, unique=True, null=True, blank=True
+    )
     holder_name = models.CharField(max_length=150)
     created_at = models.DateTimeField(auto_now_add=True)
     checked_in_at = models.DateTimeField(null=True, blank=True)

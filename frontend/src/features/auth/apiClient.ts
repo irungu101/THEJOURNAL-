@@ -11,6 +11,8 @@ export class ApiError extends Error {
   readonly fieldErrors: Record<string, string>
   readonly stepUpRequired: boolean
   readonly retryAfterMs?: number
+  readonly code: string
+  readonly data: Record<string, unknown>
 
   constructor(
     message: string,
@@ -18,6 +20,8 @@ export class ApiError extends Error {
     fieldErrors: Record<string, string> = {},
     stepUpRequired = false,
     retryAfterMs?: number,
+    code = '',
+    data: Record<string, unknown> = {},
   ) {
     super(message)
     this.name = 'ApiError'
@@ -25,17 +29,25 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors
     this.stepUpRequired = stepUpRequired
     this.retryAfterMs = retryAfterMs
+    this.code = code
+    this.data = data
   }
 }
 
 function getErrorDetails(
   payload: unknown,
-): { message: string; fieldErrors: Record<string, string>; stepUpRequired: boolean } {
+): {
+  message: string
+  fieldErrors: Record<string, string>
+  stepUpRequired: boolean
+  code: string
+} {
   if (!payload || typeof payload !== 'object') {
     return {
       message: 'The request could not be completed.',
       fieldErrors: {},
       stepUpRequired: false,
+      code: '',
     }
   }
 
@@ -59,6 +71,7 @@ function getErrorDetails(
           : 'Please correct the highlighted fields and try again.',
     fieldErrors,
     stepUpRequired: body.step_up_required === true,
+    code: typeof body.code === 'string' ? body.code : '',
   }
 }
 
@@ -228,6 +241,8 @@ async function performRequest<T>(
       details.fieldErrors,
       details.stepUpRequired,
       retryAfterMs,
+      details.code,
+      payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {},
     )
   }
 
