@@ -2,6 +2,11 @@ from django.urls import path
 
 from apps.accounts.step_up import OwnerStepUpView
 
+from .account_views import (
+    StudioAccountDetailView,
+    StudioAccountExtendPassView,
+    StudioAccountListView,
+)
 from .views import (
     StudioAccountActionsLogView,
     StudioCommunityCommentListView,
@@ -174,6 +179,13 @@ urlpatterns = [
         name="newsletter-subscriber-export",
     ),
     path("verify/", StudioVerifyView.as_view(), name="verify"),
+    path("accounts/", StudioAccountListView.as_view(), name="account-list"),
+    path("accounts/<int:pk>/", StudioAccountDetailView.as_view(), name="account-detail"),
+    path(
+        "accounts/<int:pk>/extend-pass/",
+        StudioAccountExtendPassView.as_view(),
+        name="account-extend-pass",
+    ),
     path("readers/", StudioReaderListView.as_view(), name="reader-list"),
     path("readers/<int:pk>/", StudioReaderDetailView.as_view(), name="reader-detail"),
     path(

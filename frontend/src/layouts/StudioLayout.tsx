@@ -41,6 +41,7 @@ interface StudioNavigationItem {
   path: string
   icon: LucideIcon
   badge?: StudioBadgeKey
+  ownerOnly?: boolean
 }
 
 interface StudioNavigationGroup {
@@ -101,7 +102,7 @@ const navigationGroups: StudioNavigationGroup[] = [
   {
     label: 'People',
     items: [
-      { label: 'Readers', path: '/studio/readers', icon: Users },
+      { label: 'Accounts', path: '/studio/readers', icon: Users, ownerOnly: true },
       { label: 'Memberships', path: '/studio/memberships', icon: Gift },
       { label: 'Rewards', path: '/studio/rewards', icon: Gift },
     ],
@@ -123,10 +124,6 @@ const navigationGroups: StudioNavigationGroup[] = [
   },
 ]
 
-const navigation = navigationGroups.flatMap((group) => group.items)
-const mobileNavigation = navigation.filter(
-  (item, index, all) => all.findIndex((other) => other.path.split('?')[0] === item.path.split('?')[0]) === index,
-)
 
 function groupId(label: string) {
   return `studio-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
@@ -135,9 +132,21 @@ function groupId(label: string) {
 function StudioLayout() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
+  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
   const location = useLocation()
   const current = `${location.pathname}${location.search}`
-  const activeStudioItem = [...navigation]
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.ownerOnly || isOwner),
+    }))
+    .filter((group) => group.items.length > 0)
+  const visibleNavigation = visibleNavigationGroups.flatMap((group) => group.items)
+  const visibleMobileNavigation = visibleNavigation.filter(
+    (item, index, all) =>
+      all.findIndex((other) => other.path.split('?')[0] === item.path.split('?')[0]) === index,
+  )
+  const activeStudioItem = [...visibleNavigation]
     .sort((a, b) => b.path.length - a.path.length)
     .find((item) => {
       const [itemPath] = item.path.split('?')
@@ -159,8 +168,6 @@ function StudioLayout() {
   const canManageCommunity = Boolean(
     user && (user.isPublicationManager || user.isPlatformOwner || user.isPrimaryOwner),
   )
-  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
-
   // Use the Studio banner image as the backdrop of the whole Studio area.
   useEffect(() => {
     let active = true
@@ -245,7 +252,7 @@ function StudioLayout() {
     const container = stripRef.current
     if (!container) return
     let activePath = '/studio'
-    for (const item of mobileNavigation) {
+    for (const item of visibleMobileNavigation) {
       if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
         if (activePath === '/studio' || item.path !== '/studio') activePath = item.path
       }
@@ -335,7 +342,7 @@ function StudioLayout() {
         </Link>
 
         <nav aria-label="Studio sections" className="studio-navigation">
-          {navigationGroups.map((group) => {
+          {visibleNavigationGroups.map((group) => {
             const collapsed = Boolean(collapsedGroups[group.label])
             const itemsId = groupId(group.label)
             return (
@@ -424,7 +431,7 @@ function StudioLayout() {
 
       <div className="studio-main-column">
         <nav aria-label="Studio tabs" className="studio-tab-strip" ref={stripRef}>
-          {mobileNavigation.map(({ label, path }) => (
+          {visibleMobileNavigation.map(({ label, path }) => (
             <NavLink
               className={({ isActive }) =>
                 `studio-tab${isActive ? ' is-active' : ''}`

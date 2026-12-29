@@ -824,21 +824,53 @@ class StudioAccountActionsLogView(ListAPIView):
     serializer_class = None
 
     def list(self, request, *args, **kwargs):
+        from datetime import date, datetime, time as dt_time
+        from datetime import timezone as dt_timezone
+
         from apps.accounts.models import AccountModerationAuditLog
 
         rows = AccountModerationAuditLog.objects.select_related(
             "actor", "target"
         ).order_by("-created_at", "-id")
         action = str(request.query_params.get("action", "")).strip().upper()
-        if action and action in AccountModerationAuditLog.Action.values:
+        if action:
+            if action not in AccountModerationAuditLog.Action.values:
+                raise serializers.ValidationError(
+                    {"action": "Choose a valid action."}
+                )
             rows = rows.filter(action=action)
-        search = clean_search(request)
+        search = clean_search(request, strip_at=True)
         if search:
             rows = rows.filter(
                 Q(target_email__icontains=search)
+                | Q(target__username__icontains=search)
                 | Q(reason__icontains=search)
                 | Q(actor__email__icontains=search)
+                | Q(actor__username__icontains=search)
             )
+
+        def _parse_day(param):
+            raw = str(request.query_params.get(param, "")).strip()
+            if not raw:
+                return None
+            try:
+                parsed = date.fromisoformat(raw)
+            except ValueError:
+                raise serializers.ValidationError(
+                    {param: "Use a date like 2026-12-29."}
+                )
+            return datetime.combine(parsed, dt_time.min, tzinfo=dt_timezone.utc)
+
+        date_from = _parse_day("date_from")
+        date_to = _parse_day("date_to")
+        if date_from and date_to and date_to < date_from:
+            raise serializers.ValidationError(
+                {"date_to": "The end date must be on or after the start date."}
+            )
+        if date_from:
+            rows = rows.filter(created_at__gte=date_from)
+        if date_to:
+            rows = rows.filter(created_at__lt=date_to + timedelta(days=1))
         page = self.paginate_queryset(rows)
         items = page if page is not None else list(rows)
         data = [
@@ -847,7 +879,9 @@ class StudioAccountActionsLogView(ListAPIView):
                 "action": row.action,
                 "action_label": row.get_action_display(),
                 "actor_email": row.actor.email if row.actor_id else "",
+                "actor_username": row.actor.username if row.actor_id else "",
                 "target_email": row.target_email,
+                "target_username": row.target.username if row.target_id else "",
                 "target_id": row.target_id,
                 "reason": row.reason,
                 "created_at": row.created_at,

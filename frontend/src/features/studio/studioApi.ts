@@ -1,5 +1,10 @@
 import { getJson, patchJson, postJson } from '../auth/apiClient'
 import type {
+  StudioAccount,
+  StudioAccountAuditEntry,
+  StudioAccountDetail,
+  StudioAccountFilter,
+  StudioAccountSort,
   StudioCommunityActivity,
   StudioCommunityComment,
   StudioCommentStatus,
@@ -28,6 +33,60 @@ interface ReaderResponse {
   account_type?: 'Reader' | 'Member'
   pass_expires_at?: string | null
   articles_bought?: number
+}
+
+interface AccountRowResponse {
+  id: number
+  username: string
+  display_name: string
+  email: string
+  role: string
+  is_staff_account: boolean
+  is_self: boolean
+  is_active: boolean
+  is_banned: boolean
+  banned_at: string | null
+  banned_reason: string
+  account_type: 'Reader' | 'Member'
+  pass_expires_at: string | null
+  articles_bought: number
+  created_at: string
+  last_login: string | null
+}
+
+interface AccountAuditResponse {
+  id: number
+  action: string
+  action_label: string
+  actor_email: string
+  actor_username?: string
+  target_email: string
+  target_username?: string
+  target_id: number | null
+  reason: string
+  created_at: string
+}
+
+interface AccountDetailResponse {
+  profile: AccountRowResponse & { owner_note: string; is_owner_account: boolean }
+  pass: null | {
+    id: number
+    plan_name: string
+    status: string
+    is_active: boolean
+    started_at: string | null
+    expires_at: string | null
+    is_complimentary: boolean
+    price_paid: string | null
+  }
+  stats: {
+    articles_bought: number
+    total_spent: string
+    currency: string
+    orders: number
+    tickets: number
+  }
+  recent_audit: AccountAuditResponse[]
 }
 
 interface PageResponse<T> {
@@ -209,6 +268,72 @@ function mapReader(reader: ReaderResponse): StudioReader {
     accountType: reader.account_type ?? 'Reader',
     passExpiresAt: reader.pass_expires_at ?? null,
     articlesBought: reader.articles_bought ?? 0,
+  }
+}
+
+function mapAccount(row: AccountRowResponse): StudioAccount {
+  return {
+    id: row.id,
+    username: row.username ?? '',
+    displayName: row.display_name ?? '',
+    email: row.email,
+    role: row.role,
+    isStaffAccount: Boolean(row.is_staff_account),
+    isSelf: Boolean(row.is_self),
+    isActive: Boolean(row.is_active),
+    isBanned: Boolean(row.is_banned),
+    bannedAt: row.banned_at ?? null,
+    bannedReason: row.banned_reason ?? '',
+    accountType: row.account_type ?? 'Reader',
+    passExpiresAt: row.pass_expires_at ?? null,
+    articlesBought: row.articles_bought ?? 0,
+    createdAt: row.created_at,
+    lastLogin: row.last_login ?? null,
+  }
+}
+
+function mapAccountAudit(row: AccountAuditResponse): StudioAccountAuditEntry {
+  return {
+    id: row.id,
+    action: row.action,
+    actionLabel: row.action_label,
+    actorEmail: row.actor_email ?? '',
+    actorUsername: row.actor_username ?? '',
+    targetEmail: row.target_email ?? '',
+    targetUsername: row.target_username ?? '',
+    targetId: row.target_id ?? null,
+    reason: row.reason ?? '',
+    createdAt: row.created_at,
+  }
+}
+
+function mapAccountDetail(data: AccountDetailResponse): StudioAccountDetail {
+  return {
+    profile: {
+      ...mapAccount(data.profile),
+      ownerNote: data.profile.owner_note ?? '',
+      isOwnerAccount: Boolean(data.profile.is_owner_account),
+    },
+    pass: data.pass
+      ? {
+          id: data.pass.id,
+          planName: data.pass.plan_name ?? '',
+          status: data.pass.status,
+          isActive: Boolean(data.pass.is_active),
+          startedAt: data.pass.started_at ?? null,
+          expiresAt: data.pass.expires_at ?? null,
+          isComplimentary: Boolean(data.pass.is_complimentary),
+          pricePaid: data.pass.price_paid ?? null,
+        }
+      : null,
+    stats: {
+      articlesBought: data.stats.articles_bought ?? 0,
+      totalSpent: data.stats.total_spent ?? '0.00',
+      currency: data.stats.currency ?? 'KES',
+      orders: data.stats.orders ?? 0,
+      tickets: data.stats.tickets ?? 0,
+    },
+    recentAudit: (data.recent_audit ?? []).map(mapAccountAudit),
   }
 }
 
@@ -561,48 +686,71 @@ export const studioApi = {
     })
   },
 
+  async getAccounts(
+    filters: {
+      search?: string
+      filter?: StudioAccountFilter
+      sort?: StudioAccountSort
+      page?: number
+      pageSize?: number
+    } = {},
+  ): Promise<StudioPage<StudioAccount>> {
+    const response = await getJson<PageResponse<AccountRowResponse>>(
+      `/studio/accounts/${buildQuery({
+        search: filters.search,
+        filter: filters.filter && filters.filter !== 'all' ? filters.filter : undefined,
+        sort: filters.sort,
+        page: filters.page,
+        page_size: filters.pageSize,
+      })}`,
+    )
+    return mapPage(response, mapAccount)
+  },
+
+  async getAccount(id: number): Promise<StudioAccountDetail> {
+    const data = await getJson<AccountDetailResponse>(`/studio/accounts/${id}/`)
+    return mapAccountDetail(data)
+  },
+
+  async updateAccountNote(id: number, ownerNote: string): Promise<StudioAccountDetail> {
+    const data = await patchJson<AccountDetailResponse>(
+      `/studio/accounts/${id}/`,
+      { owner_note: ownerNote },
+    )
+    return mapAccountDetail(data)
+  },
+
+  async extendAccountPass(
+    id: number,
+    days: number,
+  ): Promise<{ detail: string; period_end?: string }> {
+    return postJson(`/studio/accounts/${id}/extend-pass/`, { days })
+  },
+
   async getAccountActionsLog(
-    filters: { action?: string; search?: string; page?: number } = {},
-  ): Promise<StudioPage<{
-    id: number
-    action: string
-    actionLabel: string
-    actorEmail: string
-    targetEmail: string
-    targetId: number | null
-    reason: string
-    createdAt: string
-  }>> {
+    filters: {
+      action?: string
+      search?: string
+      dateFrom?: string
+      dateTo?: string
+      page?: number
+    } = {},
+  ): Promise<StudioPage<StudioAccountAuditEntry>> {
     const response = await getJson<{
       count: number
       next: string | null
       previous: string | null
-      results: Array<{
-        id: number
-        action: string
-        action_label: string
-        actor_email: string
-        target_email: string
-        target_id: number | null
-        reason: string
-        created_at: string
-      }>
-    }>(`/studio/account-actions/${buildQuery(filters)}`)
-    return {
-      count: response.count,
-      next: response.next,
-      previous: response.previous,
-      results: response.results.map((row) => ({
-        id: row.id,
-        action: row.action,
-        actionLabel: row.action_label,
-        actorEmail: row.actor_email,
-        targetEmail: row.target_email,
-        targetId: row.target_id,
-        reason: row.reason,
-        createdAt: row.created_at,
-      })),
-    }
+      results: AccountAuditResponse[]
+    }>(
+      `/studio/account-actions/${buildQuery({
+        action: filters.action,
+        search: filters.search,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
+        page: filters.page,
+      })}`,
+    )
+    return mapPage(response, mapAccountAudit)
   },
 
   async getCommunityComments(

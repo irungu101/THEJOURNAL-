@@ -16,6 +16,63 @@ export interface StudioReader {
   articlesBought: number
 }
 
+export type StudioAccountFilter = 'all' | 'members' | 'not_members' | 'suspended' | 'staff'
+export type StudioAccountSort = 'newest' | 'name' | 'pass_expiry'
+
+export interface StudioAccount {
+  id: number
+  username: string
+  displayName: string
+  email: string
+  role: string
+  isStaffAccount: boolean
+  isSelf: boolean
+  isActive: boolean
+  isBanned: boolean
+  bannedAt: string | null
+  bannedReason: string
+  accountType: 'Reader' | 'Member'
+  passExpiresAt: string | null
+  articlesBought: number
+  createdAt: string
+  lastLogin: string | null
+}
+
+export interface StudioAccountAuditEntry {
+  id: number
+  action: string
+  actionLabel: string
+  actorEmail: string
+  actorUsername: string
+  targetEmail: string
+  targetUsername: string
+  targetId: number | null
+  reason: string
+  createdAt: string
+}
+
+export interface StudioAccountDetail {
+  profile: StudioAccount & { ownerNote: string; isOwnerAccount: boolean }
+  pass: {
+    id: number
+    planName: string
+    status: string
+    isActive: boolean
+    startedAt: string | null
+    expiresAt: string | null
+    isComplimentary: boolean
+    pricePaid: string | null
+  } | null
+  stats: {
+    articlesBought: number
+    totalSpent: string
+    currency: string
+    orders: number
+    tickets: number
+  }
+  recentAudit: StudioAccountAuditEntry[]
+}
+
 export interface StudioReaderFilters {
   search?: string
   status?: StudioReaderStatus

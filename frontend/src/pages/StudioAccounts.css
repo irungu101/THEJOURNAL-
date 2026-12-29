@@ -1,0 +1,469 @@
+.studio-account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.studio-account-tabs button {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.studio-account-tabs button.is-active {
+  border-color: var(--color-accent-text);
+  color: var(--color-heading);
+  font-weight: 700;
+}
+
+.studio-account-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.studio-account-search-row .studio-form-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.studio-account-search-row .studio-form-control {
+  min-height: 44px;
+  width: 100%;
+}
+
+.studio-account-search-row .studio-search-button {
+  min-width: 96px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.studio-account-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.6rem;
+  background: var(--color-surface-soft);
+  color: var(--color-ink-soft);
+  font-size: 0.8rem;
+}
+
+.studio-account-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-account-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  background: var(--color-surface);
+}
+
+.studio-account-row input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-purple);
+}
+
+.studio-account-avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.studio-account-open {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.studio-account-open strong {
+  color: var(--color-heading);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-account-open small {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-account-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+}
+
+.studio-account-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  color: var(--color-ink-soft);
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.studio-account-chip.is-member {
+  border-color: var(--color-accent-text);
+  color: var(--color-heading);
+}
+
+.studio-account-chip.is-suspended {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.studio-account-chip.is-staff {
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+}
+
+.studio-account-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+}
+
+.studio-account-manage {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.studio-account-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(20, 12, 32, 0.45);
+}
+
+.studio-account-panel {
+  display: grid;
+  width: min(500px, 100vw);
+  height: 100%;
+  align-content: start;
+  gap: 1rem;
+  overflow-y: auto;
+  padding: 1.1rem;
+  border-left: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.studio-account-panel h2,
+.studio-account-panel h3 {
+  margin: 0;
+  color: var(--color-heading);
+}
+
+.studio-account-panel h2 {
+  font-size: 1.05rem;
+}
+
+.studio-account-panel h3 {
+  font-size: 0.85rem;
+}
+
+.studio-account-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.studio-account-panel-close {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  cursor: pointer;
+}
+
+.studio-account-panel-section {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.studio-account-panel-section p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.studio-account-facts {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.studio-account-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.studio-account-facts dt {
+  color: var(--color-muted);
+}
+
+.studio-account-facts dd {
+  margin: 0;
+  color: var(--color-ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.studio-account-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.studio-account-stat {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.55rem;
+  background: var(--color-surface-soft);
+}
+
+.studio-account-stat span {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+}
+
+.studio-account-stat strong {
+  color: var(--color-heading);
+  font-size: 0.86rem;
+}
+
+.studio-account-action-group {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.studio-account-action-group h4 {
+  margin: 0.3rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.studio-account-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.studio-account-action-row .studio-form-button,
+.studio-account-action-row a {
+  min-height: 44px;
+}
+
+.studio-account-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.studio-account-inline-form .studio-form-field {
+  flex: 1 1 110px;
+}
+
+.studio-account-inline-form .studio-form-control {
+  min-height: 44px;
+}
+
+.studio-account-audit-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-soft);
+  font-size: 0.74rem;
+}
+
+.studio-account-audit-list li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface-soft);
+}
+
+.studio-account-audit-list small {
+  color: var(--color-muted);
+}
+
+.studio-accounts-log-table-wrap {
+  overflow-x: auto;
+}
+
+.studio-accounts-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  font-size: 0.78rem;
+}
+
+.studio-accounts-log-table th,
+.studio-accounts-log-table td {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.studio-accounts-log-table th {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .studio-accounts-log-table-wrap {
+    overflow-x: visible;
+  }
+
+  .studio-accounts-log-table,
+  .studio-accounts-log-table tbody,
+  .studio-accounts-log-table tr,
+  .studio-accounts-log-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .studio-accounts-log-table thead {
+    display: none;
+  }
+
+  .studio-accounts-log-table tr {
+    margin-bottom: 0.55rem;
+    padding: 0.35rem 0.2rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.65rem;
+    background: var(--color-surface);
+  }
+
+  .studio-accounts-log-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border: 0;
+  }
+
+  .studio-accounts-log-table td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--color-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-account-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .studio-account-avatar {
+    display: none;
+  }
+
+  .studio-account-manage {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .studio-account-panel-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .studio-account-panel {
+    width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+    border-radius: 16px 16px 0 0;
+  }
+}

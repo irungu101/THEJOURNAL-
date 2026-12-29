@@ -1,35 +1,79 @@
-import { ArrowLeft, ArrowRight, Gift, MoreHorizontal, Search, ShieldAlert } from 'lucide-react'
-import { useContext, useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CreditCard,
+  Gift,
+  X,
+} from 'lucide-react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ApiError, getJson } from '../features/auth/apiClient'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ApiError } from '../features/auth/apiClient'
 import { AuthContext } from '../features/auth/auth-context'
-import { useCreatorPlans } from '../features/memberships/membershipQueries'
 import { studioApi } from '../features/studio/studioApi'
-import {
-  formatMembershipAmount,
-  formatMembershipDate,
-  membershipStatusLabel,
-} from '../features/memberships/membershipUtils'
-import {
-  useStudioReaders,
-  useStudioReader,
-  useStudioReaderMemberships,
-  useStudioReaderPurchases,
-  useStudioReaderTransactions,
-  useStudioReaderEntitlements,
-} from '../features/studio/studioQueries'
-import type { StudioReader, StudioReaderStatus } from '../features/studio/studioTypes'
+import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
+import type {
+  StudioAccount,
+  StudioAccountAuditEntry,
+  StudioAccountDetail,
+  StudioAccountFilter,
+  StudioAccountSort,
+} from '../features/studio/studioTypes'
 import './StudioReaders.css'
+import './StudioAccounts.css'
 
-const pageSize = 20
+export { StudioReaderDetailPage, StudioReaderDetailRoute } from './StudioReaderDetailPage'
+
+const PAGE_SIZE = 25
 const SUSPENSION_MESSAGE =
   'This account has been suspended. Contact us if you think this is a mistake.'
+
+const LOG_ACTIONS: Array<[string, string]> = [
+  ['', 'All actions'],
+  ['REVOKE_MEMBERSHIP', 'Membership revoked'],
+  ['BAN_ACCOUNT', 'Account suspended'],
+  ['UNBAN_ACCOUNT', 'Account restored'],
+  ['ENABLE_2FA', 'Two-factor enabled'],
+  ['DISABLE_2FA', 'Two-factor disabled'],
+  ['FAILED_2FA', 'Two-factor failed'],
+  ['RECOVERY_CODE_USED', 'Recovery code used'],
+]
+
+type ModerationKind = 'revoke' | 'ban' | 'unban'
 
 function errorText(error: unknown) {
   return error instanceof ApiError
     ? error.message
-    : 'Reader information is temporarily unavailable.'
+    : 'Account information is temporarily unavailable.'
+}
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-KE', {
+    dateStyle: 'medium',
+    timeZone: 'Africa/Nairobi',
+  }).format(date)
+}
+
+function formatDateTime(value: string | null | undefined) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-KE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Nairobi',
+  }).format(date)
+}
+
+function initials(account: { displayName: string; username: string; email: string }) {
+  const source = (account.displayName || account.username || account.email || '?').trim()
+  const parts = source.split(/[\s._-]+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
 function Pagination({
@@ -41,41 +85,46 @@ function Pagination({
   page: number
   onChange: (page: number) => void
 }) {
-  const pages = Math.max(1, Math.ceil(count / pageSize))
+  const pages = Math.max(1, Math.ceil(count / PAGE_SIZE))
   if (pages <= 1) return null
-
   return (
-    <nav aria-label="Reader pages" className="studio-reader-pagination">
-      <button
-        disabled={page <= 1}
-        onClick={() => onChange(page - 1)}
-        type="button"
-      >
+    <nav aria-label="Account pages" className="studio-reader-pagination">
+      <button disabled={page <= 1} onClick={() => onChange(page - 1)} type="button">
         <ArrowLeft aria-hidden="true" size={14} /> Previous
       </button>
-      <span>Page {page} of {pages}</span>
-      <button
-        disabled={page >= pages}
-        onClick={() => onChange(page + 1)}
-        type="button"
-      >
+      <span>
+        Page {page} of {pages}
+      </span>
+      <button disabled={page >= pages} onClick={() => onChange(page + 1)} type="button">
         Next <ArrowRight aria-hidden="true" size={14} />
       </button>
     </nav>
   )
 }
 
-function ReaderIdentity({ reader }: { reader: StudioReader }) {
+function LogPagination({
+  count,
+  page,
+  onChange,
+}: {
+  count: number
+  page: number
+  onChange: (page: number) => void
+}) {
+  const pages = Math.max(1, Math.ceil(count / 20))
+  if (pages <= 1) return null
   return (
-    <span className="studio-reader-identity">
-      <strong>
-        {reader.displayName || 'Reader'}
-        {reader.isBanned && (
-          <span className="studio-reader-banned-badge">Suspended</span>
-        )}
-      </strong>
-      <small>{reader.email}</small>
-    </span>
+    <nav aria-label="Log pages" className="studio-reader-pagination">
+      <button disabled={page <= 1} onClick={() => onChange(page - 1)} type="button">
+        <ArrowLeft aria-hidden="true" size={14} /> Previous
+      </button>
+      <span>
+        Page {page} of {pages}
+      </span>
+      <button disabled={page >= pages} onClick={() => onChange(page + 1)} type="button">
+        Next <ArrowRight aria-hidden="true" size={14} />
+      </button>
+    </nav>
   )
 }
 
@@ -83,566 +132,215 @@ function StudioReadersPage() {
   const auth = useContext(AuthContext)
   const user = auth?.user
   const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: 'accounts' | 'log' = searchParams.get('tab') === 'log' ? 'log' : 'accounts'
+
+  if (!isOwner) {
+    return (
+      <section aria-labelledby="studio-page-title" className="studio-section-page studio-readers-page">
+        <header className="studio-page-heading">
+          <span className="studio-eyebrow">Owner tools</span>
+          <h1 id="studio-page-title">Accounts</h1>
+          <p>Only the owner can manage accounts. Ask the owner for help.</p>
+        </header>
+      </section>
+    )
+  }
+
+  function changeTab(next: 'accounts' | 'log') {
+    const params = new URLSearchParams(searchParams)
+    if (next === 'log') params.set('tab', 'log')
+    else params.delete('tab')
+    setSearchParams(params, { replace: true })
+  }
+
+  return <AccountsManager onChangeTab={changeTab} tab={tab} />
+}
+
+function AccountsManager({
+  tab,
+  onChangeTab,
+}: {
+  tab: 'accounts' | 'log'
+  onChangeTab: (next: 'accounts' | 'log') => void
+}) {
+  const navigate = useNavigate()
+
+  // All accounts list
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<StudioReaderStatus>('')
-  const [type, setType] = useState<'' | 'reader' | 'member'>('')
+  const [filter, setFilter] = useState<StudioAccountFilter>('all')
+  const [sort, setSort] = useState<StudioAccountSort>('newest')
   const [page, setPage] = useState(1)
-  const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
-  const [listAction, setListAction] = useState<{
-    reader: StudioReader
-    kind: 'revoke' | 'ban' | 'unban'
-  } | null>(null)
-  const [listReason, setListReason] = useState('')
-  const [listPassword, setListPassword] = useState('')
+  const [accounts, setAccounts] = useState<StudioAccount[]>([])
+  const [accountCount, setAccountCount] = useState(0)
+  const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState('')
-  const [listNotice, setListNotice] = useState('')
-  const [listBusy, setListBusy] = useState(false)
-  const listDialogRef = useRef<HTMLDivElement>(null)
-  const listReasonRef = useRef<HTMLTextAreaElement>(null)
-  const listPasswordRef = useRef<HTMLInputElement>(null)
-  const readersQuery = useStudioReaders({
-    search,
-    status,
-    type: type || undefined,
-    page,
-    pageSize,
-  })
+  const [selected, setSelected] = useState<Set<number>>(new Set())
 
-  useEffect(() => {
-    if (menuOpenId === null) return
-    function closeOnOutside(event: Event) {
-      const target = event.target as HTMLElement | null
-      if (!target?.closest?.('.studio-reader-row-menu')) setMenuOpenId(null)
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuOpenId(null)
-    }
-    window.addEventListener('pointerdown', closeOnOutside)
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      window.removeEventListener('pointerdown', closeOnOutside)
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [menuOpenId])
-
-  useEffect(() => {
-    if (!listAction) return
-    const previousFocus = document.activeElement as HTMLElement | null
-    listReasonRef.current?.focus()
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setListAction(null)
-        return
-      }
-      if (event.key !== 'Tab') return
-      const dialog = listDialogRef.current
-      if (!dialog) return
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]',
-        ),
-      ).filter((element) => element.offsetParent !== null)
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      previousFocus?.focus?.()
-    }
-  }, [listAction])
-
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearch(searchInput.trim())
-    setPage(1)
-  }
-
-  function changeStatus(value: StudioReaderStatus) {
-    setStatus(value)
-    setPage(1)
-  }
-
-  function applyQuickFilter(kind: 'all' | 'members' | 'not-members' | 'suspended') {
-    if (kind === 'all') {
-      setStatus('')
-      setType('')
-    } else if (kind === 'members') {
-      setStatus('')
-      setType('member')
-    } else if (kind === 'not-members') {
-      setStatus('')
-      setType('reader')
-    } else {
-      setStatus('banned')
-      setType('')
-    }
-    setPage(1)
-  }
-
-  function openListAction(reader: StudioReader, kind: 'revoke' | 'ban' | 'unban') {
-    setMenuOpenId(null)
-    setListAction({ reader, kind })
-    setListReason('')
-    setListPassword('')
-    setListError('')
-    setListNotice('')
-  }
-
-  async function submitListAction() {
-    if (!listAction) return
-    setListBusy(true)
-    setListError('')
-    setListNotice('')
-    try {
-      const { reader, kind } = listAction
-      if (kind === 'revoke') {
-        await studioApi.revokeMembership(reader.id, {
-          reason: listReason.trim(),
-          ...(listPassword ? { current_password: listPassword } : {}),
-        })
-        setListNotice('Membership revoked. The reader has been notified.')
-      } else if (kind === 'ban') {
-        await studioApi.banReader(reader.id, listReason.trim(), listPassword)
-        setListNotice('Account suspended. Existing sessions have been ended.')
-      } else {
-        await studioApi.unbanReader(reader.id, listReason.trim(), listPassword)
-        setListNotice('Account restored.')
-      }
-      setListAction(null)
-      setListReason('')
-      setListPassword('')
-      await readersQuery.refetch()
-    } catch (caught) {
-      setListError(errorText(caught))
-      if (caught instanceof ApiError && caught.stepUpRequired) {
-        setListError('Enter your password to confirm this change.')
-        listPasswordRef.current?.focus()
-      }
-    } finally {
-      setListBusy(false)
-    }
-  }
-
-  return (
-    <section aria-labelledby="studio-page-title" className="studio-section-page studio-readers-page">
-      <header className="studio-page-heading">
-        <span className="studio-eyebrow">Reader relationships</span>
-        <h1 id="studio-page-title">Readers</h1>
-        <p>Find reader accounts and review their membership, purchase, payment, and access history.</p>
-        {isOwner && (
-          <Link className="studio-reader-log-link" to="/studio/account-actions">
-            <ShieldAlert aria-hidden="true" size={15} /> Account actions log
-          </Link>
-        )}
-      </header>
-
-      {listNotice && (
-        <p className="studio-membership-notice" role="status">
-          {listNotice}
-        </p>
-      )}
-
-      <div className="studio-reader-quick-filters" role="group" aria-label="Reader filters">
-        <button
-          aria-pressed={!status && !type}
-          className={!status && !type ? 'is-active' : ''}
-          onClick={() => applyQuickFilter('all')}
-          type="button"
-        >
-          All readers
-        </button>
-        <button
-          aria-pressed={type === 'member'}
-          className={type === 'member' ? 'is-active' : ''}
-          onClick={() => applyQuickFilter('members')}
-          type="button"
-        >
-          Members
-        </button>
-        <button
-          aria-pressed={type === 'reader'}
-          className={type === 'reader' ? 'is-active' : ''}
-          onClick={() => applyQuickFilter('not-members')}
-          type="button"
-        >
-          Not members
-        </button>
-        <button
-          aria-pressed={status === 'banned'}
-          className={status === 'banned' ? 'is-active' : ''}
-          onClick={() => applyQuickFilter('suspended')}
-          type="button"
-        >
-          Suspended
-        </button>
-      </div>
-
-      <div className="studio-reader-controls">
-        <form className="studio-reader-search" onSubmit={submitSearch}>
-          <label htmlFor="studio-reader-search">Search readers</label>
-          <div>
-            <input
-              autoComplete="off"
-              id="studio-reader-search"
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Name or email"
-              type="search"
-              value={searchInput}
-            />
-            <button aria-label="Search readers" type="submit">
-              <Search aria-hidden="true" size={16} />
-            </button>
-          </div>
-        </form>
-        <label className="studio-reader-status-filter" htmlFor="studio-reader-status">
-          Account status
-          <select
-            id="studio-reader-status"
-            onChange={(event) => changeStatus(event.target.value as StudioReaderStatus)}
-            value={status}
-          >
-            <option value="">All readers</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="banned">Suspended</option>
-          </select>
-        </label>
-        <label className="studio-reader-status-filter" htmlFor="studio-reader-type">
-          Account type
-          <select
-            id="studio-reader-type"
-            onChange={(event) => {
-              setType(event.target.value as '' | 'reader' | 'member')
-              setPage(1)
-            }}
-            value={type}
-          >
-            <option value="">All accounts</option>
-            <option value="member">Members</option>
-            <option value="reader">Readers</option>
-          </select>
-        </label>
-      </div>
-
-      {readersQuery.isPending && (
-        <p className="studio-reader-state" role="status">Loading readers…</p>
-      )}
-      {readersQuery.isError && (
-        <div className="studio-reader-state studio-reader-error" role="alert">
-          {errorText(readersQuery.error)}
-          <button
-            className="studio-membership-secondary"
-            disabled={readersQuery.isFetching}
-            onClick={() => void readersQuery.refetch()}
-            type="button"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {readersQuery.data && (
-        <>
-          <div className="studio-reader-result-count" aria-live="polite">
-            {readersQuery.data.count.toLocaleString()} reader
-            {readersQuery.data.count === 1 ? '' : 's'}
-          </div>
-          {readersQuery.data.results.length > 0 ? (
-            type === 'member' ? (
-              <section className="studio-members-quick-view" aria-labelledby="studio-members-quick-title">
-                <h2 id="studio-members-quick-title">Members</h2>
-                <p className="studio-reader-quick-help">Active passes with expiry dates.</p>
-                <div className="studio-members-quick-list">
-                  {readersQuery.data.results.map((reader) => (
-                    <article className="studio-member-quick-card" key={reader.id}>
-                      <div>
-                        <strong>{reader.displayName || 'Reader'}</strong>
-                        <small>{reader.email}</small>
-                      </div>
-                      <span className="studio-member-quick-expiry">
-                        Active pass · Expires {formatMembershipDate(reader.passExpiresAt)}
-                      </span>
-                      <span className="studio-member-quick-actions">
-                        <Link className="studio-reader-view-link" to={`/studio/readers/${reader.id}`}>
-                          View
-                        </Link>
-                        {isOwner && (
-                          <button
-                            className="studio-membership-secondary studio-moderation-danger"
-                            onClick={() => openListAction(reader, 'revoke')}
-                            type="button"
-                          >
-                            Revoke
-                          </button>
-                        )}
-                      </span>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            ) : (
-            <div className="studio-data-table-wrap">
-              <table className="studio-data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Reader</th>
-                    <th scope="col">Joined</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Pass expiry</th>
-                    <th scope="col">Articles bought</th>
-                    <th scope="col"><span className="sr-only">Details</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {readersQuery.data.results.map((reader) => (
-                    <tr key={reader.id}>
-                      <td><ReaderIdentity reader={reader} /></td>
-                      <td>{formatMembershipDate(reader.createdAt)}</td>
-                      <td>
-                        <span className={`studio-membership-status is-${reader.accountType === 'Member' ? 'active' : 'inactive'}`}>
-                          {reader.accountType}
-                        </span>
-                      </td>
-                      <td>{reader.passExpiresAt ? formatMembershipDate(reader.passExpiresAt) : '—'}</td>
-                      <td>{reader.articlesBought}</td>
-                      <td className="studio-reader-actions-cell">
-                        <Link
-                          aria-label={`View ${reader.displayName || reader.email}`}
-                          className="studio-reader-view-link"
-                          to={`/studio/readers/${reader.id}`}
-                        >
-                          View <ArrowRight aria-hidden="true" size={14} />
-                        </Link>
-                        {isOwner && (
-                          <div className="studio-reader-row-menu">
-                            <button
-                              aria-expanded={menuOpenId === reader.id}
-                              aria-haspopup="menu"
-                              aria-label={`More actions for ${reader.displayName || reader.email}`}
-                              className="studio-reader-menu-button"
-                              onClick={() =>
-                                setMenuOpenId(menuOpenId === reader.id ? null : reader.id)
-                              }
-                              type="button"
-                            >
-                              <MoreHorizontal aria-hidden="true" size={18} />
-                            </button>
-                            {menuOpenId === reader.id && (
-                              <div className="studio-reader-menu" role="menu">
-                                <Link
-                                  onClick={() => setMenuOpenId(null)}
-                                  role="menuitem"
-                                  to={`/studio/readers/${reader.id}`}
-                                >
-                                  View
-                                </Link>
-                                <Link
-                                  onClick={() => setMenuOpenId(null)}
-                                  role="menuitem"
-                                  to={`/studio/readers/${reader.id}#studio-complimentary-title`}
-                                >
-                                  Reward
-                                </Link>
-                                {!reader.isBanned ? (
-                                  <>
-                                    <button
-                                      onClick={() => openListAction(reader, 'revoke')}
-                                      role="menuitem"
-                                      type="button"
-                                    >
-                                      Revoke membership
-                                    </button>
-                                    <button
-                                      className="is-danger"
-                                      onClick={() => openListAction(reader, 'ban')}
-                                      role="menuitem"
-                                      type="button"
-                                    >
-                                      Ban account
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button
-                                    onClick={() => openListAction(reader, 'unban')}
-                                    role="menuitem"
-                                    type="button"
-                                  >
-                                    Unban account
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            )
-          ) : (
-            <div className="studio-reader-state">
-              No readers match these filters.
-            </div>
-          )}
-          <Pagination
-            count={readersQuery.data.count}
-            onChange={setPage}
-            page={page}
-          />
-        </>
-      )}
-
-      {listAction && (
-        <div className="studio-moderation-backdrop">
-          <div
-            aria-labelledby="studio-list-moderation-title"
-            aria-modal="true"
-            className="studio-moderation-dialog"
-            ref={listDialogRef}
-            role="dialog"
-          >
-            <h3 id="studio-list-moderation-title">
-              {listAction.kind === 'revoke'
-                ? 'Revoke membership?'
-                : listAction.kind === 'ban'
-                  ? 'Ban this account?'
-                  : 'Unban this account?'}
-            </h3>
-            <p>
-              <strong>{listAction.reader.displayName || listAction.reader.email}</strong>
-            </p>
-            <p>
-              {listAction.kind === 'revoke'
-                ? 'They lose access immediately. No refund is implied.'
-                : listAction.kind === 'ban'
-                  ? 'They lose access immediately. They cannot sign in, existing sessions end, and no refund is implied.'
-                  : 'They can sign in and use their account again.'}
-            </p>
-            <label htmlFor="studio-list-moderation-reason">
-              Reason (optional)
-              <textarea
-                id="studio-list-moderation-reason"
-                onChange={(event) => setListReason(event.target.value)}
-                ref={listReasonRef}
-                rows={3}
-                value={listReason}
-              />
-            </label>
-            <label htmlFor="studio-list-moderation-password">
-              Your password
-              <input
-                autoComplete="current-password"
-                id="studio-list-moderation-password"
-                onChange={(event) => setListPassword(event.target.value)}
-                placeholder="Confirm with your password"
-                ref={listPasswordRef}
-                type="password"
-                value={listPassword}
-              />
-            </label>
-            <p className="studio-moderation-hint">
-              Your password confirms this change and stays valid for 10 minutes.
-            </p>
-            {listError && (
-              <p className="studio-membership-error" role="alert">
-                {listError}
-              </p>
-            )}
-            <div className="studio-moderation-actions">
-              <button
-                className="studio-membership-secondary"
-                onClick={() => setListAction(null)}
-                type="button"
-              >
-                Cancel
-              </button>
-              <button
-                className="studio-membership-primary"
-                disabled={listBusy}
-                onClick={() => void submitListAction()}
-                type="button"
-              >
-                {listBusy ? 'Saving…' : 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
-  )
-}
-
-export default StudioReadersPage
-
-const historyTabs = [
-  { key: 'memberships', label: 'Memberships' },
-  { key: 'purchases', label: 'Article purchases' },
-  { key: 'transactions', label: 'Transactions' },
-  { key: 'entitlements', label: 'Entitlements' },
-] as const
-
-type ReaderHistoryTab = (typeof historyTabs)[number]['key']
-
-interface ArticleOption {
-  id: number
-  title: string
-}
-
-function StudioReaderDetailPage({ readerId }: { readerId: number }) {
-  const [tab, setTab] = useState<ReaderHistoryTab>('memberships')
-  const [page, setPage] = useState(1)
-  const readerQuery = useStudioReader(readerId)
-  const memberships = useStudioReaderMemberships(readerId, page, tab === 'memberships')
-  const purchases = useStudioReaderPurchases(readerId, page, tab === 'purchases')
-  const transactions = useStudioReaderTransactions(readerId, page, tab === 'transactions')
-  const entitlements = useStudioReaderEntitlements(readerId, page, tab === 'entitlements')
-  const plansQuery = useCreatorPlans(true)
-  const [articleOptions, setArticleOptions] = useState<ArticleOption[]>([])
-  const [articlesLoaded, setArticlesLoaded] = useState(false)
-  const [planId, setPlanId] = useState('')
-  const [durationDays, setDurationDays] = useState('')
-  const [articleId, setArticleId] = useState('')
-  const [articleDays, setArticleDays] = useState('')
+  const [panelId, setPanelId] = useState<number | null>(null)
+  const [detail, setDetail] = useState<StudioAccountDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
   const [note, setNote] = useState('')
-  const [noteLoaded, setNoteLoaded] = useState(false)
-  const [giftError, setGiftError] = useState('')
-  const [giftNotice, setGiftNotice] = useState('')
-  const [giftBusy, setGiftBusy] = useState(false)
-  const auth = useContext(AuthContext)
-  const user = auth?.user
-  const isOwner = Boolean(user && (user.isPlatformOwner || user.isPrimaryOwner))
-  const [moderationDialog, setModerationDialog] = useState<
-    '' | 'revoke' | 'ban' | 'unban'
-  >('')
+  const [panelNotice, setPanelNotice] = useState('')
+  const [panelBusy, setPanelBusy] = useState(false)
+  const [grantDays, setGrantDays] = useState('')
+  const [extendDays, setExtendDays] = useState('30')
+
+  // Destructive confirmation dialog
+  const [moderationAction, setModerationAction] = useState<ModerationKind | ''>('')
   const [moderationReason, setModerationReason] = useState('')
   const [moderationPassword, setModerationPassword] = useState('')
   const [moderationError, setModerationError] = useState('')
-  const [moderationNotice, setModerationNotice] = useState('')
   const [moderationBusy, setModerationBusy] = useState(false)
   const moderationDialogRef = useRef<HTMLDivElement>(null)
   const moderationReasonRef = useRef<HTMLTextAreaElement>(null)
   const moderationPasswordRef = useRef<HTMLInputElement>(null)
 
+  // Activity log
+  const [logSearchInput, setLogSearchInput] = useState('')
+  const [logSearch, setLogSearch] = useState('')
+  const [logAction, setLogAction] = useState('')
+  const [logDateFrom, setLogDateFrom] = useState('')
+  const [logDateTo, setLogDateTo] = useState('')
+  const [logPage, setLogPage] = useState(1)
+  const [logRows, setLogRows] = useState<StudioAccountAuditEntry[]>([])
+  const [logCount, setLogCount] = useState(0)
+  const [logLoading, setLogLoading] = useState(false)
+  const [logError, setLogError] = useState('')
+
+  const loadAccounts = useCallback(async () => {
+    setListLoading(true)
+    setListError('')
+    try {
+      const result = await studioApi.getAccounts({
+        search: search || undefined,
+        filter,
+        sort,
+        page,
+        pageSize: PAGE_SIZE,
+      })
+      setAccounts(result.results)
+      setAccountCount(result.count)
+    } catch (caught) {
+      setListError(errorText(caught))
+    } finally {
+      setListLoading(false)
+    }
+  }, [search, filter, sort, page])
+
   useEffect(() => {
-    if (!moderationDialog) return
+    if (tab !== 'accounts') return
+    let active = true
+    setListLoading(true)
+    setListError('')
+    studioApi
+      .getAccounts({
+        search: search || undefined,
+        filter,
+        sort,
+        page,
+        pageSize: PAGE_SIZE,
+      })
+      .then((result) => {
+        if (!active) return
+        setAccounts(result.results)
+        setAccountCount(result.count)
+      })
+      .catch((caught) => {
+        if (active) setListError(errorText(caught))
+      })
+      .finally(() => {
+        if (active) setListLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [tab, search, filter, sort, page])
+
+  useEffect(() => {
+    if (tab !== 'log') return
+    let active = true
+    setLogLoading(true)
+    setLogError('')
+    studioApi
+      .getAccountActionsLog({
+        action: logAction || undefined,
+        search: logSearch || undefined,
+        dateFrom: logDateFrom || undefined,
+        dateTo: logDateTo || undefined,
+        page: logPage,
+      })
+      .then((result) => {
+        if (!active) return
+        setLogRows(result.results)
+        setLogCount(result.count)
+      })
+      .catch((caught) => {
+        if (active) setLogError(errorText(caught))
+      })
+      .finally(() => {
+        if (active) setLogLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [tab, logAction, logSearch, logDateFrom, logDateTo, logPage])
+
+  const loadDetail = useCallback(async (id: number) => {
+    setDetailError('')
+    try {
+      const data = await studioApi.getAccount(id)
+      setDetail(data)
+      setNote(data.profile.ownerNote || '')
+    } catch (caught) {
+      setDetailError(errorText(caught))
+    }
+  }, [])
+
+  useEffect(() => {
+    if (panelId === null) return
+    let active = true
+    setDetail(null)
+    setDetailLoading(true)
+    setPanelNotice('')
+    setDetailError('')
+    studioApi
+      .getAccount(panelId)
+      .then((data) => {
+        if (!active) return
+        setDetail(data)
+        setNote(data.profile.ownerNote || '')
+      })
+      .catch((caught) => {
+        if (active) setDetailError(errorText(caught))
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [panelId])
+
+  useEffect(() => {
+    if (panelId === null) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPanelId(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [panelId])
+
+  useEffect(() => {
+    if (!moderationAction) return
     const previousFocus = document.activeElement as HTMLElement | null
     moderationReasonRef.current?.focus()
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        setModerationDialog('')
+        setModerationAction('')
         return
       }
       if (event.key !== 'Tab') return
@@ -650,7 +348,7 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
       if (!dialog) return
       const focusable = Array.from(
         dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]',
         ),
       ).filter((element) => element.offsetParent !== null || element === document.activeElement)
       if (focusable.length === 0) return
@@ -669,127 +367,143 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
       document.removeEventListener('keydown', onKeyDown)
       previousFocus?.focus?.()
     }
-  }, [moderationDialog])
-  const queries = { memberships, purchases, transactions, entitlements }
-  const activeQuery = queries[tab]
+  }, [moderationAction])
 
-  useEffect(() => {
-    if (!noteLoaded && readerQuery.data) {
-      setNoteLoaded(true)
-      setNote(readerQuery.data.ownerNote || '')
-    }
-  }, [noteLoaded, readerQuery.data])
-
-  useEffect(() => {
-    if (articlesLoaded) return
-    setArticlesLoaded(true)
-    void getJson<{ results: Array<{ id: number; title: string }> }>(
-      '/creator/articles/?page_size=100',
-    )
-      .then((data) =>
-        setArticleOptions(data.results.map((item) => ({ id: item.id, title: item.title }))),
-      )
-      .catch(() => setArticleOptions([]))
-  }, [articlesLoaded])
-
-  function selectTab(nextTab: ReaderHistoryTab) {
-    setTab(nextTab)
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSearch(searchInput.trim())
     setPage(1)
   }
 
-  async function refreshAccess() {
-    await Promise.all([readerQuery.refetch(), memberships.refetch(), purchases.refetch()])
+  function submitLogSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLogSearch(logSearchInput.trim())
+    setLogPage(1)
+  }
+
+  function toggleSelected(id: number) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAllOnPage() {
+    setSelected((current) => {
+      const allSelected =
+        accounts.length > 0 && accounts.every((account) => current.has(account.id))
+      const next = new Set(current)
+      accounts.forEach((account) => {
+        if (allSelected) next.delete(account.id)
+        else next.add(account.id)
+      })
+      return next
+    })
+  }
+
+  function rewardSelected() {
+    const handles = accounts
+      .filter((account) => selected.has(account.id))
+      .map((account) => account.username || account.email)
+      .filter(Boolean)
+    if (handles.length === 0) return
+    navigate(`/studio/rewards?reward=${handles.map(encodeURIComponent).join(',')}`)
+  }
+
+  async function refreshAfterChange() {
+    await loadAccounts()
+    if (panelId !== null) await loadDetail(panelId)
   }
 
   async function saveNote() {
-    setGiftError('')
+    if (!detail) return
+    setPanelBusy(true)
+    setPanelNotice('')
+    setDetailError('')
     try {
-      await studioApi.updateReaderNote(readerId, note)
-      setGiftNotice('Private note saved.')
-      await readerQuery.refetch()
-    } catch (noteError) {
-      setGiftError(errorText(noteError))
+      const updated = await studioApi.updateAccountNote(detail.profile.id, note)
+      setDetail(updated)
+      setPanelNotice('Private note saved.')
+    } catch (caught) {
+      setDetailError(errorText(caught))
+    } finally {
+      setPanelBusy(false)
     }
   }
 
   async function grantPass() {
-    setGiftError('')
-    setGiftNotice('')
-    setGiftBusy(true)
+    if (!detail) return
+    setPanelBusy(true)
+    setPanelNotice('')
+    setDetailError('')
     try {
-      const payload: { plan_id?: number; duration_days?: number } = {}
-      if (planId) payload.plan_id = Number(planId)
-      if (durationDays.trim()) payload.duration_days = Number(durationDays)
-      await studioApi.grantComplimentaryMembership(readerId, payload)
-      setGiftNotice('Complimentary pass granted. No payment is recorded.')
-      setDurationDays('')
-      await refreshAccess()
-    } catch (grantError) {
-      setGiftError(errorText(grantError))
+      const payload: { duration_days?: number } = {}
+      if (grantDays.trim()) payload.duration_days = Number(grantDays)
+      await studioApi.grantComplimentaryMembership(detail.profile.id, payload)
+      setPanelNotice('Complimentary pass granted. No payment is recorded.')
+      setGrantDays('')
+      await refreshAfterChange()
+    } catch (caught) {
+      setDetailError(errorText(caught))
     } finally {
-      setGiftBusy(false)
+      setPanelBusy(false)
     }
   }
 
-  async function grantArticle() {
-    if (!articleId) {
-      setGiftError('Choose an article to grant.')
+  async function extendPass() {
+    if (!detail) return
+    const days = Number(extendDays)
+    if (!Number.isFinite(days) || days < 1) {
+      setDetailError('Enter a number of days between 1 and 3650.')
       return
     }
-    setGiftError('')
-    setGiftNotice('')
-    setGiftBusy(true)
+    setPanelBusy(true)
+    setPanelNotice('')
+    setDetailError('')
     try {
-      const payload: { article_id: number; duration_days?: number } = {
-        article_id: Number(articleId),
-      }
-      if (articleDays.trim()) payload.duration_days = Number(articleDays)
-      await studioApi.grantComplimentaryArticle(readerId, payload)
-      setGiftNotice('Complimentary article access granted. No payment is recorded.')
-      setArticleDays('')
-      await refreshAccess()
-    } catch (grantError) {
-      setGiftError(errorText(grantError))
+      const result = await studioApi.extendAccountPass(detail.profile.id, days)
+      setPanelNotice(result.detail || 'Pass extended.')
+      await refreshAfterChange()
+    } catch (caught) {
+      setDetailError(errorText(caught))
     } finally {
-      setGiftBusy(false)
+      setPanelBusy(false)
     }
   }
 
-  function openModerationDialog(kind: 'revoke' | 'ban' | 'unban') {
-    setModerationDialog(kind)
+  function openModeration(kind: ModerationKind) {
+    setModerationAction(kind)
     setModerationReason('')
     setModerationPassword('')
     setModerationError('')
-    setModerationNotice('')
   }
 
   async function submitModeration() {
-    if (!moderationDialog) return
+    if (!moderationAction || !detail) return
     setModerationBusy(true)
     setModerationError('')
-    setModerationNotice('')
     try {
-      if (moderationDialog === 'revoke') {
-        await studioApi.revokeMembership(readerId, {
-          reason: moderationReason.trim(),
-          ...(moderationPassword ? { current_password: moderationPassword } : {}),
-        })
-        setModerationNotice('Membership revoked. The reader has been notified.')
-      } else if (moderationDialog === 'ban') {
-        await studioApi.banReader(readerId, moderationReason.trim(), moderationPassword)
-        setModerationNotice('Account suspended. Existing sessions have been ended.')
+      const id = detail.profile.id
+      const reason = moderationReason.trim()
+      const passwordPayload = moderationPassword
+        ? { current_password: moderationPassword }
+        : {}
+      if (moderationAction === 'revoke') {
+        await studioApi.revokeMembership(id, { reason, ...passwordPayload })
+        setPanelNotice('Membership revoked. The reader has been notified.')
+      } else if (moderationAction === 'ban') {
+        await studioApi.banReader(id, reason, moderationPassword)
+        setPanelNotice('Account suspended. Existing sessions have been ended.')
       } else {
-        await studioApi.unbanReader(readerId, moderationReason.trim(), moderationPassword)
-        setModerationNotice('Account restored.')
+        await studioApi.unbanReader(id, reason, moderationPassword)
+        setPanelNotice('Account restored.')
       }
-      setModerationDialog('')
+      setModerationAction('')
       setModerationReason('')
       setModerationPassword('')
-      await Promise.all([
-        readerQuery.refetch(),
-        memberships.refetch(),
-        entitlements.refetch(),
-      ])
+      await refreshAfterChange()
     } catch (caught) {
       setModerationError(errorText(caught))
       if (caught instanceof ApiError && caught.stepUpRequired) {
@@ -801,433 +515,703 @@ function StudioReaderDetailPage({ readerId }: { readerId: number }) {
     }
   }
 
-  async function revokeAccess(payload: { membership_id?: number; purchase_id?: number }) {
-    if (!window.confirm('Revoke this complimentary access?')) return
-    setGiftError('')
-    try {
-      await studioApi.revokeComplimentary(readerId, payload)
-      setGiftNotice('Complimentary access revoked.')
-      await refreshAccess()
-    } catch (revokeError) {
-      setGiftError(errorText(revokeError))
-    }
-  }
+  const moderationConsequence =
+    moderationAction === 'revoke'
+      ? 'They lose access immediately. No refund is implied.'
+      : moderationAction === 'ban'
+        ? 'They lose access immediately. They cannot sign in, existing sessions end, and no refund is implied.'
+        : 'They can sign in and use their account again.'
 
   return (
-    <section aria-labelledby="studio-reader-detail-title" className="studio-section-page studio-readers-page">
-      <Link className="studio-reader-back-link" to="/studio/readers">
-        <ArrowLeft aria-hidden="true" size={15} /> All readers
-      </Link>
+    <section aria-labelledby="studio-page-title" className="studio-section-page studio-readers-page">
       <header className="studio-page-heading">
-        <span className="studio-eyebrow">Reader account</span>
-        <h1 id="studio-reader-detail-title">
-          {readerQuery.data?.displayName || readerQuery.data?.email || 'Reader history'}
-        </h1>
-        <p>Financial references and private provider metadata are not displayed here.</p>
+        <span className="studio-eyebrow">People</span>
+        <h1 id="studio-page-title">Accounts</h1>
+        <p>Find a reader, then reward, upgrade, suspend or review their account.</p>
       </header>
 
-      {readerQuery.isPending && <p className="studio-reader-state" role="status">Loading reader account…</p>}
-      {readerQuery.isError && <p className="studio-reader-state studio-reader-error" role="alert">{errorText(readerQuery.error)}</p>}
-      {readerQuery.data && (
-        <div className="studio-reader-profile">
-          <strong>
-            {readerQuery.data.displayName || 'Reader'}
-            {readerQuery.data.isBanned && (
-              <span className="studio-reader-banned-badge">Suspended</span>
-            )}
-          </strong>
-          <span>{readerQuery.data.email}</span>
-          <small>
-            {readerQuery.data.isBanned
-              ? 'Suspended account'
-              : readerQuery.data.isActive
-                ? 'Active account'
-                : 'Inactive account'}
-            {' · Joined '}
-            {formatMembershipDate(readerQuery.data.createdAt)}
-          </small>
-          {readerQuery.data.isBanned && (
-            <p className="studio-moderation-banner" role="status">
-              Suspended {formatMembershipDate(readerQuery.data.bannedAt)}.
-              {readerQuery.data.bannedReason
-                ? ` Reason: ${readerQuery.data.bannedReason}`
-                : ''}
-            </p>
-          )}
-        </div>
-      )}
-
-      {isOwner && readerQuery.data && (
-        <section
-          aria-labelledby="studio-moderation-title"
-          className="studio-complimentary studio-moderation"
+      <div className="studio-account-tabs" role="tablist" aria-label="Accounts views">
+        <button
+          aria-selected={tab === 'accounts'}
+          className={tab === 'accounts' ? 'is-active' : ''}
+          onClick={() => onChangeTab('accounts')}
+          role="tab"
+          type="button"
         >
-          <h2 id="studio-moderation-title">Account actions</h2>
-          <p>
-            Owner actions only. They lose access immediately. No refund is implied.
-            A suspended reader sees: <q>{SUSPENSION_MESSAGE}</q>
-          </p>
-          <Link className="studio-reader-log-link" to="/studio/account-actions">
-            <ShieldAlert aria-hidden="true" size={15} /> Account actions log
-          </Link>
-          {moderationNotice && (
-            <p className="studio-membership-notice" role="status">
-              {moderationNotice}
-            </p>
-          )}
-          {moderationError && !moderationDialog && (
-            <p className="studio-membership-error" role="alert">
-              {moderationError}
-            </p>
-          )}
-          <div className="studio-moderation-actions">
-            {!readerQuery.data.isBanned && (
-              <>
-                <button
-                  className="studio-membership-secondary"
-                  onClick={() => openModerationDialog('revoke')}
-                  type="button"
-                >
-                  Revoke membership
-                </button>
-                <button
-                  className="studio-membership-secondary studio-moderation-danger"
-                  onClick={() => openModerationDialog('ban')}
-                  type="button"
-                >
-                  Ban account
-                </button>
-              </>
+          All accounts
+        </button>
+        <button
+          aria-selected={tab === 'log'}
+          className={tab === 'log' ? 'is-active' : ''}
+          onClick={() => onChangeTab('log')}
+          role="tab"
+          type="button"
+        >
+          Activity log
+        </button>
+      </div>
+
+      {tab === 'accounts' && (
+        <div role="tabpanel" aria-label="All accounts">
+          <form className="studio-account-search-row" onSubmit={submitSearch} role="search">
+            <FormField label="Search accounts">
+              <Input
+                aria-label="Search accounts"
+                autoComplete="off"
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Username, name or email"
+                type="search"
+                value={searchInput}
+              />
+            </FormField>
+            <Button className="studio-search-button" type="submit" variant="primary">
+              Search
+            </Button>
+            <FormField label="Filter">
+              <Select
+                aria-label="Filter accounts"
+                onChange={(event) => {
+                  setFilter(event.target.value as StudioAccountFilter)
+                  setPage(1)
+                }}
+                value={filter}
+              >
+                <option value="all">All</option>
+                <option value="members">Members</option>
+                <option value="not_members">Not members</option>
+                <option value="suspended">Suspended</option>
+                <option value="staff">Staff</option>
+              </Select>
+            </FormField>
+            <FormField label="Sort">
+              <Select
+                aria-label="Sort accounts"
+                onChange={(event) => {
+                  setSort(event.target.value as StudioAccountSort)
+                  setPage(1)
+                }}
+                value={sort}
+              >
+                <option value="newest">Newest</option>
+                <option value="name">Name</option>
+                <option value="pass_expiry">Pass expiry</option>
+              </Select>
+            </FormField>
+          </form>
+
+          <div className="studio-account-bulk">
+            <label>
+              <input
+                aria-label="Select all accounts on this page"
+                checked={
+                  accounts.length > 0 && accounts.every((account) => selected.has(account.id))
+                }
+                onChange={toggleAllOnPage}
+                type="checkbox"
+              />{' '}
+              Select page
+            </label>
+            {selected.size > 0 && (
+              <Button onClick={rewardSelected} type="button" variant="secondary">
+                <Gift aria-hidden="true" size={15} /> Reward selected ({selected.size})
+              </Button>
             )}
-            {readerQuery.data.isBanned && (
+          </div>
+
+          {listLoading && (
+            <p className="studio-reader-state" role="status">
+              Loading accounts…
+            </p>
+          )}
+          {listError && (
+            <div className="studio-reader-state studio-reader-error" role="alert">
+              {listError}
               <button
-                className="studio-membership-primary"
-                onClick={() => openModerationDialog('unban')}
+                className="studio-membership-secondary"
+                onClick={() => void loadAccounts()}
                 type="button"
               >
-                Unban account
+                Try again
               </button>
-            )}
-          </div>
-          {moderationDialog && (
-            <div className="studio-moderation-backdrop">
-              <div
-                aria-labelledby="studio-moderation-dialog-title"
-                aria-modal="true"
-                className="studio-moderation-dialog"
-                ref={moderationDialogRef}
-                role="dialog"
-              >
-                <h3 id="studio-moderation-dialog-title">
-                  {moderationDialog === 'revoke'
-                    ? 'Revoke membership?'
-                    : moderationDialog === 'ban'
-                      ? 'Ban this account?'
-                      : 'Unban this account?'}
-                </h3>
-                <p>
-                  {moderationDialog === 'revoke'
-                    ? 'They lose access immediately. No refund is implied.'
-                    : moderationDialog === 'ban'
-                      ? 'They lose access immediately. They cannot sign in, existing sessions end, and no refund is implied.'
-                      : 'They can sign in and use their account again.'}
-                </p>
-                <label htmlFor="studio-moderation-reason">
-                  Reason (optional)
-                  <textarea
-                    id="studio-moderation-reason"
-                    onChange={(event) => setModerationReason(event.target.value)}
-                    ref={moderationReasonRef}
-                    rows={3}
-                    value={moderationReason}
-                  />
-                </label>
-                <label htmlFor="studio-moderation-password">
-                  Your password
-                  <input
-                    autoComplete="current-password"
-                    id="studio-moderation-password"
-                    onChange={(event) => setModerationPassword(event.target.value)}
-                    placeholder="Confirm with your password"
-                    ref={moderationPasswordRef}
-                    type="password"
-                    value={moderationPassword}
-                  />
-                </label>
-                <p className="studio-moderation-hint">
-                  Your password confirms this change and stays valid for 10 minutes.
-                </p>
-                {moderationError && (
-                  <p className="studio-membership-error" role="alert">
-                    {moderationError}
-                  </p>
-                )}
-                <div className="studio-moderation-actions">
-                  <button
-                    className="studio-membership-secondary"
-                    onClick={() => setModerationDialog('')}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="studio-membership-primary"
-                    disabled={moderationBusy}
-                    onClick={() => void submitModeration()}
-                    type="button"
-                  >
-                    {moderationBusy ? 'Saving…' : 'Confirm'}
-                  </button>
-                </div>
-              </div>
             </div>
           )}
-        </section>
+          {!listLoading && !listError && (
+            <>
+              <div className="studio-reader-result-count" aria-live="polite">
+                {accountCount.toLocaleString()} account{accountCount === 1 ? '' : 's'}
+              </div>
+              {accounts.length === 0 ? (
+                <div className="studio-reader-state">No accounts match these filters.</div>
+              ) : (
+                <ul className="studio-account-list">
+                  {accounts.map((account) => (
+                    <li className="studio-account-row" key={account.id}>
+                      <input
+                        aria-label={`Select ${account.username || account.email}`}
+                        checked={selected.has(account.id)}
+                        onChange={() => toggleSelected(account.id)}
+                        type="checkbox"
+                      />
+                      <span aria-hidden="true" className="studio-account-avatar">
+                        {initials(account)}
+                      </span>
+                      <button
+                        className="studio-account-open"
+                        onClick={() => setPanelId(account.id)}
+                        type="button"
+                      >
+                        <strong>
+                          {account.username ? `@${account.username}` : account.displayName || 'Account'}
+                        </strong>
+                        <small>{account.displayName || 'No name yet'}</small>
+                        <small>{account.email}</small>
+                        <span className="studio-account-chips">
+                          {account.accountType === 'Member' && (
+                            <span className="studio-account-chip is-member">
+                              Member until {formatDate(account.passExpiresAt)}
+                            </span>
+                          )}
+                          {account.accountType !== 'Member' && (
+                            <span className="studio-account-chip">Reader</span>
+                          )}
+                          {account.isBanned && (
+                            <span className="studio-account-chip is-suspended studio-reader-banned-badge">
+                              Suspended
+                            </span>
+                          )}
+                          {account.isStaffAccount && (
+                            <span className="studio-account-chip is-staff">Staff</span>
+                          )}
+                        </span>
+                        <span className="studio-account-meta">
+                          <span>Joined {formatDate(account.createdAt)}</span>
+                          <span>Last login {account.lastLogin ? formatDateTime(account.lastLogin) : 'Never'}</span>
+                        </span>
+                      </button>
+                      <button
+                        className="studio-account-manage"
+                        onClick={() => setPanelId(account.id)}
+                        type="button"
+                      >
+                        Manage <ArrowRight aria-hidden="true" size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Pagination count={accountCount} onChange={setPage} page={page} />
+            </>
+          )}
+        </div>
       )}
 
-      <section className="studio-complimentary" aria-labelledby="studio-complimentary-title">
-        <h2 id="studio-complimentary-title">
-          <Gift aria-hidden="true" size={16} /> Complimentary access (demo)
-        </h2>
-        <p>Grant free access for demos. These grants never go through Paystack and never count toward earnings.</p>
-        {giftNotice && <p className="studio-membership-notice" role="status">{giftNotice}</p>}
-        {giftError && <p className="studio-membership-error" role="alert">{giftError}</p>}
-        <div className="studio-complimentary-grid">
-          <div className="studio-complimentary-card">
-            <h3>Membership pass</h3>
-            <label>
-              Plan
-              <select onChange={(event) => setPlanId(event.target.value)} value={planId}>
-                <option value="">Default active plan</option>
-                {(plansQuery.data ?? []).filter((plan) => plan.isActive).map((plan) => (
-                  <option key={plan.id} value={plan.id}>{plan.name}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Days (optional)
-              <input
-                inputMode="numeric"
-                min={1}
-                onChange={(event) => setDurationDays(event.target.value)}
-                placeholder="Plan default"
-                type="number"
-                value={durationDays}
-              />
-            </label>
-            <button
-              className="studio-membership-primary"
-              disabled={giftBusy}
-              onClick={() => void grantPass()}
-              type="button"
-            >
-              Grant complimentary pass
-            </button>
+      {tab === 'log' && (
+        <div role="tabpanel" aria-label="Activity log">
+          <div className="studio-page-heading">
+            <h2>Account actions log</h2>
+            <p>Bans, revocations, role changes and security events, newest first.</p>
           </div>
-          <div className="studio-complimentary-card">
-            <h3>Single article</h3>
-            <label>
-              Article
-              <select onChange={(event) => setArticleId(event.target.value)} value={articleId}>
-                <option value="">Choose an article</option>
-                {articleOptions.map((article) => (
-                  <option key={article.id} value={article.id}>{article.title}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Days (blank = lifetime)
-              <input
-                inputMode="numeric"
-                min={1}
-                onChange={(event) => setArticleDays(event.target.value)}
-                placeholder="Lifetime"
-                type="number"
-                value={articleDays}
+          <form className="studio-account-search-row" onSubmit={submitLogSearch} role="search">
+            <FormField label="Search the log">
+              <Input
+                aria-label="Search the log"
+                autoComplete="off"
+                onChange={(event) => setLogSearchInput(event.target.value)}
+                placeholder="Username, email or reason"
+                type="search"
+                value={logSearchInput}
               />
-            </label>
-            <button
-              className="studio-membership-primary"
-              disabled={giftBusy}
-              onClick={() => void grantArticle()}
-              type="button"
-            >
-              Grant article access
-            </button>
+            </FormField>
+            <Button className="studio-search-button" type="submit" variant="primary">
+              Search
+            </Button>
+            <FormField label="Action">
+              <Select
+                aria-label="Action"
+                onChange={(event) => {
+                  setLogAction(event.target.value)
+                  setLogPage(1)
+                }}
+                value={logAction}
+              >
+                {LOG_ACTIONS.map(([value, label]) => (
+                  <option key={value || 'all'} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="From">
+              <Input
+                aria-label="From date"
+                onChange={(event) => {
+                  setLogDateFrom(event.target.value)
+                  setLogPage(1)
+                }}
+                type="date"
+                value={logDateFrom}
+              />
+            </FormField>
+            <FormField label="To">
+              <Input
+                aria-label="To date"
+                onChange={(event) => {
+                  setLogDateTo(event.target.value)
+                  setLogPage(1)
+                }}
+                type="date"
+                value={logDateTo}
+              />
+            </FormField>
+          </form>
+
+          {logLoading && (
+            <p className="studio-reader-state" role="status">
+              Loading the log…
+            </p>
+          )}
+          {logError && (
+            <p className="studio-reader-state studio-reader-error" role="alert">
+              {logError}
+            </p>
+          )}
+          {!logLoading && !logError && logRows.length === 0 && (
+            <div className="studio-reader-state">No account actions are recorded yet.</div>
+          )}
+          {!logLoading && !logError && logRows.length > 0 && (
+            <div className="studio-accounts-log-table-wrap">
+              <table className="studio-accounts-log-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Who</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logRows.map((row) => (
+                    <tr key={row.id}>
+                      <td data-label="Time">{formatDateTime(row.createdAt)}</td>
+                      <td data-label="Who">
+                        {row.actorUsername ? `@${row.actorUsername}` : row.actorEmail || 'Owner'}
+                      </td>
+                      <td data-label="Action">{row.actionLabel}</td>
+                      <td data-label="Target">
+                        {row.targetUsername
+                          ? `@${row.targetUsername}`
+                          : row.targetEmail || '—'}
+                      </td>
+                      <td data-label="Reason">{row.reason || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <LogPagination count={logCount} onChange={setLogPage} page={logPage} />
+        </div>
+      )}
+
+      {panelId !== null && (
+        <div
+          className="studio-account-panel-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setPanelId(null)
+          }}
+        >
+          <div
+            aria-labelledby="studio-account-panel-title"
+            aria-modal="true"
+            className="studio-account-panel"
+            role="dialog"
+          >
+            <div className="studio-account-panel-header">
+              <div>
+                <span className="studio-eyebrow">Account actions</span>
+                <h2 id="studio-account-panel-title">
+                  {detail
+                    ? detail.profile.username
+                      ? `@${detail.profile.username}`
+                      : detail.profile.displayName || detail.profile.email
+                    : 'Account'}
+                </h2>
+              </div>
+              <button
+                aria-label="Close account panel"
+                className="studio-account-panel-close"
+                onClick={() => setPanelId(null)}
+                type="button"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+
+            {detailLoading && (
+              <p className="studio-reader-state" role="status">
+                Loading account…
+              </p>
+            )}
+            {detailError && (
+              <p className="studio-membership-error" role="alert">
+                {detailError}
+              </p>
+            )}
+            {panelNotice && (
+              <p className="studio-membership-notice" role="status">
+                {panelNotice}
+              </p>
+            )}
+
+            {detail && (
+              <>
+                <div className="studio-account-panel-section">
+                  <h3>Profile</h3>
+                  <dl className="studio-account-facts">
+                    <div>
+                      <dt>Name</dt>
+                      <dd>{detail.profile.displayName || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Username</dt>
+                      <dd>@{detail.profile.username || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Email</dt>
+                      <dd>{detail.profile.email}</dd>
+                    </div>
+                    <div>
+                      <dt>Role</dt>
+                      <dd>
+                        {detail.profile.isOwnerAccount
+                          ? 'Owner'
+                          : detail.profile.isStaffAccount
+                            ? 'Staff'
+                            : 'Reader'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Joined</dt>
+                      <dd>{formatDate(detail.profile.createdAt)}</dd>
+                    </div>
+                    <div>
+                      <dt>Last login</dt>
+                      <dd>
+                        {detail.profile.lastLogin
+                          ? formatDateTime(detail.profile.lastLogin)
+                          : 'Never'}
+                      </dd>
+                    </div>
+                    {detail.profile.isBanned && (
+                      <div>
+                        <dt>Status</dt>
+                        <dd>Suspended {formatDate(detail.profile.bannedAt)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {detail.profile.isBanned && (
+                    <p className="studio-moderation-banner" role="status">
+                      Suspended {formatDate(detail.profile.bannedAt)}.
+                      {detail.profile.bannedReason
+                        ? ` Reason: ${detail.profile.bannedReason}`
+                        : ''}
+                      {' '}The reader sees: <q>{SUSPENSION_MESSAGE}</q>
+                    </p>
+                  )}
+                </div>
+
+                <div className="studio-account-panel-section">
+                  <h3>Pass</h3>
+                  {detail.pass ? (
+                    <dl className="studio-account-facts">
+                      <div>
+                        <dt>Plan</dt>
+                        <dd>{detail.pass.planName || 'Pass'}</dd>
+                      </div>
+                      <div>
+                        <dt>Status</dt>
+                        <dd>{detail.pass.isActive ? 'Active' : detail.pass.status}</dd>
+                      </div>
+                      <div>
+                        <dt>Started</dt>
+                        <dd>{formatDate(detail.pass.startedAt)}</dd>
+                      </div>
+                      <div>
+                        <dt>Expires</dt>
+                        <dd>{formatDate(detail.pass.expiresAt)}</dd>
+                      </div>
+                      <div>
+                        <dt>Type</dt>
+                        <dd>{detail.pass.isComplimentary ? 'Complimentary' : 'Paid'}</dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <p>No membership pass is recorded for this account.</p>
+                  )}
+                </div>
+
+                <div className="studio-account-panel-section">
+                  <h3>Stats</h3>
+                  <div className="studio-account-stats">
+                    <div className="studio-account-stat">
+                      <span>Articles bought</span>
+                      <strong>{detail.stats.articlesBought}</strong>
+                    </div>
+                    <div className="studio-account-stat">
+                      <span>Total spent</span>
+                      <strong>
+                        {detail.stats.currency} {Number(detail.stats.totalSpent).toLocaleString('en-KE')}
+                      </strong>
+                    </div>
+                    <div className="studio-account-stat">
+                      <span>Orders</span>
+                      <strong>{detail.stats.orders}</strong>
+                    </div>
+                    <div className="studio-account-stat">
+                      <span>Tickets</span>
+                      <strong>{detail.stats.tickets}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="studio-account-panel-section">
+                  <h3>Private owner note</h3>
+                  <FormField label="Private owner note">
+                    <textarea
+                      className="studio-form-control studio-form-textarea"
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Only owners can see this note"
+                      rows={3}
+                      value={note}
+                    />
+                  </FormField>
+                  <div className="studio-account-action-row">
+                    <Button disabled={panelBusy} onClick={() => void saveNote()} type="button" variant="secondary">
+                      Save note
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="studio-account-panel-section">
+                  <h3>Recent account activity</h3>
+                  {detail.recentAudit.length > 0 ? (
+                    <ul className="studio-account-audit-list">
+                      {detail.recentAudit.map((entry) => (
+                        <li key={entry.id}>
+                          <strong>{entry.actionLabel}</strong>
+                          <span>{entry.reason || 'No reason given'}</span>
+                          <small>
+                            {formatDateTime(entry.createdAt)} ·{' '}
+                            {entry.actorUsername ? `@${entry.actorUsername}` : entry.actorEmail || 'Owner'}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No account activity is recorded yet.</p>
+                  )}
+                </div>
+
+                <div className="studio-account-panel-section">
+                  <h3>Actions</h3>
+                  {detail.profile.isSelf && (
+                    <p>You cannot suspend or revoke your own account.</p>
+                  )}
+                  {detail.profile.isStaffAccount && !detail.profile.isSelf && (
+                    <p>Staff accounts must be demoted first. Owner and staff accounts cannot be suspended or given reader passes.</p>
+                  )}
+
+                  <div className="studio-account-action-group">
+                    <h4>Membership</h4>
+                    {!detail.profile.isStaffAccount && (
+                      <>
+                        <div className="studio-account-inline-form">
+                          <FormField label="Days (optional)">
+                            <Input
+                              aria-label="Complimentary pass days"
+                              inputMode="numeric"
+                              min={1}
+                              onChange={(event) => setGrantDays(event.target.value)}
+                              placeholder="Plan default"
+                              type="number"
+                              value={grantDays}
+                            />
+                          </FormField>
+                          <Button
+                            disabled={panelBusy}
+                            onClick={() => void grantPass()}
+                            type="button"
+                            variant="secondary"
+                          >
+                            Grant a complimentary pass
+                          </Button>
+                        </div>
+                        {detail.pass?.isActive && (
+                          <div className="studio-account-inline-form">
+                            <FormField label="Extend by days">
+                              <Input
+                                aria-label="Extend pass days"
+                                inputMode="numeric"
+                                min={1}
+                                onChange={(event) => setExtendDays(event.target.value)}
+                                type="number"
+                                value={extendDays}
+                              />
+                            </FormField>
+                            <Button
+                              disabled={panelBusy}
+                              onClick={() => void extendPass()}
+                              type="button"
+                              variant="secondary"
+                            >
+                              Extend pass
+                            </Button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {detail.pass?.isActive && !detail.profile.isStaffAccount && (
+                      <div className="studio-account-action-row">
+                        <Button
+                          onClick={() => openModeration('revoke')}
+                          type="button"
+                          variant="danger"
+                        >
+                          Revoke membership
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="studio-account-action-group">
+                    <h4>Rewards</h4>
+                    <div className="studio-account-action-row">
+                      <Link
+                        className="studio-form-button is-secondary"
+                        to={`/studio/rewards?reward=${encodeURIComponent(
+                          detail.profile.username || detail.profile.email,
+                        )}`}
+                      >
+                        <Gift aria-hidden="true" size={15} /> Reward this reader
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="studio-account-action-group">
+                    <h4>Account</h4>
+                    <div className="studio-account-action-row">
+                      {!detail.profile.isBanned &&
+                        !detail.profile.isSelf &&
+                        !detail.profile.isStaffAccount && (
+                          <Button
+                            onClick={() => openModeration('ban')}
+                            type="button"
+                            variant="danger"
+                          >
+                            Ban account
+                          </Button>
+                        )}
+                      {detail.profile.isBanned && (
+                        <Button
+                          onClick={() => openModeration('unban')}
+                          type="button"
+                          variant="primary"
+                        >
+                          Unban account
+                        </Button>
+                      )}
+                      <Link
+                        className="studio-form-button is-secondary"
+                        to={`/studio/transactions?search=${encodeURIComponent(detail.profile.email)}`}
+                      >
+                        <CreditCard aria-hidden="true" size={15} /> Open in Payments
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-          <div className="studio-complimentary-card">
-            <h3>Private owner note</h3>
-            <label>
-              <span className="sr-only">Private owner note</span>
+        </div>
+      )}
+
+      {moderationAction && detail && (
+        <div className="studio-moderation-backdrop">
+          <div
+            aria-labelledby="studio-moderation-dialog-title"
+            aria-modal="true"
+            className="studio-moderation-dialog"
+            ref={moderationDialogRef}
+            role="dialog"
+          >
+            <h3 id="studio-moderation-dialog-title">
+              {moderationAction === 'revoke'
+                ? 'Revoke membership?'
+                : moderationAction === 'ban'
+                  ? 'Ban this account?'
+                  : 'Unban this account?'}
+            </h3>
+            <p>
+              <strong>
+                {detail.profile.username
+                  ? `@${detail.profile.username}`
+                  : detail.profile.displayName || detail.profile.email}
+              </strong>
+            </p>
+            <p>{moderationConsequence}</p>
+            <label htmlFor="studio-moderation-reason">
+              Reason (optional)
               <textarea
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Only owners can see this note"
-                rows={4}
-                value={note}
+                id="studio-moderation-reason"
+                onChange={(event) => setModerationReason(event.target.value)}
+                ref={moderationReasonRef}
+                rows={3}
+                value={moderationReason}
               />
             </label>
-            <button className="studio-membership-secondary" onClick={() => void saveNote()} type="button">
-              Save note
-            </button>
+            <label htmlFor="studio-moderation-password">
+              Your password
+              <input
+                autoComplete="current-password"
+                id="studio-moderation-password"
+                onChange={(event) => setModerationPassword(event.target.value)}
+                placeholder="Confirm with your password"
+                ref={moderationPasswordRef}
+                type="password"
+                value={moderationPassword}
+              />
+            </label>
+            <p className="studio-moderation-hint">
+              Your password confirms this change and stays valid for 10 minutes.
+            </p>
+            {moderationError && (
+              <p className="studio-membership-error" role="alert">
+                {moderationError}
+              </p>
+            )}
+            <div className="studio-moderation-actions">
+              <button
+                className="studio-membership-secondary"
+                onClick={() => setModerationAction('')}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="studio-membership-primary"
+                disabled={moderationBusy}
+                onClick={() => void submitModeration()}
+                type="button"
+              >
+                {moderationBusy ? 'Saving…' : 'Confirm'}
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <nav aria-label="Reader history categories" className="studio-reader-tabs">
-        {historyTabs.map(({ key, label }) => (
-          <button
-            aria-current={tab === key ? 'page' : undefined}
-            className={tab === key ? 'is-selected' : ''}
-            key={key}
-            onClick={() => selectTab(key)}
-            type="button"
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {activeQuery.isPending && <p className="studio-reader-state" role="status">Loading {tab}…</p>}
-      {activeQuery.isError && (
-        <div className="studio-reader-state studio-reader-error" role="alert">
-          {errorText(activeQuery.error)}
-          <button
-            className="studio-membership-secondary"
-            disabled={activeQuery.isFetching}
-            onClick={() => void activeQuery.refetch()}
-            type="button"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
-      {tab === 'memberships' && memberships.data && (
-        <div className="studio-reader-history-list">
-          {memberships.data.results.length ? memberships.data.results.map((item) => (
-            <article className="studio-reader-history-card" key={item.id}>
-              <div>
-                <strong>{item.planName}</strong>
-                {item.isComplimentary && <span className="community-creator-badge">Complimentary</span>}
-                <small>{item.billingInterval} · Added {formatMembershipDate(item.createdAt)}</small>
-                <small>Period: {formatMembershipDate(item.periodStart)} – {formatMembershipDate(item.periodEnd)}</small>
-                {item.status === 'REVOKED' && item.revokeReason && (
-                  <small>Revoked: {item.revokeReason}</small>
-                )}
-              </div>
-              <span className="studio-reader-history-value">
-                <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
-                  {membershipStatusLabel(item.status)}
-                </span>
-                {item.isComplimentary && (
-                  <button
-                    className="studio-membership-secondary"
-                    onClick={() => void revokeAccess({ membership_id: item.id })}
-                    type="button"
-                  >
-                    Revoke
-                  </button>
-                )}
-              </span>
-            </article>
-          )) : <p className="studio-reader-state">No membership history is recorded.</p>}
-          <Pagination count={memberships.data.count} onChange={setPage} page={page} />
-        </div>
-      )}
-
-      {tab === 'purchases' && purchases.data && (
-        <div className="studio-reader-history-list">
-          {purchases.data.results.length ? purchases.data.results.map((item) => (
-            <article className="studio-reader-history-card" key={item.id}>
-              <div>
-                <strong>{item.articleTitle}</strong>
-                {item.isComplimentary && <span className="community-creator-badge">Complimentary</span>}
-                <small>Purchase date: {formatMembershipDate(item.purchasedAt)} · {item.expiresAt ? `Expires ${formatMembershipDate(item.expiresAt)}` : 'Lifetime'}</small>
-              </div>
-              <span className="studio-reader-history-value">
-                <strong>{item.isComplimentary ? 'Complimentary' : formatMembershipAmount(item.amount, item.currency)}</strong>
-                <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
-                  {membershipStatusLabel(item.status)}
-                </span>
-                {item.isComplimentary && item.status === 'SUCCESSFUL' && (
-                  <button
-                    className="studio-membership-secondary"
-                    onClick={() => void revokeAccess({ purchase_id: item.id })}
-                    type="button"
-                  >
-                    Revoke
-                  </button>
-                )}
-              </span>
-            </article>
-          )) : <p className="studio-reader-state">No article purchases are recorded.</p>}
-          <Pagination count={purchases.data.count} onChange={setPage} page={page} />
-        </div>
-      )}
-
-      {tab === 'transactions' && transactions.data && (
-        <div className="studio-reader-history-list">
-          {transactions.data.results.length ? transactions.data.results.map((item) => (
-            <article className="studio-reader-history-card" key={item.id}>
-              <div>
-                <strong>{item.relatedMembershipPlan || membershipStatusLabel(item.transactionType)}</strong>
-                <small>Reference: {item.internalReference}</small>
-                <small>Created: {formatMembershipDate(item.createdAt)}</small>
-              </div>
-              <span className="studio-reader-history-value">
-                <strong>{formatMembershipAmount(item.amount, item.currency)}</strong>
-                <span className={`studio-membership-status is-${item.status.toLowerCase()}`}>
-                  {membershipStatusLabel(item.status)}
-                </span>
-              </span>
-            </article>
-          )) : <p className="studio-reader-state">No payment transactions are recorded.</p>}
-          <Pagination count={transactions.data.count} onChange={setPage} page={page} />
-        </div>
-      )}
-
-      {tab === 'entitlements' && entitlements.data && (
-        <div className="studio-reader-history-list">
-          {entitlements.data.results.length ? entitlements.data.results.map((item) => (
-            <article className="studio-reader-history-card" key={item.id}>
-              <div>
-                <strong>{membershipStatusLabel(item.kind)} access</strong>
-                <small>From {formatMembershipDate(item.startsAt)} to {formatMembershipDate(item.endsAt)}</small>
-              </div>
-              <span className={`studio-membership-status is-${item.isActiveAt ? 'active' : item.status.toLowerCase()}`}>
-                {item.isActiveAt ? 'Currently active' : membershipStatusLabel(item.status)}
-              </span>
-            </article>
-          )) : <p className="studio-reader-state">No entitlements are recorded.</p>}
-          <Pagination count={entitlements.data.count} onChange={setPage} page={page} />
         </div>
       )}
     </section>
   )
 }
 
-export { StudioReaderDetailPage }
-
-export function StudioReaderDetailRoute() {
-  const { readerId: rawReaderId } = useParams()
-  const readerId = rawReaderId && /^\d+$/.test(rawReaderId)
-    ? Number(rawReaderId)
-    : undefined
-
-  if (!readerId || !Number.isSafeInteger(readerId)) {
-    return (
-      <section aria-labelledby="studio-reader-detail-title" className="studio-section-page">
-        <header className="studio-page-heading">
-          <span className="studio-eyebrow">Reader account</span>
-          <h1 id="studio-reader-detail-title">Reader not found</h1>
-          <p>The requested reader account could not be identified.</p>
-        </header>
-        <Link className="studio-reader-back-link" to="/studio/readers">
-          <ArrowLeft aria-hidden="true" size={15} /> All readers
-        </Link>
-      </section>
-    )
-  }
-
-  return <StudioReaderDetailPage readerId={readerId} />
-}
+export default StudioReadersPage

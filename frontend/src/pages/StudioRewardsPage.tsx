@@ -174,6 +174,42 @@ function StudioRewardsPage() {
     void loadReaders()
   }, [loadReaders])
 
+  // Preselect readers passed from Studio > Accounts (bulk or single Rewards action).
+  const [preselectDone, setPreselectDone] = useState(false)
+  useEffect(() => {
+    if (preselectDone || readers.length === 0) return
+    setPreselectDone(true)
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('reward') || ''
+    const names = raw
+      .split(',')
+      .map((value) => value.trim().replace(/^@/, '').toLowerCase())
+      .filter(Boolean)
+    if (names.length === 0) return
+    const matched = readers.filter((row) =>
+      names.includes(row.username.toLowerCase()),
+    )
+    if (matched.length === 0) return
+    setTargets((current) => {
+      const additions: RewardTarget[] = matched
+        .filter(
+          (row) =>
+            !current.some(
+              (item) =>
+                targetKey(item) ===
+                (row.username ? row.username.toLowerCase() : row.email.toLowerCase()),
+            ),
+        )
+        .map((row) => ({
+          username: row.username,
+          displayName: row.display_name,
+          email: row.email,
+        }))
+      return additions.length ? [...current, ...additions] : current
+    })
+    setTab('reward')
+  }, [readers, preselectDone])
+
   useEffect(() => {
     void loadAll()
   }, [loadAll])

@@ -22,10 +22,10 @@ describe('Part 7 owner moderation UI', () => {
     expect(api).toContain('/unban/')
   })
 
-  it('shows a suspended badge and filter in the readers list', () => {
+  it('shows a suspended badge and filter in the accounts list', () => {
     const page = read('pages/StudioReadersPage.tsx')
     expect(page).toContain('studio-reader-banned-badge')
-    expect(page).toContain('<option value="banned">Suspended</option>')
+    expect(page).toContain('<option value="suspended">Suspended</option>')
   })
 
   it('login page shows the same suspension message for suspended accounts', () => {
