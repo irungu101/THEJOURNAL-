@@ -563,6 +563,7 @@ class ArticleUpdateSerializer(serializers.ModelSerializer):
 class ArticleManageListSerializer(serializers.ModelSerializer):
     category = ArticleCategorySerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
+    views = serializers.SerializerMethodField()
 
     class Meta:
         model = Article
@@ -582,8 +583,22 @@ class ArticleManageListSerializer(serializers.ModelSerializer):
             "updated_at",
             "is_featured",
             "reading_time_minutes",
+            "views",
         )
         read_only_fields = fields
+
+    def get_views(self, obj):
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        from django.db.models import Sum
+        from django.utils import timezone
+
+        since = timezone.localdate(timezone=ZoneInfo("Africa/Nairobi")) - timedelta(days=29)
+        total = obj.daily_views.filter(date__gte=since).aggregate(
+            total=Sum("view_count")
+        )["total"]
+        return int(total or 0)
 
 
 class ArticleManageDetailSerializer(ArticleDetailSerializer):

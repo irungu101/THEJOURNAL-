@@ -192,6 +192,7 @@ ROUTE_ROLES = {
     "/api/v1/studio/step-up/": "owner_only",
     "/api/v1/studio/payments/1/reverify/": "owner_only",
     "/api/v1/studio/payments/repair-codes/": "owner_only",
+    "/api/v1/studio/insights/": "owner_or_staff",
     "/api/v1/studio/messages/": "owner_only",
     "/api/v1/studio/messages/count/": "owner_only",
     "/api/v1/studio/messages/1/": "owner_only",

@@ -1000,3 +1000,63 @@ class StudioCommunityCommentModerateView(APIView):
             )
         return Response(StudioCommunityCommentSerializer(comment).data)
 
+
+
+class StudioInsightsView(APIView):
+    permission_classes = (IsPublicationManager,)
+
+    def get(self, request):
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        from django.db.models import Sum
+
+        from apps.articles.models import Article, ArticleDailyView
+        from apps.memberships.models import Membership
+        from apps.studio.models import NewsletterSubscriber
+
+        today = timezone.localdate(timezone=ZoneInfo("Africa/Nairobi"))
+        week_start = today - timedelta(days=6)
+        month_start = today - timedelta(days=29)
+        daily_rows = (
+            ArticleDailyView.objects.filter(date__gte=month_start, date__lte=today)
+            .values("date")
+            .annotate(total=Sum("view_count"))
+        )
+        by_date = {row["date"]: int(row["total"] or 0) for row in daily_rows}
+        views_last_7 = sum(value for day, value in by_date.items() if day >= week_start)
+        views_last_30 = sum(by_date.values())
+        top = (
+            ArticleDailyView.objects.filter(date__gte=month_start, date__lte=today)
+            .values("article_id", "article__title", "article__slug")
+            .annotate(total=Sum("view_count"))
+            .order_by("-total")[:5]
+        )
+        top_articles = [
+            {
+                "id": row["article_id"],
+                "title": row["article__title"],
+                "slug": row["article__slug"],
+                "views": int(row["total"] or 0),
+            }
+            for row in top
+        ]
+        since_dt = timezone.now() - timedelta(days=7)
+        new_subscribers = NewsletterSubscriber.objects.filter(
+            created_at__gte=since_dt
+        ).count()
+        new_members = Membership.objects.filter(created_at__gte=since_dt).count()
+        daily = []
+        for offset in range(13, -1, -1):
+            day = today - timedelta(days=offset)
+            daily.append({"date": day.isoformat(), "views": by_date.get(day, 0)})
+        return Response(
+            {
+                "views_last_7": views_last_7,
+                "views_last_30": views_last_30,
+                "top_articles": top_articles,
+                "daily": daily,
+                "new_subscribers": new_subscribers,
+                "new_members": new_members,
+            }
+        )

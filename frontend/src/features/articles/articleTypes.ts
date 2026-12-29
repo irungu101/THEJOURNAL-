@@ -101,6 +101,7 @@ export interface ArticleListEntry {
   is_featured?: boolean
   readingTimeMinutes?: number
   reading_time_minutes?: number
+  views?: number
 }
 
 export interface ArticleDetailEntry {

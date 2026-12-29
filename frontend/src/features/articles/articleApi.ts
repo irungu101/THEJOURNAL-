@@ -35,6 +35,7 @@ interface CreatorArticleListEntryResponse {
   updated_at: string
   is_featured: boolean
   reading_time_minutes: number
+  views?: number
 }
 
 interface CreatorArticleListResponseData {
@@ -122,6 +123,7 @@ function toCreatorArticle(
     updatedAt: entry.updated_at,
     isFeatured: entry.is_featured,
     readingTimeMinutes: entry.reading_time_minutes,
+    views: entry.views ?? 0,
   }
 }
 

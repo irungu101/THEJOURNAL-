@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiError } from '../features/auth/apiClient'
+import { ApiError, getJson } from '../features/auth/apiClient'
 import { AuthContext } from '../features/auth/auth-context'
 import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import { useStudioDashboard } from '../features/studio/studioQueries'
@@ -96,6 +96,15 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`
 }
 
+interface ReadingInsights {
+  views_last_7: number
+  views_last_30: number
+  top_articles: Array<{ id: number; title: string; slug: string; views: number }>
+  daily: Array<{ date: string; views: number }>
+  new_subscribers: number
+  new_members: number
+}
+
 function StudioDashboardPage() {
   const dashboardQuery = useStudioDashboard()
   const dashboard = dashboardQuery.data
@@ -103,6 +112,22 @@ function StudioDashboardPage() {
   const user = auth?.user ?? null
   const [bannerUrl, setBannerUrl] = useState('')
   const [checklistDismissed, setChecklistDismissed] = useState(false)
+  const [insights, setInsights] = useState<ReadingInsights | null>(null)
+  const [insightsError, setInsightsError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getJson<ReadingInsights>('/studio/insights/')
+      .then((value) => {
+        if (active) setInsights(value)
+      })
+      .catch(() => {
+        if (active) setInsightsError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -294,6 +319,79 @@ function StudioDashboardPage() {
                 </Link>
               </div>
             </div>
+          </section>
+
+          <section aria-labelledby="studio-reading-title" className="studio-reading-card">
+            <header className="studio-dashboard-panel-heading">
+              <div>
+                <span className="studio-eyebrow">Reading</span>
+                <h2 id="studio-reading-title">Reading in the last 30 days</h2>
+              </div>
+            </header>
+            {insightsError && (
+              <p className="studio-dashboard-muted">Reading numbers are unavailable right now.</p>
+            )}
+            {!insights && !insightsError && (
+              <p className="studio-dashboard-muted" role="status">Loading reading numbers…</p>
+            )}
+            {insights && (
+              <div className="studio-reading-grid">
+                <div className="studio-reading-stats">
+                  <div>
+                    <span>Views, last 7 days</span>
+                    <strong>{insights.views_last_7.toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span>Views, last 30 days</span>
+                    <strong>{insights.views_last_30.toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span>New subscribers this week</span>
+                    <strong>{insights.new_subscribers.toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span>New members this week</span>
+                    <strong>{insights.new_members.toLocaleString()}</strong>
+                  </div>
+                </div>
+                {insights.daily.length > 0 && (
+                  <svg
+                    aria-label="Daily views in the last 14 days"
+                    className="studio-reading-chart"
+                    role="img"
+                    viewBox={`0 0 ${insights.daily.length * 14} 48`}
+                  >
+                    {insights.daily.map((day, index) => {
+                      const max = Math.max(1, ...insights.daily.map((item) => item.views))
+                      const height = Math.max(2, (day.views / max) * 40)
+                      return (
+                        <rect
+                          fill="currentColor"
+                          height={height}
+                          key={day.date}
+                          rx={1}
+                          width={10}
+                          x={index * 14 + 2}
+                          y={44 - height}
+                        >
+                          <title>{`${day.date}: ${day.views} views`}</title>
+                        </rect>
+                      )
+                    })}
+                  </svg>
+                )}
+                {insights.top_articles.length > 0 && (
+                  <ol className="studio-reading-top">
+                    {insights.top_articles.map((article) => (
+                      <li key={article.id}>
+                        <Link to={`/studio/articles/${article.id}/edit`}>{article.title}</Link>
+                        <span>{article.views.toLocaleString()} views</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
           </section>
 
           <div className="studio-dashboard-groups">

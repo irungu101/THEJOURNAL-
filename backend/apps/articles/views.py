@@ -1,4 +1,8 @@
-from django.db.models import Case, Count, Q, Value, When
+import logging
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.db.models import Case, Count, F, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -8,7 +12,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Article, ArticleComment, Bookmark, Category, Tag
+from .models import Article, ArticleComment, ArticleDailyView, Bookmark, Category, Tag
 from .permissions import (
     CanAccessArticleContent,
     CanAccessArticleDiscussion,
@@ -32,6 +36,53 @@ from .serializers import (
 from apps.accounts.permissions import is_publication_manager
 from apps.core.public_cache import PublicCacheListMixin, PublicCacheRetrieveMixin
 from apps.core.query_params import clean_search
+
+
+logger = logging.getLogger(__name__)
+BOT_USER_AGENT_PARTS = (
+    "bot",
+    "crawler",
+    "spider",
+    "slurp",
+    "bingpreview",
+    "curl/",
+    "wget/",
+    "python-requests",
+    "headless",
+    "uptime",
+    "monitor",
+)
+
+
+def _record_daily_view(request, article):
+    """Count one view per browser per article per Nairobi day. Never blocks."""
+    try:
+        if request.method != "GET":
+            return None
+        user_agent = (request.META.get("HTTP_USER_AGENT") or "").strip().lower()
+        if not user_agent or any(part in user_agent for part in BOT_USER_AGENT_PARTS):
+            return None
+        user = request.user
+        if user.is_authenticated and (
+            is_publication_manager(user) or getattr(user, "role", "") != "READER"
+        ):
+            return None
+        if not article.published_at or article.published_at > timezone.now():
+            return None
+        cookie_name = f"jv_{article.pk}"
+        if request.COOKIES.get(cookie_name):
+            return None
+        today = timezone.localdate(timezone=ZoneInfo("Africa/Nairobi"))
+        row, _ = ArticleDailyView.objects.get_or_create(
+            article=article, date=today, defaults={"view_count": 0}
+        )
+        ArticleDailyView.objects.filter(pk=row.pk).update(
+            view_count=F("view_count") + 1
+        )
+        return cookie_name
+    except Exception:
+        logger.exception("daily_view_record_failed article=%s", getattr(article, "pk", None))
+        return None
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -160,6 +211,7 @@ class ArticleDetailView(RetrieveAPIView):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
+        cookie_name = _record_daily_view(request, instance)
         user = request.user
         if user.is_authenticated:
             from apps.memberships.studio_views import lazy_reconcile_reader_payments
@@ -183,7 +235,17 @@ class ArticleDetailView(RetrieveAPIView):
                 )
             cache.set(cache_key, count + 1, timeout=3600)
         serializer = self.get_serializer(instance)
-        return Response(serializer.data)
+        response = Response(serializer.data)
+        if cookie_name:
+            response.set_cookie(
+                cookie_name,
+                "1",
+                max_age=86400,
+                httponly=True,
+                samesite="Lax",
+                secure=getattr(settings, "SESSION_COOKIE_SECURE", False),
+            )
+        return response
 
     def get_queryset(self):
         user = self.request.user if self.request.user.is_authenticated else None
