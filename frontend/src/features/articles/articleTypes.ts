@@ -266,6 +266,7 @@ export interface CreatorArticleListEntry {
   updatedAt: string
   isFeatured: boolean
   readingTimeMinutes: number
+  views: number
 }
 
 export interface CreatorArticleListResponse {
