@@ -25,6 +25,8 @@ def turnstile_enabled() -> bool:
 
 
 def _post_siteverify(payload: dict, timeout: int) -> dict:
+    if not SITEVERIFY_URL.startswith("https://challenges.cloudflare.com/"):
+        return {}
     data = urllib.parse.urlencode(payload).encode("utf-8")
     request = urllib.request.Request(
         SITEVERIFY_URL,
@@ -32,7 +34,7 @@ def _post_siteverify(payload: dict, timeout: int) -> dict:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - constant HTTPS URL checked above
         return json.loads(response.read().decode("utf-8"))
 
 
