@@ -76,7 +76,7 @@ describe('site settings and feature toggles', () => {
       results: [],
     })
     renderWithSettings(<EventsPage />, defaultSiteSettings)
-    expect(await screen.findByText(/no published events right now/i)).toBeInTheDocument()
+    expect(await screen.findByText(/There are no upcoming events right now/i)).toBeInTheDocument()
   })
 
   it('renders the announcement banner and dismisses it per visitor', () => {

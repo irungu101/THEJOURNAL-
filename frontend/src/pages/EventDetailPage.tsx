@@ -1,10 +1,20 @@
 import { rememberLoginIntent } from '../features/auth/postLoginRedirect'
-import { ArrowLeft, CalendarDays, LoaderCircle, MapPin, Share2, Ticket } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  LoaderCircle,
+  MapPin,
+  Minus,
+  Plus,
+  Share2,
+  Ticket,
+  User,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../features/auth/apiClient'
-import { Button, FormField, Input, Select } from '../components/ui/StudioForm'
 import { getAuthPath } from '../features/auth/returnPath'
 import { useAuth } from '../features/auth/useAuth'
 import {
@@ -13,30 +23,18 @@ import {
 } from '../features/events/eventQueries'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { formatMoney } from '../lib/money'
+import {
+  formatDurationMinutes,
+  formatNairobiPlain,
+  formatNairobiRange,
+} from '../lib/nairobiTime'
 import Money from '../components/common/Money'
 import './StudioEvents.css'
 
-function formatEventDate(value: string | null) {
-  if (!value) return 'Not set'
+function parseDate(value: string | null | undefined): Date | null {
+  if (!value) return null
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Not set'
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Africa/Nairobi',
-    }).format(date)
-  } catch {
-    return date.toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
-  }
-}
-
-function formatPrice(price: string, currency: string) {
-  return formatMoney(price, currency)
+  return Number.isNaN(date.getTime()) ? null : date
 }
 
 function EventDetailPage() {
@@ -46,12 +44,13 @@ function EventDetailPage() {
   const { user } = useAuth()
   const eventQuery = usePublicEvent(slug)
   const checkout = useInitializeEventTicketCheckout()
-  const [ticketTypeId, setTicketTypeId] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [selectedTypeId, setSelectedTypeId] = useState<number>(0)
+  const [quantity, setQuantity] = useState(1)
   const [holderNameDraft, setHolderNameDraft] = useState<string | null>(null)
   const [holderEmailDraft, setHolderEmailDraft] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState('')
   const [freeOrderId, setFreeOrderId] = useState<number | null>(null)
+  const [shareNote, setShareNote] = useState('')
   const readerDefaults = user?.role === 'READER' ? user : null
   const holderName = holderNameDraft ?? readerDefaults?.displayName ?? ''
   const holderEmail = holderEmailDraft ?? readerDefaults?.email ?? ''
@@ -59,9 +58,9 @@ function EventDetailPage() {
   if (eventQuery.isLoading) {
     return (
       <div className="public-event-detail">
-        <p className="public-events-state" role="status">
+        <div className="public-events-state" role="status">
           Loading event…
-        </p>
+        </div>
       </div>
     )
   }
@@ -78,8 +77,8 @@ function EventDetailPage() {
               ? 'This event is not published or does not exist.'
               : 'The event could not be loaded right now. Please try again later.'}
           </p>
-          <Link className="text-link" to="/events">
-            <ArrowLeft aria-hidden="true" size={14} /> Back to events
+          <Link className="button button-secondary" to="/events">
+            <ArrowLeft aria-hidden="true" size={14} /> All events
           </Link>
         </div>
       </div>
@@ -87,22 +86,23 @@ function EventDetailPage() {
   }
 
   const event = eventQuery.data
+  const startDate = parseDate(event.startAt)
+  const endDate = parseDate(event.effectiveEndAt ?? event.endAt)
+  const durationMinutes =
+    startDate && endDate ? Math.max(0, (endDate.getTime() - startDate.getTime()) / 60_000) : 0
   const selectedTicket =
-    event.ticketTypes.find((ticket) => String(ticket.id) === ticketTypeId) ??
+    event.ticketTypes.find((ticket) => ticket.id === selectedTypeId) ??
     event.ticketTypes[0]
-  const loginPath = getAuthPath(
-    '/login',
-    `${location.pathname}${location.search}`,
-  )
+  const loginPath = getAuthPath('/login', `${location.pathname}${location.search}`)
   const remaining = (ticket: { remainingQuantity?: number; quantityAvailable: number }) =>
     ticket.remainingQuantity ?? ticket.quantityAvailable
-  const endValue = event.effectiveEndAt ?? event.endAt
+  const ticketEnd = parseDate(event.effectiveEndAt ?? event.endAt)
   const eventEnded =
     event.salesStatus === 'EVENT_ENDED' ||
-    (endValue ? new Date(endValue).getTime() <= Date.now() : false)
+    (ticketEnd ? ticketEnd.getTime() <= Date.now() : false)
   const ticketSalesStatus =
     selectedTicket?.salesStatus ??
-    (event.stopSalesAtStart && new Date(event.startAt).getTime() <= Date.now()
+    (event.stopSalesAtStart && parseDate(event.startAt)!.getTime() <= Date.now()
       ? 'SALES_CLOSED'
       : event.salesStatus)
   let salesState = 'ON_SALE'
@@ -127,18 +127,56 @@ function EventDetailPage() {
   }
   const salesStateLabel = salesLabel[salesState] ?? 'Tickets on sale'
   const salesStateClass = salesState.toLowerCase().replace(/_/g, '-')
+  const openDate =
+    parseDate(event.salesStartAt) ??
+    parseDate(selectedTicket?.salesStartAt ?? event.salesStartAt)
+  const whenText =
+    startDate && endDate
+      ? formatNairobiRange(startDate, endDate)
+      : startDate
+        ? formatNairobiPlain(startDate)
+        : 'Date to be confirmed'
+  const venueText =
+    event.deliveryMode === 'ONLINE'
+      ? 'Online event'
+      : [event.venue, event.location].filter(Boolean).join(', ') || 'Venue to be confirmed'
+  const mapQuery = event.deliveryMode === 'ONLINE' ? '' : venueText
+  const totalPrice = selectedTicket
+    ? Number(selectedTicket.price) * Math.max(1, quantity)
+    : 0
+  const selectedIsFree = selectedTicket ? Number(selectedTicket.price) === 0 : false
+  const maxQuantity = selectedTicket
+    ? Math.max(
+        1,
+        Math.min(
+          selectedTicket.perOrderLimit ?? 10,
+          remaining(selectedTicket),
+          10,
+        ),
+      )
+    : 1
+
+  function chooseQuantity(next: number) {
+    if (!selectedTicket) return
+    setSelectedTypeId(selectedTicket.id)
+    setQuantity(Math.max(1, Math.min(maxQuantity, next)))
+  }
+
+  function selectType(ticketId: number) {
+    if (selectedTypeId === ticketId) return
+    setSelectedTypeId(ticketId)
+    setQuantity(1)
+  }
 
   async function handleCheckout(submitEvent: FormEvent<HTMLFormElement>) {
     submitEvent.preventDefault()
     setCheckoutError('')
     if (!selectedTicket) return
-    const parsedQuantity = Number(quantity)
-    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
-      setCheckoutError('Choose a valid ticket quantity.')
-      return
-    }
+    const parsedQuantity = Math.max(1, Math.min(maxQuantity, quantity))
     if (parsedQuantity > (selectedTicket.perOrderLimit ?? 10)) {
-      setCheckoutError(`You can get up to ${selectedTicket.perOrderLimit ?? 10} tickets per person for this ticket type.`)
+      setCheckoutError(
+        `You can get up to ${selectedTicket.perOrderLimit ?? 10} tickets per person for this ticket type.`,
+      )
       return
     }
     if (!holderName.trim() || !holderEmail.trim()) {
@@ -161,9 +199,7 @@ function EventDetailPage() {
           result.authorizationUrl,
         )
         if (!authorizationUrl) {
-          setCheckoutError(
-            'Checkout could not be opened safely. Please try again later.',
-          )
+          setCheckoutError('Checkout could not be opened safely. Please try again later.')
           return
         }
         checkoutNavigation.redirectToPaystack(authorizationUrl)
@@ -181,249 +217,315 @@ function EventDetailPage() {
     }
   }
 
+  async function handleShare() {
+    const url = `${window.location.origin}/events/${encodeURIComponent(event.slug)}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: event.title, url })
+        return
+      } catch {
+        /* fall through to copy */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareNote('Link copied.')
+    } catch {
+      setShareNote('Could not copy the link. Copy it from the address bar.')
+    }
+  }
+
   return (
-    <div className="public-event-detail">
-      <Link className="text-link" to="/events">
+    <article className="public-event-detail">
+      <Link className="text-link event-detail-back" to="/events">
         <ArrowLeft aria-hidden="true" size={14} /> All events
       </Link>
-      <span className="eyebrow" style={{ display: 'block', marginTop: '1rem' }}>
-        {event.deliveryMode === 'ONLINE' ? 'Online event' : 'In person'}
-      </span>
-      <h1>{event.title}</h1>
+      <header className="event-detail-header">
+        <span className="event-detail-type">
+          {event.deliveryMode === 'ONLINE' ? 'Online' : 'In person'}
+        </span>
+        <h1>{event.title}</h1>
+      </header>
+      {event.coverImageUrl && (
+        <img alt="" className="public-event-detail-cover" src={event.coverImageUrl} />
+      )}
       {event.salesStatus === 'CANCELLED' && (
-        <p className="public-events-state" role="alert">
+        <p className="event-detail-banner" role="alert">
           This event has been cancelled.
         </p>
       )}
-      <div className="public-event-meta">
-        <CalendarDays aria-hidden="true" size={14} />{' '}
-        {formatEventDate(event.startAt)} –{' '}
-        {event.effectiveEndAt || event.endAt
-          ? formatEventDate(event.effectiveEndAt ?? event.endAt)
-          : '11:59 PM on the start day'}{' '}
-        (Nairobi time)
-      </div>
-      <div className="public-event-meta">
-        <MapPin aria-hidden="true" size={14} />{' '}
-        {event.deliveryMode === 'ONLINE'
-          ? 'Online event'
-          : [event.venue, event.location].filter(Boolean).join(', ') ||
-            'Venue to be confirmed'}
-      </div>
-      {event.organizerType === 'EXTERNAL' && event.organizerName && (
-        <p className="public-event-meta">
-          Organised by {event.organizerName}, hosted on this publication.
-        </p>
-      )}
-      <div className="public-event-actions">
-        <a
-          className="studio-secondary-action"
-          href={`/api/v1/events/${encodeURIComponent(event.slug)}/calendar.ics/`}
-        >
-          <CalendarDays aria-hidden="true" size={14} /> Add to calendar
-        </a>
-        <button
-          className="studio-secondary-action"
-          onClick={async () => {
-            const url = `${window.location.origin}/events/${encodeURIComponent(event.slug)}`
-            if (navigator.share) {
-              try {
-                await navigator.share({ title: event.title, url })
-                return
-              } catch {
-                /* fall through */
-              }
-            }
-            try {
-              await navigator.clipboard.writeText(url)
-            } catch {
-              /* ignore */
-            }
-          }}
-          type="button"
-        >
-          <Share2 aria-hidden="true" size={14} /> Share
-        </button>
-      </div>
-      {event.coverImageUrl && (
-        <img
-          alt=""
-          className="public-event-detail-cover"
-          src={event.coverImageUrl}
-        />
-      )}
-      {event.description && (
-        <p className="public-event-detail-description">{event.description}</p>
-      )}
 
-      <section aria-labelledby="public-event-tickets-title">
-        <h2 id="public-event-tickets-title" className="eyebrow">
-          Tickets
-          {event.ticketTypes.length > 0 && (
-            <span
-              className={`public-event-sales-state is-${salesStateClass}`}
-              role="status"
+      <div className="event-detail-layout">
+        <div className="event-detail-main">
+          <dl className="event-detail-facts">
+            <div className="event-detail-row">
+              <dt>
+                <CalendarDays aria-hidden="true" size={16} /> When
+              </dt>
+              <dd>
+                {whenText}
+                <span className="event-detail-zone">Nairobi time</span>
+              </dd>
+            </div>
+            <div className="event-detail-row">
+              <dt>
+                <MapPin aria-hidden="true" size={16} /> Where
+              </dt>
+              <dd>
+                {venueText}
+                {mapQuery && (
+                  <a
+                    className="text-link"
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    Open in maps
+                  </a>
+                )}
+                {event.deliveryMode === 'ONLINE' && (
+                  <span className="event-detail-note">
+                    The joining link is sent with your ticket.
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="event-detail-row">
+              <dt>
+                <Clock aria-hidden="true" size={16} /> Duration
+              </dt>
+              <dd>{durationMinutes > 0 ? formatDurationMinutes(durationMinutes) : 'To be confirmed'}</dd>
+            </div>
+            <div className="event-detail-row">
+              <dt>
+                <User aria-hidden="true" size={16} /> Organiser
+              </dt>
+              <dd>
+                {event.organizerType === 'EXTERNAL' && event.organizerName
+                  ? `${event.organizerName}, hosted on this publication`
+                  : 'The Journal'}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="event-detail-actions">
+            <a
+              className="button button-secondary"
+              href={`/api/v1/events/${encodeURIComponent(event.slug)}/calendar.ics/`}
             >
-              {salesStateLabel}
-            </span>
-          )}
-        </h2>
-        {event.ticketTypes.length === 0 ? (
-          <p className="public-events-state">
-            Ticket information will be announced soon.
-          </p>
-        ) : (
-          <ul className="public-event-ticket-list">
-            {event.ticketTypes.map((ticket) => (
-              <li key={ticket.id}>
-                <span>
-                  <strong>{ticket.name}</strong>
-                  {ticket.description && (
-                    <span className="public-event-meta">
-                      {' '}
-                      · {ticket.description}
-                    </span>
-                  )}
-                </span>
-                <span>
-                  {Number(ticket.price) === 0 ? (
-                    'Free'
-                  ) : (
-                    <Money amount={ticket.price} currency={ticket.currency} />
-                  )}{' '}
-                  · {remaining(ticket) > 0 ? `${remaining(ticket)} available` : 'Sold out'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {event.ticketTypes.length > 0 && freeOrderId !== null && (
-          <div className="public-events-state" role="status">
-            <p>
-              <Ticket aria-hidden="true" size={14} /> Your free ticket
-              {freeOrderId ? ` (#${freeOrderId})` : ''} has been issued.
-            </p>
-            <Link className="text-link" to={`/tickets/${freeOrderId}`}>
-              View your tickets
-            </Link>
+              <CalendarDays aria-hidden="true" size={15} /> Add to calendar
+            </a>
+            <button
+              className="button button-secondary"
+              onClick={() => void handleShare()}
+              type="button"
+            >
+              <Share2 aria-hidden="true" size={15} /> Share
+            </button>
           </div>
-        )}
-        {event.ticketTypes.length > 0 && freeOrderId === null && !user && (
-          <p className="public-event-meta">
-            <Link
-              className="text-link"
-              onClick={() =>
-                rememberLoginIntent(`${location.pathname}${location.search}`, 'tickets')
-              }
-              to={loginPath}
-            >
-              Log in
-            </Link>{' '}
-            with a reader account to buy tickets.
-          </p>
-        )}
-        {event.ticketTypes.length > 0 && freeOrderId === null && user && user.role !== 'READER' && (
-          <p className="public-event-meta">
-            Ticket checkout is available from a reader account.
-          </p>
-        )}
-        {event.ticketTypes.length > 0 && freeOrderId === null && user?.role === 'READER' && (
-          <form onSubmit={(event) => void handleCheckout(event)} noValidate>
-            <FormField label="Ticket type">
-              <Select
-                aria-label="Ticket type"
-                onChange={(changeEvent) => setTicketTypeId(changeEvent.target.value)}
-                value={selectedTicket ? String(selectedTicket.id) : ''}
-              >
-                {event.ticketTypes.map((ticket) => (
-                  <option key={ticket.id} value={ticket.id}>
-                    {ticket.name} —{' '}
-                    {Number(ticket.price) === 0
-                      ? 'Free'
-                      : formatPrice(ticket.price, ticket.currency)}{' '}
-                    ({remaining(ticket)} available)
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="Quantity">
-              <Input
-                aria-label="Quantity"
-                inputMode="numeric"
-                max={Math.max(1, Math.min(10, selectedTicket ? remaining(selectedTicket) : 1))}
-                min={1}
-                onChange={(changeEvent) => setQuantity(changeEvent.target.value)}
-                type="number"
-                value={quantity}
-              />
-            </FormField>
-            <FormField label="Ticket holder name">
-              <Input
-                aria-label="Ticket holder name"
-                onChange={(changeEvent) => setHolderNameDraft(changeEvent.target.value)}
-                required
-                type="text"
-                value={holderName}
-              />
-            </FormField>
-            <FormField label="Ticket holder email">
-              <Input
-                aria-label="Ticket holder email"
-                onChange={(changeEvent) => setHolderEmailDraft(changeEvent.target.value)}
-                required
-                type="email"
-                value={holderEmail}
-              />
-            </FormField>
-            {selectedTicket && (
-              <p className="public-event-meta">
-                Total due now:{' '}
-                <strong>
-                  {Number(selectedTicket.price) === 0 ? (
-                    'Free'
-                  ) : (
-                    <Money
-                      amount={(
-                        Number(selectedTicket.price) *
-                        (Number(quantity) || 1)
-                      ).toFixed(2)}
-                      currency={selectedTicket.currency}
-                    />
-                  )}
-                </strong>
-              </p>
-            )}
-            <p className="checkout-terms-note">
-              By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+          {shareNote && (
+            <p className="event-detail-note" role="status">
+              {shareNote}
             </p>
-            {checkoutError && (
-              <p className="public-events-state" role="alert">
-                {checkoutError}
-              </p>
+          )}
+
+          {event.description && (
+            <section className="event-detail-section">
+              <h2>About this event</h2>
+              <p className="public-event-detail-description">{event.description}</p>
+            </section>
+          )}
+        </div>
+
+        <aside aria-labelledby="public-event-tickets-title" className="event-ticket-panel">
+          <div className="event-ticket-panel-head">
+            <h2 id="public-event-tickets-title">Tickets</h2>
+            {event.ticketTypes.length > 0 && (
+              <span className={`public-event-sales-state is-${salesStateClass}`} role="status">
+                {salesStateLabel}
+              </span>
             )}
-            <Button
-              disabled={
-                checkout.isPending ||
-                !selectedTicket ||
-                salesState !== 'ON_SALE'
-              }
-              loading={checkout.isPending}
-              type="submit"
-              variant="primary"
-            >
-              {checkout.isPending && (
-                <LoaderCircle aria-hidden="true" size={15} />
+          </div>
+
+          {salesState === 'CANCELLED' && (
+            <p className="event-detail-banner calm">Ticket sales are closed because this event was cancelled.</p>
+          )}
+          {salesState === 'NOT_STARTED' && (
+            <p className="event-ticket-note">
+              {openDate
+                ? `Sales open ${formatNairobiPlain(openDate)} (Nairobi time).`
+                : 'Ticket sales have not started yet.'}
+            </p>
+          )}
+          {salesState === 'SALES_CLOSED' && (
+            <p className="event-ticket-note">Ticket sales for this event are closed.</p>
+          )}
+          {salesState === 'EVENT_ENDED' && (
+            <p className="event-ticket-note">This event has ended.</p>
+          )}
+          {salesState === 'SOLD_OUT' && (
+            <p className="event-ticket-note">All tickets for this event are sold out.</p>
+          )}
+
+          {event.ticketTypes.length === 0 ? (
+            <p className="public-events-state">Ticket information will be announced soon.</p>
+          ) : (
+            <ul className="event-ticket-rows">
+              {event.ticketTypes.map((ticket) => {
+                const isSelected = selectedTicket?.id === ticket.id
+                const left = remaining(ticket)
+                const rowQuantity = isSelected ? quantity : 0
+                return (
+                  <li
+                    className={`event-ticket-row${isSelected ? ' is-selected' : ''}`}
+                    key={ticket.id}
+                  >
+                    <div className="event-ticket-row-info">
+                      <button
+                        className="event-ticket-row-name"
+                        onClick={() => selectType(ticket.id)}
+                        type="button"
+                      >
+                        {ticket.name}
+                      </button>
+                      {ticket.description && (
+                        <span className="event-ticket-row-note">{ticket.description}</span>
+                      )}
+                      {left > 0 && left <= 10 && (
+                        <span className="event-ticket-row-low">Only {left} left</span>
+                      )}
+                    </div>
+                    <div className="event-ticket-row-price">
+                      {Number(ticket.price) === 0 ? (
+                        <span className="money-main">Free</span>
+                      ) : (
+                        <Money amount={ticket.price} currency={ticket.currency} />
+                      )}
+                    </div>
+                    <div className="event-ticket-stepper" aria-label={`Quantity for ${ticket.name}`}>
+                      <button
+                        aria-label={`Decrease quantity for ${ticket.name}`}
+                        disabled={!isSelected || rowQuantity <= 1}
+                        onClick={() => chooseQuantity(quantity - 1)}
+                        type="button"
+                      >
+                        <Minus aria-hidden="true" size={14} />
+                      </button>
+                      <span aria-live="polite">{rowQuantity}</span>
+                      <button
+                        aria-label={`Increase quantity for ${ticket.name}`}
+                        disabled={
+                          salesState !== 'ON_SALE' ||
+                          left <= 0 ||
+                          (isSelected && rowQuantity >= maxQuantity)
+                        }
+                        onClick={() => {
+                          if (!isSelected) {
+                            selectType(ticket.id)
+                            setQuantity(1)
+                          } else {
+                            chooseQuantity(quantity + 1)
+                          }
+                        }}
+                        type="button"
+                      >
+                        <Plus aria-hidden="true" size={14} />
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          {freeOrderId !== null && (
+            <div className="event-ticket-note" role="status">
+              <p>
+                <Ticket aria-hidden="true" size={14} /> Your free ticket
+                {freeOrderId ? ` (#${freeOrderId})` : ''} has been issued.
+              </p>
+              <Link className="button button-primary" to="/account">
+                My tickets
+              </Link>
+            </div>
+          )}
+
+          {event.ticketTypes.length > 0 && freeOrderId === null && !user && (
+            <p className="event-ticket-note">
+              <Link
+                className="text-link"
+                onClick={() =>
+                  rememberLoginIntent(`${location.pathname}${location.search}`, 'tickets')
+                }
+                to={loginPath}
+              >
+                Log in
+              </Link>{' '}
+              with a reader account to buy tickets.
+            </p>
+          )}
+          {event.ticketTypes.length > 0 && freeOrderId === null && user && user.role !== 'READER' && (
+            <p className="event-ticket-note">Ticket checkout is available from a reader account.</p>
+          )}
+          {event.ticketTypes.length > 0 && freeOrderId === null && user?.role === 'READER' && (
+            <form className="event-ticket-form" onSubmit={(formEvent) => void handleCheckout(formEvent)} noValidate>
+              <label className="event-ticket-field">
+                <span>Ticket holder name</span>
+                <input
+                  aria-label="Ticket holder name"
+                  onChange={(changeEvent) => setHolderNameDraft(changeEvent.target.value)}
+                  required
+                  type="text"
+                  value={holderName}
+                />
+              </label>
+              <label className="event-ticket-field">
+                <span>Ticket holder email</span>
+                <input
+                  aria-label="Ticket holder email"
+                  onChange={(changeEvent) => setHolderEmailDraft(changeEvent.target.value)}
+                  required
+                  type="email"
+                  value={holderEmail}
+                />
+              </label>
+              {selectedTicket && (
+                <p className="event-ticket-total">
+                  <span>Total</span>
+                  <strong>
+                    {selectedIsFree ? (
+                      'Free'
+                    ) : (
+                      <Money amount={totalPrice.toFixed(2)} currency={selectedTicket.currency} />
+                    )}
+                  </strong>
+                </p>
               )}
-              {salesState !== 'ON_SALE'
-                ? salesStateLabel
-                : selectedTicket && Number(selectedTicket.price) === 0
-                  ? 'Get free ticket'
-                  : 'Pay for tickets'}
-            </Button>
-          </form>
-        )}
-      </section>
-    </div>
+              {checkoutError && (
+                <p className="event-ticket-error" role="alert">
+                  {checkoutError}
+                </p>
+              )}
+              <button
+                className="button button-primary event-ticket-submit"
+                disabled={checkout.isPending || !selectedTicket || salesState !== 'ON_SALE'}
+                type="submit"
+              >
+                {checkout.isPending && <LoaderCircle aria-hidden="true" size={15} />}
+                {salesState !== 'ON_SALE'
+                  ? salesStateLabel
+                  : selectedIsFree
+                    ? 'RSVP'
+                    : 'Get tickets'}
+              </button>
+              <p className="checkout-terms-note">
+                By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
+              </p>
+            </form>
+          )}
+        </aside>
+      </div>
+    </article>
   )
 }
 

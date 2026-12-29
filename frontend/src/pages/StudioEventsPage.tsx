@@ -285,8 +285,24 @@ function StudioEventsPage() {
                         className="studio-secondary-action"
                         to={`/studio/events/${event.id}/checkin`}
                       >
-                        <Ticket aria-hidden="true" size={15} /> Check in
+                        <Ticket aria-hidden="true" size={15} /> Attendees
                       </Link>
+                      <Link
+                        className="studio-secondary-action"
+                        to={`/studio/scan?event=${event.id}`}
+                      >
+                        <Ticket aria-hidden="true" size={15} /> Open scanner
+                      </Link>
+                      <button
+                        className="studio-secondary-action"
+                        onClick={() => {
+                          const url = `${window.location.origin}/events/${encodeURIComponent(event.slug)}`
+                          void navigator.clipboard?.writeText(url)
+                        }}
+                        type="button"
+                      >
+                        <ExternalLink aria-hidden="true" size={15} /> Share link
+                      </button>
                       {event.status === 'PUBLISHED' && (
                         <a
                           className="studio-secondary-action"

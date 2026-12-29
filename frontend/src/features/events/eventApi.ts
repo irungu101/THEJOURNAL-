@@ -152,6 +152,7 @@ function toPublicEvent(event: EventResponse): PublicEvent {
     organizerName: event.organizer_name ?? '',
     status: event.status ?? 'PUBLISHED',
     publishedAt: event.published_at,
+    ticketTypes: (event.ticket_types ?? []).map(toTicketType),
   }
 }
 

@@ -117,6 +117,7 @@ export interface PublicEvent {
   organizerType?: EventOrganizerType
   organizerName?: string
   publishedAt: string | null
+  ticketTypes?: EventTicketType[]
 }
 
 export interface PublicEventDetail extends PublicEvent {
