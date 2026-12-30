@@ -45,9 +45,9 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$ROOT/backend"
-# --nothreading keeps SQLite on one request thread so the crawl does not hit
-# "database is locked" errors.
-"$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading &
+# config.e2e_settings enables SQLite WAL mode, so the default threaded server
+# avoids both "database is locked" and refused connections under browser load.
+"$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do

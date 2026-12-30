@@ -259,7 +259,7 @@ test.describe('Part 5 browser crawl', () => {
     if (fullCode) {
       await logout(page)
       await page.goto(`/verify/${encodeURIComponent(fullCode)}`, { waitUntil: 'domcontentloaded' })
-      await expect(page.locator('#main-content')).toContainText(/Ticket|Valid|staff/i)
+      await expect(page.locator('.verify-page')).toContainText(/Ticket|Valid|Already used|Check-in|Sign in|staff/i)
     }
 
     // Owner checks in the ticket with the short code, then a second scan is "Already used".

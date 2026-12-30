@@ -33,7 +33,7 @@ Push-Location "$Root\backend"
 Pop-Location
 
 Write-Host "==> Starting app server on 127.0.0.1:8000"
-$Server = Start-Process -FilePath $Py -ArgumentList "manage.py", "runserver", "127.0.0.1:8000", "--noreload", "--insecure", "--nothreading" -WorkingDirectory "$Root\backend" -PassThru -WindowStyle Hidden
+$Server = Start-Process -FilePath $Py -ArgumentList "manage.py", "runserver", "127.0.0.1:8000", "--noreload", "--insecure" -WorkingDirectory "$Root\backend" -PassThru -WindowStyle Hidden
 
 try {
   $Ready = $false
