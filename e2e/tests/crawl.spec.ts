@@ -42,7 +42,6 @@ const READER_ROUTES = [
   '/account?tab=pass',
   '/notifications',
   '/checkout',
-  '/orders/2',
   '/tickets/2',
 ]
 
@@ -50,6 +49,7 @@ const MEMBER_ROUTES = [
   ...READER_ROUTES,
   '/account?tab=tickets',
   '/orders/1',
+  '/orders/2',
   '/tickets/1',
   '/community',
 ]
@@ -166,9 +166,8 @@ async function crawlRole(
 }
 
 test.describe('Part 5 browser crawl', () => {
-  test.setTimeout(1_800_000)
-
   test('visits every route as logged-out, reader, member and owner at five widths in both themes', async ({ page }) => {
+    test.setTimeout(1_800_000)
     await stubVendor(page)
     const failures: string[] = []
     await logout(page)
@@ -184,10 +183,15 @@ test.describe('Part 5 browser crawl', () => {
   })
 
   test('mobile menu, empty form validation, paid article gate and pass/ticket layout', async ({ page }) => {
+    test.setTimeout(180_000)
+    page.setDefaultTimeout(6000)
     await stubVendor(page)
     const failures: string[] = []
     const onConsole = (message: { type(): string; text(): string }) => {
-      if (message.type() === 'error') failures.push(`console: ${message.text()}`)
+      if (message.type() !== 'error') return
+      // Auth probes (401/403) and the deliberate second scan (409) are expected.
+      if (/Failed to load resource.*status of (401|403|409)/i.test(message.text())) return
+      failures.push(`console: ${message.text()}`)
     }
     page.on('console', onConsole)
 
@@ -210,7 +214,7 @@ test.describe('Part 5 browser crawl', () => {
 
     // Paid article logged out: gate is shown, API hides the body.
     await page.goto('/articles/inside-the-editorial-desk', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('.article-access-card')).toBeVisible()
+    await expect(page.locator('.article-access-card').first()).toBeVisible()
     const apiStatus = await page.evaluate(async () => {
       const response = await fetch('/api/v1/articles/inside-the-editorial-desk/', {
         credentials: 'include',
@@ -279,11 +283,20 @@ test.describe('Part 5 browser crawl', () => {
     await page.getByRole('button', { name: /Look up/i }).click()
     await expect(page.locator('#main-content')).toContainText(/Pass|Pickup|order|Collect|Invalid/i)
 
-    // Studio mobile menu opens.
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/studio', { waitUntil: 'domcontentloaded' })
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    await expect(page.locator('#studio-navigation')).toBeVisible()
+    // Below 820px Studio uses the horizontal tab strip, and the page never overflows.
+    for (const width of [768, 375]) {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
+      await page.goto('/studio', { waitUntil: 'domcontentloaded' })
+      const tabs = page.getByRole('navigation', { name: 'Studio tabs' })
+      await expect(tabs).toBeVisible()
+      await tabs.getByRole('link', { name: 'Articles', exact: true }).click()
+      await expect(page).toHaveURL(/\/studio\/articles$/)
+      const studioOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      )
+      if (studioOverflow) failures.push(`studio articles overflows at ${width}`)
+    }
+
 
     page.off('console', onConsole)
     expect(failures, failures.slice(0, 20).join('\n')).toEqual([])
