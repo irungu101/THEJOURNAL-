@@ -42,13 +42,13 @@ describe('account layout sweep', () => {
     expect(appCss).toMatch(/accounts|account/)
   })
 
-  it('keeps the welcome heading on one line at clamp(24px, 3vw, 32px)', () => {
+  it('keeps the welcome heading readable at clamp(17px, 4.4vw, 28px)', () => {
     expect(accountTsx).toContain('className="account-home-heading"')
     expect(accountCss).toMatch(
       /\.account-home-heading\s*\{[^}]*white-space:\s*nowrap/s,
     )
     expect(accountCss).toMatch(
-      /\.account-home-hero-copy h1\s*\{[^}]*font-size:\s*clamp\(24px,\s*3vw,\s*32px\)/s,
+      /\.account-home-hero-copy h1\s*\{[^}]*font-size:\s*clamp\(17px,\s*4\.4vw,\s*28px\)/s,
     )
   })
 

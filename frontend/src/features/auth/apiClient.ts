@@ -325,13 +325,18 @@ export async function postForm<T>(path: string, formData: FormData): Promise<T> 
   })
 }
 
-export async function deleteJson<T = void>(path: string): Promise<T> {
+export async function deleteJson<T = void>(
+  path: string,
+  data?: Record<string, unknown>,
+): Promise<T> {
   const csrf = await request<{ csrf_token: string }>('/auth/csrf/')
   return request<T>(path, {
     method: 'DELETE',
     headers: {
+      ...(data ? { 'Content-Type': 'application/json' } : {}),
       'X-CSRFToken': csrf.csrf_token,
     },
+    ...(data ? { body: JSON.stringify(data) } : {}),
   })
 }
 

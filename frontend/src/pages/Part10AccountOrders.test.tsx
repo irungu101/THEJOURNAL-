@@ -228,6 +228,10 @@ describe('Part 10 Orders and tickets screen', () => {
     expect(await screen.findByText('Pick up at Westlands · Mon to Sat, 9am to 6pm')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Past' })).toBeInTheDocument()
     expect(screen.getByText('Deliver to Westlands · 1 to 2 days')).toBeInTheDocument()
+    expect(screen.getAllByText('PICK-123').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Copy code' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Print receipt/i })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Show pass' })).toHaveLength(2)
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Show pass' })[0])
     const passDialog = await screen.findByRole('dialog', { name: 'Show pass' })
@@ -247,6 +251,8 @@ describe('Part 10 Orders and tickets screen', () => {
     expect(within(ticketsPanel).getAllByText(/Alliance Francaise/).length).toBeGreaterThan(0)
     expect(within(ticketsPanel).getByRole('heading', { name: 'Past' })).toBeInTheDocument()
     expect(within(ticketsPanel).getByText('Past Reading')).toBeInTheDocument()
+    expect(within(ticketsPanel).getByText('TIX-ABC')).toBeInTheDocument()
+    expect(within(ticketsPanel).getAllByRole('button', { name: 'Copy code' }).length).toBeGreaterThan(0)
 
     fireEvent.click(within(ticketsPanel).getByRole('button', { name: 'Show ticket' }))
     const ticketDialog = await screen.findByRole('dialog', { name: 'Show ticket' })

@@ -15,7 +15,7 @@
   color: var(--color-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   font-weight: 600;
 }
 
@@ -62,7 +62,7 @@
   border-radius: 0.6rem;
   background: var(--color-surface-soft);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .studio-account-list {
@@ -99,7 +99,7 @@
   border-radius: 999px;
   background: var(--color-accent-soft);
   color: var(--color-heading);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
   font-weight: 700;
 }
 
@@ -118,13 +118,13 @@
 
 .studio-account-open strong {
   color: var(--color-heading);
-  font-size: 0.86rem;
+  font-size: max(14px, 0.86rem);
   overflow-wrap: anywhere;
 }
 
 .studio-account-open small {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   overflow-wrap: anywhere;
 }
 
@@ -143,7 +143,7 @@
   border-radius: 999px;
   background: var(--color-surface-soft);
   color: var(--color-ink-soft);
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -169,7 +169,7 @@
   flex-wrap: wrap;
   gap: 0.35rem 0.9rem;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
 }
 
 .studio-account-manage {
@@ -184,7 +184,7 @@
   color: var(--color-heading);
   cursor: pointer;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -222,7 +222,7 @@
 }
 
 .studio-account-panel h3 {
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
 }
 
 .studio-account-panel-header {
@@ -254,14 +254,14 @@
 
 .studio-account-panel-section p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .studio-account-facts {
   display: grid;
   gap: 0.3rem;
   margin: 0;
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .studio-account-facts div {
@@ -298,12 +298,12 @@
 
 .studio-account-stat span {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
 }
 
 .studio-account-stat strong {
   color: var(--color-heading);
-  font-size: 0.86rem;
+  font-size: max(14px, 0.86rem);
 }
 
 .studio-account-action-group {
@@ -314,7 +314,7 @@
 .studio-account-action-group h4 {
   margin: 0.3rem 0 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -352,7 +352,7 @@
   padding: 0;
   list-style: none;
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: max(14px, 0.74rem);
 }
 
 .studio-account-audit-list li {
@@ -376,7 +376,7 @@
   width: 100%;
   border-collapse: collapse;
   background: var(--color-surface);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .studio-accounts-log-table th,
@@ -390,7 +390,7 @@
 
 .studio-accounts-log-table th {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -433,7 +433,7 @@
     content: attr(data-label);
     flex: none;
     color: var(--color-muted);
-    font-size: 0.68rem;
+    font-size: max(14px, 0.68rem);
     font-weight: 700;
   }
 }

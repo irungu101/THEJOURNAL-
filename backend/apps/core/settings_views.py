@@ -25,7 +25,12 @@ def public_settings_payload(settings_obj):
         "creatorBio": settings_obj.creator_bio,
         "headline": settings_obj.homepage_headline,
         "paragraph": settings_obj.homepage_paragraph,
+        "featuredSlug": settings_obj.homepage_featured_slug,
+        "homepageCategories": settings_obj.homepage_categories or [],
         "selectedWork": settings_obj.selected_work or [],
+        "seoTitle": settings_obj.seo_title,
+        "seoDescription": settings_obj.seo_description,
+        "seoImageUrl": settings_obj.seo_image_url,
         "usdRateKes": float(settings_obj.usd_rate_kes),
         "usdMarkupPercent": float(settings_obj.usd_markup_percent),
         "usdDisplayEnabled": settings_obj.usd_display_enabled,
@@ -70,7 +75,12 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "studio_banner_url",
             "homepage_headline",
             "homepage_paragraph",
+            "homepage_featured_slug",
+            "homepage_categories",
             "selected_work",
+            "seo_title",
+            "seo_description",
+            "seo_image_url",
             "creator_name",
             "creator_bio",
             "owner_notification_email",
@@ -136,6 +146,94 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
         value = (value or "").strip()
         if not value:
             raise serializers.ValidationError("Enter a site name.")
+        return value
+
+    def validate_selected_work(self, value):
+        if value in (None, ""):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Selected work must be a list of items.")
+        if len(value) > 6:
+            raise serializers.ValidationError("Choose up to 6 selected work items.")
+        cleaned = []
+        for index, item in enumerate(value):
+            if not isinstance(item, dict):
+                raise serializers.ValidationError("Each selected work item needs a title and link.")
+            title = str(item.get("title") or "").strip()[:120]
+            url = str(item.get("url") or item.get("link") or "").strip()[:500]
+            description = str(item.get("description") or "").strip()[:300]
+            image_url = str(item.get("image_url") or item.get("imageUrl") or "").strip()[:500]
+            if not title:
+                raise serializers.ValidationError("Each selected work item needs a title.")
+            if not url or not (
+                url.startswith("/") or url.startswith("https://") or url.startswith("http://")
+            ):
+                raise serializers.ValidationError(
+                    "Each selected work item needs a site link or a full https:// link."
+                )
+            if image_url and not (
+                image_url.startswith("/")
+                or image_url.startswith("https://")
+                or image_url.startswith("http://")
+            ):
+                raise serializers.ValidationError(
+                    "Use a full https:// image link or upload an image for selected work."
+                )
+            try:
+                order = int(item.get("order", index))
+            except (TypeError, ValueError):
+                order = index
+            cleaned.append(
+                {
+                    "title": title,
+                    "description": description,
+                    "url": url,
+                    "image_url": image_url,
+                    "order": order,
+                    "active": bool(item.get("active", True)),
+                }
+            )
+        cleaned.sort(key=lambda entry: entry["order"])
+        return cleaned
+
+    def validate_homepage_categories(self, value):
+        if value in (None, ""):
+            return []
+        if not isinstance(value, list) or not all(isinstance(slug, str) for slug in value):
+            raise serializers.ValidationError("Choose categories from the list.")
+        slugs = [slug.strip() for slug in value if slug.strip()]
+        if len(slugs) > 20:
+            raise serializers.ValidationError("Choose up to 20 categories.")
+        return list(dict.fromkeys(slugs))
+
+    def validate_homepage_featured_slug(self, value):
+        value = (value or "").strip()
+        if not value:
+            return ""
+        from apps.articles.models import Article
+
+        if not Article.objects.publicly_accessible().filter(slug=value).exists():
+            raise serializers.ValidationError("Choose a published article or leave it on Latest.")
+        return value
+
+    def validate_seo_title(self, value):
+        value = (value or "").strip()
+        if len(value) > 200:
+            raise serializers.ValidationError("Keep the default SEO title under 200 characters.")
+        return value
+
+    def validate_seo_description(self, value):
+        value = (value or "").strip()
+        if len(value) > 320:
+            raise serializers.ValidationError("Keep the default SEO description under 320 characters.")
+        return value
+
+    def validate_seo_image_url(self, value):
+        value = (value or "").strip()
+        if value and not (
+            value.startswith("/") or value.startswith("https://") or value.startswith("http://")
+        ):
+            raise serializers.ValidationError("Use a full https:// image link or upload an image.")
         return value
 
     def validate_owner_notification_email(self, value):

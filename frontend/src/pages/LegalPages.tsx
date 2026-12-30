@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './LegalPages.css'
@@ -9,19 +10,60 @@ interface LegalPageProps {
   children: React.ReactNode
 }
 
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
 function LegalPage({ eyebrow, title, updated, children }: LegalPageProps) {
   usePageMeta(`${title} — The Journal`, `${title} for The Journal.`)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [contents, setContents] = useState<{ id: string; label: string }[]>([])
+
+  useEffect(() => {
+    const headings = Array.from(bodyRef.current?.querySelectorAll('h2') ?? [])
+    const items = headings.map((heading) => {
+      const label = heading.textContent?.trim() || ''
+      const id = slugify(label)
+      heading.id = id
+      return { id, label }
+    })
+    setContents(items)
+  }, [children])
+
   return (
-    <article className="legal-page section-wrap">
-      <header className="legal-header">
-        <span className="eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p className="legal-updated">Last updated: {updated}</p>
-      </header>
-      <div className="legal-body">{children}</div>
-      <footer className="legal-footer">
-        <Link className="button button-outline" to="/">Back to the publication</Link>
-      </footer>
+    <article className="legal-page">
+      <div className="ed-container">
+        <div className="ed-measure legal-measure">
+          <header className="legal-header">
+            <span className="eyebrow">{eyebrow}</span>
+            <h1>{title}</h1>
+            <p className="legal-updated">Last updated: {updated}</p>
+          </header>
+          {contents.length > 0 && (
+            <nav aria-label="Contents" className="legal-toc">
+              <h2>Contents</h2>
+              <ol>
+                {contents.map((item) => (
+                  <li key={item.id}>
+                    <a href={`#${item.id}`}>{item.label}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <div className="legal-body ed-reading-column" ref={bodyRef}>
+            {children}
+          </div>
+          <footer className="legal-footer">
+            <Link className="button button-outline" to="/">
+              Back to the publication
+            </Link>
+          </footer>
+        </div>
+      </div>
     </article>
   )
 }

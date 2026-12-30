@@ -11,7 +11,7 @@
   border-radius: 0.55rem;
   background: var(--color-warning-soft);
   color: var(--color-warning-text);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   line-height: 1.55;
 }
 
@@ -22,7 +22,7 @@
 .studio-community-notice-success {
   margin: 0.8rem 0;
   color: var(--color-success);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-community-controls {
@@ -38,7 +38,7 @@
   display: grid;
   gap: 0.35rem;
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   font-weight: 650;
 }
 
@@ -86,7 +86,7 @@
 .studio-community-count {
   margin: 0.65rem 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-community-list {
@@ -116,14 +116,14 @@
 
 .studio-community-card header strong {
   color: var(--color-ink);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-community-card header span,
 .studio-community-card footer small,
 .studio-community-moderation-note {
   color: var(--color-muted);
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
   line-height: 1.5;
 }
 
@@ -136,7 +136,7 @@
 .studio-community-card > p {
   margin: 0.8rem 0;
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -185,7 +185,7 @@
 .studio-hub-heading p {
   margin: 0.3rem 0 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .studio-hub-cards {
@@ -222,12 +222,12 @@
 }
 
 .studio-hub-card strong {
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
 }
 
 .studio-hub-card small {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
 }
 
 .studio-hub-count {
@@ -236,7 +236,7 @@
   border-radius: 999px;
   background: var(--color-plum);
   color: #fff;
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -292,13 +292,13 @@
 }
 
 .studio-hub-item strong {
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .studio-hub-item small {
   overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -309,7 +309,7 @@
   border-radius: 999px;
   background: var(--color-plum);
   color: #fff;
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
   font-weight: 700;
   text-align: center;
 }
@@ -383,18 +383,18 @@
 
 .studio-hub-message strong {
   color: var(--color-heading);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
 }
 
 .studio-hub-message time {
   color: var(--color-muted);
-  font-size: 0.64rem;
+  font-size: max(14px, 0.64rem);
 }
 
 .studio-hub-message p {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -409,7 +409,7 @@
   margin: 0;
   padding: 1.2rem;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   text-align: center;
 }
 
@@ -428,7 +428,7 @@
   background: var(--color-surface-soft);
   color: var(--color-heading);
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-hub-composer {
@@ -449,7 +449,7 @@
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   resize: vertical;
 }
 
@@ -465,7 +465,7 @@
   background: var(--color-purple);
   color: #fff;
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   font-weight: 650;
 }
 
@@ -489,7 +489,7 @@
   border-radius: 999px;
   background: var(--color-plum);
   color: #fff;
-  font-size: 0.64rem;
+  font-size: max(14px, 0.64rem);
   font-weight: 700;
   line-height: 1.5;
   text-align: center;

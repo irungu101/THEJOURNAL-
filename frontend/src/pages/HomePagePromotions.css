@@ -11,7 +11,7 @@
 .home-promotions-error {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .home-promotion-grid {

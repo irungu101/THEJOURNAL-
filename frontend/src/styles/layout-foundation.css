@@ -1,0 +1,602 @@
+/* ==========================================================================
+   The Journal — shared layout foundation (imported after editorial.css)
+
+   One base, one container, one reading column, shared breakpoints
+   (480, 768, 1024, 1280), fluid headings, 44px touch targets, header collapse
+   below 1024px, sticky panels only from 1024px, internal scroll boxes for
+   tables/code/media, and sheets that fit the viewport with safe-area padding.
+   ========================================================================== */
+
+/* 1. One global base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+svg {
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+li,
+dd,
+dt,
+figcaption,
+label,
+blockquote,
+td,
+th,
+a,
+button {
+  overflow-wrap: anywhere;
+}
+
+/* 2. One container used by every page template */
+.ed-container,
+.container,
+.section-wrap,
+.page-container,
+.page-heading-inner,
+.header-inner {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* 3. One reading column */
+.ed-measure,
+.ed-reading-column,
+.article-reading-content,
+.article-prose {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+h1 {
+  font-size: var(--text-h1);
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: var(--text-h2);
+  line-height: 1.2;
+}
+
+h3 {
+  font-size: var(--text-h3);
+  line-height: 1.3;
+}
+
+/* 4. Shared growing grids */
+.card-grid,
+.account-home-cards,
+.ed-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+/* 5. 44px touch targets */
+button,
+.button,
+.btn,
+[role='button'],
+select,
+textarea,
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  min-height: 44px;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .mobile-nav a,
+  .mobile-nav button,
+  .ed-footer a,
+  .footer-links a,
+  .account-top-tab,
+  .account-orders-tab,
+  .account-more-item,
+  .studio-nav-link,
+  .studio-tab,
+  .studio-back-link,
+  .studio-public-link,
+  .ticket-back,
+  .text-link,
+  .btn--text,
+  .ed-category-row a,
+  .saved-story-link,
+  .article-share-row a,
+  .article-share-row button,
+  .announcement-banner a,
+  .announcement-close,
+  .mobile-nav-search .button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .account-more-item,
+  .studio-nav-link,
+  .studio-tab,
+  .mobile-nav a {
+    min-height: 44px;
+  }
+}
+
+/* 6. Sticky panels are sticky only from 1024px and stack below */
+@media (max-width: 1023.98px) {
+  .event-ticket-panel,
+  .ed-toc,
+  .ticket-panel,
+  .sticky-panel,
+  .article-toc-sidebar {
+    position: static !important;
+    top: auto !important;
+  }
+}
+
+/* 7. Tables, code blocks and wide media scroll inside their own box */
+.studio-data-table-wrap,
+.table-scroll,
+.ed-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table {
+  max-width: 100%;
+}
+
+.ed-reading-column table,
+.article-prose table,
+.legal-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+pre,
+.ed-reading-column pre,
+.article-prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* 8. Header collapse: below 1024px only the wordmark and menu button stay
+      in the bar; search, primary action, theme and account live in the menu */
+@media (min-width: 1024px) {
+  .header-inner {
+    grid-template-columns: minmax(170px, auto) minmax(0, 1fr) auto;
+    gap: 16px;
+    min-height: 64px;
+  }
+
+  .desktop-nav {
+    display: flex;
+  }
+
+  .menu-toggle {
+    display: none !important;
+  }
+
+  .header-theme-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .desktop-nav {
+    display: none !important;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  .header-actions > :not(.menu-toggle) {
+    display: none !important;
+  }
+
+  .menu-toggle,
+  .search-toggle {
+    display: inline-grid !important;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    place-items: center;
+    padding: 0;
+  }
+
+  .menu-toggle {
+    display: inline-grid !important;
+  }
+
+  .header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 64px;
+  }
+
+  .header-search {
+    display: none;
+  }
+
+  .mobile-nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 60;
+    display: grid;
+    gap: 0;
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    background: var(--paper-raised);
+    color: var(--ink);
+    box-shadow: var(--shadow-menu);
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+
+  .mobile-nav .mobile-nav-heading {
+    padding: 12px 0 4px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .mobile-nav a {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--hairline);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+
+  .mobile-nav a[aria-current='page'] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .mobile-nav .button-mobile {
+    display: inline-flex;
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+    margin-top: 12px;
+    padding: 0 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-button);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+  }
+
+  .mobile-nav .button-mobile-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  .mobile-nav .mobile-nav-signout {
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .mobile-nav-settings {
+    display: flex;
+    padding: 8px 0;
+  }
+
+  .mobile-nav-theme-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    border-color: var(--hairline);
+    border-radius: var(--radius-button);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .mobile-nav-account {
+    display: grid;
+    gap: 2px;
+    margin-top: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--hairline);
+    color: var(--ink);
+  }
+
+  .mobile-nav-account span {
+    color: var(--ink-muted);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .mobile-nav-account strong {
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+
+  .mobile-nav-account small {
+    color: var(--ink-muted);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-nav-search {
+    display: flex;
+    gap: 8px;
+    padding: 8px 0 12px;
+  }
+
+  .mobile-nav-search input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 16px;
+  }
+
+  .mobile-nav-search .button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+}
+
+/* 8b. Minimum readable size for small print and 44px controls on touch widths */
+small {
+  font-size: max(14px, 0.875em);
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  button,
+  .button,
+  .btn,
+  .studio-form-button,
+  .studio-success-action,
+  [role='button'],
+  .category-chip,
+  .account-bottom-tab,
+  .studio-tab,
+  select,
+  textarea,
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+
+  .article-back-link,
+  .studio-brand,
+  .studio-dashboard-icon-link,
+  .studio-dashboard-link,
+  .studio-reader-back-link,
+  .studio-article-icon-action,
+  .studio-topbar-public-link,
+  .about-page-actions a,
+  .auth-footer-links a,
+  .auth-terms a,
+  .auth-secondary-links a,
+  .legal-toc a,
+  .landing-page li a,
+  .ed-footer a,
+  .footer-links a,
+  .photo-credit a,
+  .article-card h3 a,
+  .featured-article h3 a,
+  .public-product-card h2 a,
+  .event-list-card h2 a,
+  .membership-payment-note a,
+  .article-access-terms a,
+  .article-conversation-signin a,
+  .event-ticket-note a,
+  .account-mini-thumbs a,
+  .studio-logout,
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+
+  /* Checkboxes keep a 24px visual box with a 44px touch area. */
+  input[type='checkbox'] {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px;
+    padding: 10px !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 24px 24px !important;
+    cursor: pointer;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+  }
+
+  input[type='checkbox'] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%235f5865' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3C/svg%3E") !important;
+  }
+
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b3f96' stroke-width='2.4'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M7 12l3 3 7-7'/%3E%3C/svg%3E") !important;
+  }
+
+  /* Chat composer never pushes wider than its panel on narrow phones. */
+  .community-composer,
+  .community-composer-row {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .community-composer-row textarea {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* 9. Sheets and popovers fit the viewport and respect safe areas */
+.account-more-sheet,
+.download-menu-panel,
+.date-time-picker-sheet,
+.dtp-sheet {
+  max-width: 100vw;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding-bottom: max(16px, calc(12px + env(safe-area-inset-bottom, 0px)));
+}
+
+dialog {
+  max-width: calc(100vw - 24px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+/* 10. Small-screen form layout */
+@media (max-width: 767px) {
+  .studio-form-grid,
+  .studio-event-grid,
+  .studio-product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ed-page-header h1,
+  .page-heading h1,
+  .studio-page-heading h1 {
+    font-size: var(--text-h1);
+  }
+}
+
+/* 11. Footer uses the editorial tokens (replaces legacy plum bar) */
+.site-footer,
+.ed-footer {
+  margin-top: var(--space-8);
+  border-top: 1px solid var(--hairline);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.ed-footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: var(--space-7) var(--gutter) var(--space-5);
+}
+
+.ed-footer .wordmark {
+  color: var(--ink);
+}
+
+.ed-footer .wordmark-caption {
+  color: var(--ink-muted);
+}
+
+@media (max-width: 767px) {
+  .ed-footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-top: var(--space-6);
+  }
+}
+
+/* 9b. Bottom action bars are static below 1024px so they never cover inputs */
+@media (max-width: 1023.98px) {
+  .studio-form-actionbar,
+  .studio-event-form-actionbar,
+  .studio-product-form-actionbar {
+    position: static !important;
+    bottom: auto !important;
+    z-index: auto !important;
+    margin: 16px 0 0 !important;
+    padding: 12px 0 0 !important;
+    border-top: 1px solid var(--hairline);
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* 9c. On phones the chat launcher sits at the end of the page, never over
+       form fields, buttons or links. The open panel stays a fixed sheet. */
+@media (max-width: 768px) {
+  html body #QALADESK-bubble {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: flex !important;
+    margin: 24px auto 24px !important;
+  }
+}
+
+/* 12. Legacy site-footer markup safety (in case an old page still uses it) */
+.footer-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-6);
+}
+
+.footer-bottom,
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-small);
+}

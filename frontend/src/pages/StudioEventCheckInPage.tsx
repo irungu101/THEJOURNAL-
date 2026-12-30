@@ -9,7 +9,11 @@ import {
   Input,
 } from '../components/ui/StudioForm'
 import { ApiError, getJson, postJson } from '../features/auth/apiClient'
+import { organiseApi } from '../features/studio/organiseApi'
+import type { EventDashboard } from '../features/studio/organiseApi'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatKes } from '../lib/money'
+import './StudioNewsletter.css'
 
 interface Attendee {
   id: number
@@ -41,6 +45,9 @@ function StudioEventCheckInPage() {
   const [appliedSearch, setAppliedSearch] = useState('')
   const [eventTitle, setEventTitle] = useState('')
   const [attendees, setAttendees] = useState<Attendee[]>([])
+  const [dashboard, setDashboard] = useState<EventDashboard | null>(null)
+  const [resendingId, setResendingId] = useState<number | null>(null)
+  const [resendMessage, setResendMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -53,11 +60,15 @@ function StudioEventCheckInPage() {
     setLoading(true)
     setError('')
     try {
-      const data = await getJson<{ event: string; attendees: Attendee[] }>(
-        `/studio/events/${id}/attendees/?search=${encodeURIComponent(appliedSearch)}`,
-      )
+      const [data, dashboardData] = await Promise.all([
+        getJson<{ event: string; attendees: Attendee[] }>(
+          `/studio/events/${id}/attendees/?search=${encodeURIComponent(appliedSearch)}`,
+        ),
+        organiseApi.getEventDashboard(id).catch(() => null),
+      ])
       setEventTitle(data.event)
       setAttendees(data.attendees)
+      if (dashboardData) setDashboard(dashboardData)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Attendees could not be loaded.')
     } finally {
@@ -68,6 +79,21 @@ function StudioEventCheckInPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  async function handleResend(orderId: number) {
+    setResendMessage('')
+    setResendingId(orderId)
+    try {
+      const result = await organiseApi.resendTicket(id, orderId)
+      setResendMessage(result.detail || 'Ticket sent to the ticket holder.')
+    } catch (caught) {
+      setResendMessage(
+        caught instanceof ApiError ? caught.message : 'The ticket could not be resent right now.',
+      )
+    } finally {
+      setResendingId(null)
+    }
+  }
 
   async function handleCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -108,6 +134,93 @@ function StudioEventCheckInPage() {
         <h1 id="studio-checkin-title">{eventTitle || 'Check-in'}</h1>
         <p>Type or paste a ticket code to check in an attendee. Codes can be scanned with a keyboard scanner too.</p>
       </header>
+
+      {dashboard && (
+        <FormSection
+          description="Tickets sold against capacity, money taken, and how many guests are checked in."
+          title="Event dashboard"
+        >
+          <div className="studio-event-stats">
+            <div className="studio-event-stat">
+              <span>Tickets sold</span>
+              <strong>
+                {dashboard.tickets_sold} / {dashboard.capacity}
+              </strong>
+              <div
+                aria-label="Tickets sold versus capacity"
+                aria-valuemax={dashboard.capacity}
+                aria-valuemin={0}
+                aria-valuenow={dashboard.tickets_sold}
+                className="studio-event-progress"
+                role="progressbar"
+              >
+                <span
+                  style={{
+                    width: `${
+                      dashboard.capacity > 0
+                        ? Math.min(100, Math.round((dashboard.tickets_sold / dashboard.capacity) * 100))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+            <div className="studio-event-stat">
+              <span>Revenue</span>
+              <strong>{formatKes(dashboard.revenue)}</strong>
+            </div>
+            <div className="studio-event-stat">
+              <span>Checked in</span>
+              <strong>
+                {dashboard.checked_in} / {dashboard.tickets_sold}
+              </strong>
+            </div>
+          </div>
+          <p>
+            <Link className="studio-secondary-action" to={`/studio/scan?event=${id}`}>
+              Open scanner for this event
+            </Link>
+          </p>
+          {dashboard.orders.length > 0 && (
+            <div className="studio-data-table-wrap">
+              <table className="studio-data-table">
+                <thead>
+                  <tr>
+                    <th>Ticket holder</th>
+                    <th>Qty</th>
+                    <th>Amount</th>
+                    <th>Resend</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.orders.map((order) => (
+                    <tr key={order.id}>
+                      <td>{order.holder_name}</td>
+                      <td>{order.quantity}</td>
+                      <td>{formatKes(order.amount)}</td>
+                      <td>
+                        <Button
+                          loading={resendingId === order.id}
+                          onClick={() => void handleResend(order.id)}
+                          type="button"
+                          variant="secondary"
+                        >
+                          Resend ticket
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {resendMessage && (
+            <p className="studio-form-hint" role="status">
+              {resendMessage}
+            </p>
+          )}
+        </FormSection>
+      )}
 
       <FormSection
         description="Check in one attendee at a time. The code is checked as soon as you submit."

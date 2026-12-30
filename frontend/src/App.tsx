@@ -43,6 +43,8 @@ const StudioNewsletterPage = lazy(() => import('./pages/StudioNewsletterPage'))
 const StudioMessagesPage = lazy(() => import('./pages/StudioMessagesPage'))
 const StudioSectionPage = lazy(() => import('./pages/StudioSectionPage'))
 const StudioSettingsPage = lazy(() => import('./pages/StudioSettingsPage'))
+const StudioHomepagePage = lazy(() => import('./pages/StudioHomepagePage'))
+const StudioOrganisePage = lazy(() => import('./pages/StudioOrganisePage'))
 const StudioSecurityLogPage = lazy(() => import('./pages/StudioSecurityLogPage'))
 const StudioEventsPage = lazy(() => import('./pages/StudioEventsPage'))
 const StudioEventFormPage = lazy(() => import('./pages/StudioEventFormPage'))
@@ -115,6 +117,7 @@ function App() {
                 <Route element={<StudioLayout />} path="/studio">
                   <Route element={<StudioDashboardPage />} index />
                   <Route element={<StudioArticlesPage />} path="articles" />
+                  <Route element={<StudioOrganisePage />} path="articles/organise" />
                   <Route element={<StudioArticleFormPage />} path="articles/new" />
                   <Route element={<StudioArticleFormPage />} path="articles/:id/edit" />
                   <Route element={<StudioMembershipsPage />} path="memberships" />
@@ -147,6 +150,7 @@ function App() {
                   <Route element={<StudioSectionPage section="coming-soon" />} path="sponsorships" />
                   <Route element={<StudioSectionPage section="coming-soon" />} path="analytics" />
                   <Route element={<StudioSettingsPage />} path="settings" />
+                  <Route element={<StudioHomepagePage />} path="homepage" />
                   <Route element={<StudioSectionPage section="unavailable" />} path="*" />
                 </Route>
               </Route>

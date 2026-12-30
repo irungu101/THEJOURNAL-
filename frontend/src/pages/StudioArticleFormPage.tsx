@@ -29,6 +29,7 @@ import type {
 import { withArticleBlockIds } from '../features/articles/articleContentUtils'
 import { editorialPhotos } from '../features/articles/photos'
 import { ApiError } from '../features/auth/apiClient'
+import { siteSettingsApi } from '../features/site/siteSettingsApi'
 import {
   formatMembershipAmount,
   formatMembershipDate,
@@ -181,6 +182,8 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
   const [imageAttribution, setImageAttribution] = useState(article?.image_attribution ?? '')
   const [seoTitle, setSeoTitle] = useState(article?.seo_title ?? '')
   const [seoDescription, setSeoDescription] = useState(article?.seo_description ?? '')
+  const [seoImageUrl, setSeoImageUrl] = useState(article?.seo_image_url ?? '')
+  const [uploadingSeoImage, setUploadingSeoImage] = useState(false)
   const [isFeatured, setIsFeatured] = useState(article?.is_featured ?? false)
   const [status, setStatus] = useState<ArticlePublicationStatus>(article?.status ?? 'DRAFT')
   const [accessType, setAccessType] = useState<ArticleAccessType>(article?.access_type ?? 'FREE')
@@ -312,6 +315,7 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
         : null,
       seoTitle,
       seoDescription,
+      seoImageUrl,
       scheduledAt: forStatus === 'SCHEDULED' ? scheduledAt : null,
       isFeatured,
       previewBoundary: accessType === 'FREE'
@@ -605,6 +609,80 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
             </p>
           </section>
 
+          <details className="studio-seo-panel">
+            <summary>Search and sharing (SEO)</summary>
+            <p className="studio-editor-help">
+              Optional. Leave these empty to use the title, excerpt and cover image automatically.
+            </p>
+            <p aria-live="polite" className="studio-seo-preview">
+              <strong>{seoTitle.trim() || title.trim() || 'Untitled story'} — The Journal</strong>
+              <span>
+                {previewHref ||
+                  `/articles/${slug.trim() || title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'your-story'}`}
+              </span>
+              <span>
+                {seoDescription.trim() ||
+                  subtitle.trim() ||
+                  'No description yet. Add an excerpt or a search description.'}
+              </span>
+            </p>
+            <label className="studio-form-field">
+              <span>Search title</span>
+              <input
+                maxLength={255}
+                onChange={(event) => setSeoTitle(event.target.value)}
+                placeholder={title.trim() || 'Defaults to the article title'}
+                value={seoTitle}
+              />
+            </label>
+            <label className="studio-form-field">
+              <span>Search description</span>
+              <textarea
+                maxLength={320}
+                onChange={(event) => setSeoDescription(event.target.value)}
+                placeholder={subtitle.trim() || 'Defaults to the excerpt'}
+                rows={3}
+                value={seoDescription}
+              />
+            </label>
+            <label className="studio-form-field">
+              <span>Share image URL</span>
+              <input
+                maxLength={500}
+                onChange={(event) => setSeoImageUrl(event.target.value)}
+                placeholder="Defaults to the cover image"
+                type="text"
+                value={seoImageUrl}
+              />
+            </label>
+            <label className="studio-form-field">
+              <span>Or upload a share image</span>
+              <input
+                accept="image/*"
+                disabled={uploadingSeoImage}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  setUploadingSeoImage(true)
+                  siteSettingsApi
+                    .uploadStudioImage(file, 'article-share')
+                    .then((result) => setSeoImageUrl(result.url))
+                    .catch((caught) =>
+                      setSubmitError(
+                        caught instanceof ApiError ? caught.message : 'The share image could not be uploaded.',
+                      ),
+                    )
+                    .finally(() => setUploadingSeoImage(false))
+                }}
+                type="file"
+              />
+            </label>
+            {uploadingSeoImage && <p role="status">Uploading share image…</p>}
+            {seoImageUrl && (
+              <img alt="Share image preview" className="studio-seo-image-preview" src={seoImageUrl} />
+            )}
+          </details>
+
           <button
             aria-controls="studio-more-options"
             aria-expanded={showMore}
@@ -675,22 +753,6 @@ function ArticleEditor({ article }: { article?: ArticleDetailEntry }) {
                   <p className="studio-editor-help">No tags are available yet.</p>
                 )}
               </div>
-              <label className="studio-form-field">
-                <span>SEO title</span>
-                <input
-                  maxLength={255}
-                  onChange={(event) => setSeoTitle(event.target.value)}
-                  value={seoTitle}
-                />
-              </label>
-              <label className="studio-form-field">
-                <span>SEO description</span>
-                <textarea
-                  onChange={(event) => setSeoDescription(event.target.value)}
-                  rows={3}
-                  value={seoDescription}
-                />
-              </label>
               <label className="studio-inline-checkbox">
                 <input
                   checked={isFeatured}

@@ -85,6 +85,7 @@ const articleRequestFieldNames: Record<string, string> = {
   accessDurationDays: 'access_duration_days',
   seoTitle: 'seo_title',
   seoDescription: 'seo_description',
+  seoImageUrl: 'seo_image_url',
   scheduledAt: 'scheduled_at',
   isFeatured: 'is_featured',
   previewBoundary: 'preview_boundary',

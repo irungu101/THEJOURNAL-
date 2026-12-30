@@ -18,7 +18,7 @@
   background: var(--color-surface-soft);
   color: var(--color-heading);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-polls {
@@ -47,7 +47,7 @@
   border-radius: 999px;
   background: var(--color-surface-soft);
   color: var(--color-accent-text);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -73,7 +73,7 @@
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--color-surface-soft);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-poll-result i {
@@ -91,7 +91,7 @@
 .community-poll-meta {
   margin: 6px 0 0;
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .community-poll-add {
@@ -114,7 +114,7 @@
 .community-poll-form label {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -134,7 +134,7 @@
 .community-poll-error,
 .community-owner-error {
   color: var(--color-danger);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-owner-tools {
@@ -160,7 +160,7 @@
 .community-owner-note {
   margin: 0 0 12px;
   color: var(--color-muted, var(--color-muted));
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-settings-grid {
@@ -178,7 +178,7 @@
 .community-settings-form label {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -233,7 +233,7 @@
 
 .community-preview p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-preview-card {
@@ -248,7 +248,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   color: #fff;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -269,7 +269,7 @@
   padding: 10px;
   border: 1px solid var(--color-line, var(--color-line));
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .community-channel-new {
@@ -283,7 +283,7 @@
 .community-channel-new label {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 

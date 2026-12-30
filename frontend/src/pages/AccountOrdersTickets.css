@@ -24,7 +24,7 @@
   color: var(--color-ink-soft);
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   font-weight: 650;
 }
 
@@ -55,12 +55,42 @@
   gap: 0.35rem;
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   line-height: 1.5;
 }
 
 .account-order-items {
   color: var(--color-muted);
+}
+
+.account-card-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.account-card-code-label {
+  color: var(--color-muted);
+  font-size: max(14px, 0.78rem);
+  font-weight: 600;
+}
+
+.account-card-code-value {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface-soft);
+  color: var(--color-heading);
+  font-size: max(14px, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.account-card-codes {
+  display: grid;
+  gap: 0.35rem;
 }
 
 .account-card-actions {
@@ -119,7 +149,7 @@
 .account-show-pass-label {
   margin: 0 0 8px;
   color: #6b5670;
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
 }
 
 .account-show-pass-qr {
@@ -142,5 +172,5 @@
 .account-show-pass-tip {
   margin: 0 0 10px;
   color: #6b5670;
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }

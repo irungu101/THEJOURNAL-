@@ -71,7 +71,10 @@ const navigationGroups: StudioNavigationGroup[] = [
   },
   {
     label: 'Writing',
-    items: [{ label: 'Articles', path: '/studio/articles', icon: FileText }],
+    items: [
+      { label: 'Articles', path: '/studio/articles', icon: FileText },
+      { label: 'Organise', path: '/studio/articles/organise', icon: FileText, ownerOnly: true },
+    ],
   },
   {
     label: 'Shop',
@@ -119,6 +122,7 @@ const navigationGroups: StudioNavigationGroup[] = [
     label: 'Settings',
     items: [
       { label: 'Site', path: '/studio/settings', icon: Cog },
+      { label: 'Homepage', path: '/studio/homepage', icon: LayoutDashboard, ownerOnly: true },
       { label: 'Security', path: '/studio/security', icon: ShieldCheck, ownerOnly: true },
       { label: 'Team', path: '/studio/team', icon: UserCog },
     ],
