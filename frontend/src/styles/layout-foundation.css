@@ -579,6 +579,21 @@ dialog {
   }
 }
 
+/* 11b. Studio list row title links and small map links meet the 44px touch target on phones. */
+@media (max-width: 768px), (pointer: coarse) {
+  .studio-product-title-line h2 a,
+  .studio-event-title-line h2 a,
+  .studio-article-row h3 a,
+  .studio-article-row h2 a,
+  .studio-article-title-line h2 a,
+  .studio-shop-points small a {
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+}
+
 /* 12. Legacy site-footer markup safety (in case an old page still uses it) */
 .footer-main {
   display: grid;
