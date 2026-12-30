@@ -434,8 +434,10 @@ class Command(BaseCommand):
                 venue="Alliance Française Garden, Nairobi",
                 location="Nairobi",
                 delivery_mode=Event.DeliveryMode.IN_PERSON,
-                start_at=now + timedelta(days=7),
-                end_at=now + timedelta(days=7, hours=2),
+                # Starts 6 hours from seed time so event check-in (which opens
+                # 12 hours before the start) is open for the browser journey.
+                start_at=now + timedelta(hours=6),
+                end_at=now + timedelta(hours=8),
                 timezone="Africa/Nairobi",
                 status=Event.Status.PUBLISHED,
                 published_at=now - timedelta(days=1),
