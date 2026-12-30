@@ -1,6 +1,9 @@
 import { CalendarDays, MapPin, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import CopyCodeButton from '../components/common/CopyCodeButton'
+import DownloadMenu from '../components/common/DownloadMenu'
+import { formatShortCode } from '../lib/codes'
 import type { ShopOrder } from '../features/cart/shopApi'
 import type { EventTicketOrder } from '../features/events/eventTypes'
 import type { ReaderPaymentTransaction } from '../features/memberships/membershipTypes'
@@ -36,7 +39,7 @@ interface PassView {
   kind: 'order' | 'ticket'
   title: string
   subtitle: string
-  codes: Array<{ code: string; label?: string }>
+  codes: Array<{ code: string; display?: string; label?: string }>
 }
 
 interface ReceiptRow {
@@ -321,7 +324,12 @@ function OrdersTicketsPanel({
                                   ? 'Pickup pass'
                                   : 'Delivery pass',
                               subtitle: `Order ${order.order_number}`,
-                              codes: [{ code: order.collection_code }],
+                              codes: [{
+                                code: order.collection_code,
+                                display:
+                                  order.short_code_display ||
+                                  formatShortCode(order.short_code || order.collection_code),
+                              }],
                             })
                           }
                           type="button"
@@ -329,15 +337,19 @@ function OrdersTicketsPanel({
                           Show pass
                         </button>
                       )}
-                      {(order.payment_reference || order.order_number) && (
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.payment_reference || order.order_number)}
-                        >
-                          Receipt
-                        </a>
-                      )}
+                      <DownloadMenu
+                        items={[
+                          { label: 'Pass (PDF)', href: `/api/v1/orders/${order.id}/pass-pdf/` },
+                          ...(order.payment_reference || order.order_number
+                            ? [
+                                {
+                                  label: 'Receipt (PDF)',
+                                  href: receiptHref(order.payment_reference || order.order_number),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </article>
                 ))}
@@ -358,13 +370,14 @@ function OrdersTicketsPanel({
                     </p>
                     {order.transactionReference && (
                       <div className="account-card-actions">
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.transactionReference)}
-                        >
-                          Receipt
-                        </a>
+                        <DownloadMenu
+                          items={[
+                            {
+                              label: 'Receipt (PDF)',
+                              href: receiptHref(order.transactionReference),
+                            },
+                          ]}
+                        />
                       </div>
                     )}
                   </article>
@@ -402,7 +415,12 @@ function OrdersTicketsPanel({
                                   ? 'Pickup pass'
                                   : 'Delivery pass',
                               subtitle: `Order ${order.order_number}`,
-                              codes: [{ code: order.collection_code }],
+                              codes: [{
+                                code: order.collection_code,
+                                display:
+                                  order.short_code_display ||
+                                  formatShortCode(order.short_code || order.collection_code),
+                              }],
                             })
                           }
                           type="button"
@@ -410,15 +428,19 @@ function OrdersTicketsPanel({
                           Show pass
                         </button>
                       )}
-                      {(order.payment_reference || order.order_number) && (
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.payment_reference || order.order_number)}
-                        >
-                          Receipt
-                        </a>
-                      )}
+                      <DownloadMenu
+                        items={[
+                          { label: 'Pass (PDF)', href: `/api/v1/orders/${order.id}/pass-pdf/` },
+                          ...(order.payment_reference || order.order_number
+                            ? [
+                                {
+                                  label: 'Receipt (PDF)',
+                                  href: receiptHref(order.payment_reference || order.order_number),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </article>
                 ))}
@@ -439,13 +461,14 @@ function OrdersTicketsPanel({
                     </p>
                     {order.transactionReference && (
                       <div className="account-card-actions">
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.transactionReference)}
-                        >
-                          Receipt
-                        </a>
+                        <DownloadMenu
+                          items={[
+                            {
+                              label: 'Receipt (PDF)',
+                              href: receiptHref(order.transactionReference),
+                            },
+                          ]}
+                        />
                       </div>
                     )}
                   </article>
@@ -523,6 +546,9 @@ function OrdersTicketsPanel({
                               subtitle: `${order.ticketTypeName} · ${formatEventWhen(order.eventStartAt)}`,
                               codes: order.tickets.map((ticket) => ({
                                 code: ticket.code,
+                                display:
+                                  ticket.shortCodeDisplay ||
+                                  formatShortCode(ticket.shortCode || ticket.code),
                                 label: `Ticket ${ticket.ticketIndex + 1}`,
                               })),
                             })
@@ -532,15 +558,21 @@ function OrdersTicketsPanel({
                           Show ticket
                         </button>
                       )}
-                      {order.transactionReference && (
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.transactionReference)}
-                        >
-                          Receipt
-                        </a>
-                      )}
+                      <DownloadMenu
+                        items={[
+                          ...(order.status === 'SUCCESSFUL'
+                            ? [{ label: 'Ticket (PDF)', href: `/api/v1/tickets/${order.id}/pdf/` }]
+                            : []),
+                          ...(order.transactionReference
+                            ? [
+                                {
+                                  label: 'Receipt (PDF)',
+                                  href: receiptHref(order.transactionReference),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </article>
                 ))}
@@ -585,6 +617,9 @@ function OrdersTicketsPanel({
                               subtitle: `${order.ticketTypeName} · ${formatEventWhen(order.eventStartAt)}`,
                               codes: order.tickets.map((ticket) => ({
                                 code: ticket.code,
+                                display:
+                                  ticket.shortCodeDisplay ||
+                                  formatShortCode(ticket.shortCode || ticket.code),
                                 label: `Ticket ${ticket.ticketIndex + 1}`,
                               })),
                             })
@@ -594,15 +629,21 @@ function OrdersTicketsPanel({
                           Show ticket
                         </button>
                       )}
-                      {order.transactionReference && (
-                        <a
-                          className="button button-outline"
-                          download
-                          href={receiptHref(order.transactionReference)}
-                        >
-                          Receipt
-                        </a>
-                      )}
+                      <DownloadMenu
+                        items={[
+                          ...(order.status === 'SUCCESSFUL'
+                            ? [{ label: 'Ticket (PDF)', href: `/api/v1/tickets/${order.id}/pdf/` }]
+                            : []),
+                          ...(order.transactionReference
+                            ? [
+                                {
+                                  label: 'Receipt (PDF)',
+                                  href: receiptHref(order.transactionReference),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </article>
                 ))}
@@ -650,13 +691,9 @@ function OrdersTicketsPanel({
                     Reference <code>{receipt.reference}</code>
                   </p>
                   <div className="account-card-actions">
-                    <a
-                      className="button button-outline"
-                      download
-                      href={receiptHref(receipt.reference)}
-                    >
-                      Receipt
-                    </a>
+                    <DownloadMenu
+                      items={[{ label: 'Receipt (PDF)', href: receiptHref(receipt.reference) }]}
+                    />
                   </div>
                 </article>
               ))}
@@ -692,7 +729,12 @@ function OrdersTicketsPanel({
               className="account-show-pass-qr"
               src={`/api/v1/verify/${encodeURIComponent(activePassTicket.code)}/qr/`}
             />
-            <p className="account-show-pass-code">{activePassTicket.code}</p>
+            <p className="account-show-pass-code">
+              {activePassTicket.display || formatShortCode(activePassTicket.code)}
+            </p>
+            <CopyCodeButton
+              code={activePassTicket.display || formatShortCode(activePassTicket.code)}
+            />
             <p className="account-show-pass-tip">
               Raise your screen brightness for easier scanning.
             </p>

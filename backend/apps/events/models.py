@@ -50,6 +50,7 @@ class Event(models.Model):
     )
     start_at = models.DateTimeField()
     end_at = models.DateTimeField(null=True, blank=True)
+    multi_day = models.BooleanField(default=False)
     sales_start_at = models.DateTimeField(null=True, blank=True)
     sales_end_at = models.DateTimeField(null=True, blank=True)
     stop_sales_at_start = models.BooleanField(default=False)
@@ -168,14 +169,19 @@ class Event(models.Model):
                     "An event with this title and start time already exists."
                 )
         if self.start_at and self.end_at:
+            duration = self.end_at - self.start_at
             if self.end_at <= self.start_at:
                 errors["end_at"] = (
                     "The end date and time must be after the start date and time."
                 )
-            elif self.end_at - self.start_at < timedelta(minutes=15):
+            elif duration < timedelta(minutes=15):
                 errors["end_at"] = "The end must be at least 15 minutes after the start."
-            elif self.end_at - self.start_at > timedelta(days=14):
+            elif duration > timedelta(days=14):
                 errors["end_at"] = "An event cannot be longer than 14 days."
+            elif not self.multi_day and duration > timedelta(hours=24):
+                errors["end_at"] = (
+                    "An event can last at most 24 hours. Turn on Multi-day for longer events."
+                )
         previous = None
         if self.pk is not None:
             previous = (
@@ -190,6 +196,12 @@ class Event(models.Model):
                 errors["sales_start_at"] = "Ticket sales must open in the future."
             if self.effective_end_at is not None and self.sales_start_at >= self.effective_end_at:
                 errors["sales_start_at"] = "Ticket sales must open before the event ends."
+            if (
+                self.sales_end_at is not None
+                and self.sales_start_at is not None
+                and self.sales_start_at >= self.sales_end_at
+            ):
+                errors["sales_start_at"] = "Ticket sales must open before they close."
         if self.sales_end_at is not None:
             changed = previous is None or previous["sales_end_at"] != self.sales_end_at
             open_at = self.sales_start_at or now
@@ -476,6 +488,9 @@ class IssuedTicket(models.Model):
     )
     ticket_index = models.PositiveIntegerField()
     code = models.CharField(max_length=64, unique=True)
+    short_code = models.CharField(
+        max_length=12, unique=True, null=True, blank=True
+    )
     holder_name = models.CharField(max_length=150)
     created_at = models.DateTimeField(auto_now_add=True)
     checked_in_at = models.DateTimeField(null=True, blank=True)

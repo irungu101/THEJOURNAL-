@@ -4,7 +4,10 @@ from rest_framework.response import Response
 from apps.core.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsPublicationManager
+from apps.accounts.permissions import (
+    IsPublicationManager,
+    IsPublicationOwnerOrSuperuser,
+)
 
 from .verification import (
     STAFF_CHECK_NOTICE,
@@ -15,10 +18,14 @@ from .verification import (
     is_staff_checker,
     qr_svg,
     receipt_owned_by,
+    verification_url,
+)
+from .verification_resolve import (
+    log_lookup,
+    repair_codes,
     resolve_public_code,
     staff_action,
     staff_lookup,
-    verification_url,
 )
 
 
@@ -28,17 +35,12 @@ class PublicVerifyView(APIView):
     throttle_scope = "public_verify"
 
     def get(self, request, code):
-        result = resolve_public_code(code, request)
-        if result is None:
-            return Response(
-                {"valid": False, "detail": "Not found", "message": "Not found"},
-                status=404,
-            )
+        http_status, result = resolve_public_code(code, request)
         can_check = is_staff_checker(request.user)
         result["can_check"] = can_check
-        if not can_check and result["kind"] in ("ticket", "order"):
+        if not can_check and result.get("kind") in ("ticket", "order"):
             result["notice"] = STAFF_CHECK_NOTICE
-        return Response(result)
+        return Response(result, status=http_status)
 
 
 class VerifyQrView(APIView):
@@ -53,22 +55,80 @@ class VerifyQrView(APIView):
 
 
 class StudioVerifyView(APIView):
-    permission_classes = (IsPublicationManager,)
+    permission_classes = (AllowAny,)
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "studio_payment_reverify"
 
+    def _check_role(self, request):
+        if not request.user.is_authenticated:
+            log_lookup("sign_in_needed", None, audience="staff")
+            return Response(
+                {
+                    "code": "sign_in_needed",
+                    "reason": "sign_in_needed",
+                    "detail": "Sign in as the owner or staff to scan codes.",
+                },
+                status=401,
+            )
+        if not is_staff_checker(request.user):
+            log_lookup("forbidden", None, audience="staff")
+            return Response(
+                {
+                    "code": "forbidden",
+                    "reason": "forbidden",
+                    "detail": "Only the owner or staff can scan codes.",
+                },
+                status=403,
+            )
+        return None
+
     def get(self, request):
+        denied = self._check_role(request)
+        if denied is not None:
+            return denied
         code = str(request.query_params.get("code", "")).strip()
-        result = staff_lookup(code)
-        if result is None:
-            return Response({"detail": "Not found"}, status=404)
-        return Response(result)
+        event_id = request.query_params.get("event")
+        try:
+            event_id = int(event_id) if event_id not in (None, "") else None
+        except (TypeError, ValueError):
+            event_id = None
+        http_status, result = staff_lookup(code, event_id=event_id)
+        return Response(result, status=http_status)
 
     def post(self, request):
+        denied = self._check_role(request)
+        if denied is not None:
+            return denied
         code = str(request.data.get("code", "")).strip()
         action = str(request.data.get("action", "")).strip().lower()
-        http_status, payload = staff_action(code, action, request.user)
+        event_id = request.data.get("event")
+        try:
+            event_id = int(event_id) if event_id not in (None, "") else None
+        except (TypeError, ValueError):
+            event_id = None
+        http_status, payload = staff_action(
+            code, action, request.user, event_id=event_id
+        )
         return Response(payload, status=http_status)
+
+
+class RepairCodesView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def post(self, request):
+        repaired = repair_codes()
+        log_lookup("repair_codes", None, audience="owner", action="repair")
+        return Response(
+            {
+                **repaired,
+                "detail": (
+                    "Codes repaired: "
+                    f"{repaired['tickets']} tickets, "
+                    f"{repaired['orders']} orders, "
+                    f"{repaired['receipts']} receipts."
+                ),
+            }
+        )
 
 
 class ReceiptPdfView(APIView):

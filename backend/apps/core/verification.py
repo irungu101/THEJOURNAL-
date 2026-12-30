@@ -38,8 +38,23 @@ BRAND_WHITE = HexColor("#FFFFFF")
 
 
 def site_base_url(request=None) -> str:
-    base = (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+    base = (
+        getattr(settings, "SITE_URL", "")
+        or getattr(settings, "FRONTEND_URL", "")
+        or ""
+    ).strip().rstrip("/")
+    host = ""
+    if request is not None:
+        try:
+            host = request.get_host().split(":")[0].lower()
+        except Exception:
+            host = ""
+    local_hosts = ("localhost", "127.0.0.1", "testserver", "")
     if base:
+        parsed = urlsplit(base)
+        base_host = (parsed.hostname or "").lower()
+        if base_host in local_hosts and host and host not in local_hosts:
+            return request.build_absolute_uri("/").rstrip("/")
         return base
     if request is not None:
         return request.build_absolute_uri("/").rstrip("/")
@@ -93,342 +108,15 @@ def is_site_owner(user) -> bool:
     return is_platform_owner(user) or is_primary_publication_owner(user)
 
 
-def ensure_receipt_code(payment) -> str:
-    if payment.receipt_code:
-        return payment.receipt_code
-    from apps.memberships.models import PaymentTransaction
-
-    for _attempt in range(10):
-        code = secrets.token_urlsafe(18)
-        if not PaymentTransaction.objects.filter(receipt_code=code).exclude(
-            pk=payment.pk
-        ).exists():
-            payment.receipt_code = code
-            payment.save(update_fields=["receipt_code", "updated_at"])
-            return code
-    raise RuntimeError("Could not create a receipt code.")
-
-
-def extract_verification_code(raw_code) -> str:
-    """Turn a scanned QR payload (often a /verify/<code> URL) into the code."""
-    text = str(raw_code or "").strip()
-    if not text:
-        return ""
-    if text.lower().startswith(("http://", "https://")):
-        parsed = urlsplit(text)
-        parts = [part for part in parsed.path.split("/") if part]
-        if len(parts) >= 2 and parts[-2] == "verify":
-            return parts[-1]
-        if parts:
-            return parts[-1]
-    return text
-
-
-def resolve_public_code(raw_code: str, request=None):
-    """Return public-safe verification details or None. Never personal data."""
-    from apps.events.models import IssuedTicket
-    from apps.memberships.models import PaymentTransaction
-    from apps.products.models import Order
-
-    code = extract_verification_code(raw_code)
-    if not code:
-        return None
-
-    ticket = (
-        IssuedTicket.objects.select_related("event")
-        .filter(code__iexact=code)
-        .first()
-    )
-    if ticket is not None:
-        used = ticket.checked_in_at is not None
-        when = format_nairobi(ticket.checked_in_at) if used else ""
-        message = (
-            f"Already used at {when}"
-            if used
-            else f"Valid ticket for {ticket.event.title}"
-        )
-        return {
-            "kind": "ticket",
-            "valid": True,
-            "used": used,
-            "status": "used" if used else "valid",
-            "message": message,
-            "used_at": ticket.checked_in_at.isoformat() if used else None,
-            "used_at_label": when,
-        }
-
-    order = (
-        Order.objects.prefetch_related("items")
-        .filter(collection_code__iexact=code)
-        .first()
-    )
-    if order is not None:
-        used = order.status in (Order.Status.COLLECTED, Order.Status.DELIVERED)
-        when = format_nairobi(order.completed_at or order.updated_at) if used else ""
-        message = "Already used at " + when if used else "Valid collection code"
-        return {
-            "kind": "order",
-            "valid": True,
-            "used": used,
-            "status": "used" if used else "valid",
-            "message": message,
-            "used_at": (order.completed_at or order.updated_at).isoformat()
-            if used
-            else None,
-            "used_at_label": when,
-        }
-
-    payment = (
-        PaymentTransaction.objects.filter(receipt_code=code)
-        .filter(status=PaymentTransaction.Status.SUCCESSFUL)
-        .first()
-    )
-    if payment is not None:
-        paid_at = payment.confirmed_at or payment.created_at
-        amount = f"{payment.currency} {payment.amount:.0f}" if payment.currency == "KES" else f"{payment.currency} {payment.amount}"
-        return {
-            "kind": "receipt",
-            "valid": True,
-            "used": False,
-            "status": "valid",
-            "message": f"Valid receipt: {amount}, paid on {format_nairobi(paid_at)}",
-        }
-    return None
-
-
-def _ticket_details(ticket):
-    used = ticket.checked_in_at is not None
-    return {
-        "kind": "ticket",
-        "valid": True,
-        "used": used,
-        "status": "used" if used else "valid",
-        "message": "Already used"
-        if used
-        else f"Valid ticket for {ticket.event.title}",
-        "used_at": ticket.checked_in_at.isoformat() if used else None,
-        "used_at_label": format_nairobi(ticket.checked_in_at) if used else "",
-        "checked_in_by": (
-            ticket.checked_in_by.display_name
-            or ticket.checked_in_by.username
-            or ticket.checked_in_by.email
-            if ticket.checked_in_by_id
-            else ""
-        ),
-        "title": ticket.event.title,
-        "event": ticket.event.title,
-        "ticket_type": ticket.ticket_type.name,
-        "holder_name": ticket.holder_name,
-        "code": ticket.code,
-        "ticket_id": ticket.pk,
-    }
-
-
-def _order_details(order):
-    used = order.status in (order.Status.COLLECTED, order.Status.DELIVERED)
-    when = order.completed_at or order.updated_at
-    return {
-        "kind": "order",
-        "valid": True,
-        "used": used,
-        "status": "used" if used else "valid",
-        "message": "Already used" if used else "Valid collection code",
-        "used_at": when.isoformat() if used else None,
-        "used_at_label": format_nairobi(when) if used else "",
-        "checked_in_by": (
-            order.collected_by.display_name
-            or order.collected_by.username
-            or order.collected_by.email
-            if order.collected_by_id
-            else ""
-        ),
-        "order_number": order.order_number,
-        "order_status": order.get_status_display(),
-        "fulfilment_method": order.fulfilment_method,
-        "items": [
-            f"{item.quantity} × {item.product_name}"
-            + (f" ({item.variant_name})" if item.variant_name else "")
-            for item in order.items.all()
-        ],
-        "code": order.collection_code,
-    }
-
-
-def staff_lookup(raw_code: str):
-    """Staff scan lookup: returns private details needed to check in or collect."""
-    from apps.events.models import IssuedTicket
-    from apps.memberships.models import PaymentTransaction
-    from apps.products.models import Order
-
-    code = extract_verification_code(raw_code)
-    if not code:
-        return None
-
-    ticket = (
-        IssuedTicket.objects.select_related(
-            "event", "ticket_type", "checked_in_by"
-        )
-        .filter(code__iexact=code)
-        .first()
-    )
-    if ticket is not None:
-        return _ticket_details(ticket)
-
-    order = (
-        Order.objects.select_related("collected_by")
-        .prefetch_related("items")
-        .filter(collection_code__iexact=code)
-        .first()
-    )
-    if order is not None:
-        return _order_details(order)
-
-    payment = (
-        PaymentTransaction.objects.filter(receipt_code=code)
-        .filter(status=PaymentTransaction.Status.SUCCESSFUL)
-        .first()
-    )
-    if payment is not None:
-        paid_at = payment.confirmed_at or payment.created_at
-        amount = f"{payment.currency} {payment.amount:.0f}"
-        return {
-            "kind": "receipt",
-            "valid": True,
-            "used": False,
-            "status": "valid",
-            "message": f"Valid receipt: {amount}, paid on {format_nairobi(paid_at)}",
-        }
-    return None
-
-
-def staff_action(raw_code: str, action: str, staff_user):
-    """Atomic one-time check-in or collection. Returns (http_status, payload)."""
-    from apps.events.models import IssuedTicket
-    from apps.products.models import Order
-
-    code = extract_verification_code(raw_code)
-    normalized = code.upper()
-    if action not in ("checkin", "collect"):
-        return 400, {"detail": "Choose check in or mark collected."}
-    if not code:
-        return 400, {"detail": "Enter a code."}
-
-    with transaction.atomic():
-        ticket = (
-            IssuedTicket.objects.select_for_update()
-            .select_related("event", "ticket_type", "checked_in_by")
-            .filter(code__iexact=normalized)
-            .first()
-        )
-        if ticket is not None:
-            if action != "checkin":
-                return 400, {"detail": "This code is a ticket. Use check in."}
-            if ticket.checked_in_at is not None:
-                staff_name = ""
-                if ticket.checked_in_by_id:
-                    staff_name = (
-                        ticket.checked_in_by.display_name
-                        or ticket.checked_in_by.username
-                        or ticket.checked_in_by.email
-                    )
-                when = format_nairobi(ticket.checked_in_at)
-                return 409, {
-                    "detail": f"Already used at {when}"
-                    + (f" by {staff_name}" if staff_name else ""),
-                    "status": "already_used",
-                    "used_at": ticket.checked_in_at.isoformat(),
-                    "used_at_label": when,
-                    "checked_in_by": staff_name,
-                    "kind": "ticket",
-                }
-            ticket.checked_in_at = timezone.now()
-            ticket.checked_in_by = staff_user
-            ticket.save(update_fields=("checked_in_at", "checked_in_by"))
-            return 200, {
-                "detail": f"Checked in {ticket.holder_name} for {ticket.event.title}.",
-                "status": "checked_in",
-                "kind": "ticket",
-                "used_at": ticket.checked_in_at.isoformat(),
-                "used_at_label": format_nairobi(ticket.checked_in_at),
-                "ticket": {
-                    "id": ticket.pk,
-                    "code": ticket.code,
-                    "holder_name": ticket.holder_name,
-                    "event": ticket.event.title,
-                    "ticket_type": ticket.ticket_type.name,
-                },
-            }
-
-        order = (
-            Order.objects.select_for_update()
-            .select_related("collected_by")
-            .prefetch_related("items")
-            .filter(collection_code__iexact=normalized)
-            .first()
-        )
-        if order is not None:
-            if action != "collect":
-                return 400, {"detail": "This code is a shop order. Use mark collected."}
-            is_delivery = order.fulfilment_method == Order.FulfilmentMethod.DELIVERY
-            if order.status in (Order.Status.COLLECTED, Order.Status.DELIVERED):
-                staff_name = ""
-                if order.collected_by_id:
-                    staff_name = (
-                        order.collected_by.display_name
-                        or order.collected_by.username
-                        or order.collected_by.email
-                    )
-                when = format_nairobi(order.completed_at or order.updated_at)
-                return 409, {
-                    "detail": f"Already completed at {when}"
-                    + (f" by {staff_name}" if staff_name else ""),
-                    "status": "already_used",
-                    "used_at": (order.completed_at or order.updated_at).isoformat(),
-                    "used_at_label": when,
-                    "checked_in_by": staff_name,
-                    "kind": "order",
-                }
-            allowed = [
-                Order.Status.PAID,
-                Order.Status.CONFIRMED,
-                Order.Status.READY,
-            ]
-            if is_delivery:
-                allowed.append(Order.Status.OUT_FOR_DELIVERY)
-            if order.status not in allowed:
-                return 400, {
-                    "detail": f"Order {order.order_number} is {order.get_status_display().lower()} and cannot be handed over."
-                }
-            order.status = (
-                Order.Status.DELIVERED if is_delivery else Order.Status.COLLECTED
-            )
-            order.completed_at = timezone.now()
-            order.collected_by = staff_user
-            order.save(
-                update_fields=(
-                    "status",
-                    "completed_at",
-                    "collected_by",
-                    "updated_at",
-                )
-            )
-            label = "delivered" if is_delivery else "collected"
-            return 200, {
-                "detail": f"Order {order.order_number} marked {label}.",
-                "status": "delivered" if is_delivery else "collected",
-                "kind": "order",
-                "used_at": order.completed_at.isoformat(),
-                "used_at_label": format_nairobi(order.completed_at),
-                "order": {
-                    "id": order.pk,
-                    "order_number": order.order_number,
-                    "items": [
-                        f"{item.quantity} × {item.product_name}"
-                        for item in order.items.all()
-                    ],
-                },
-            }
-    return 404, {"detail": "Not found"}
+from .verification_resolve import (
+    ensure_receipt_code,
+    ensure_short_code,
+    resolve_code,
+    resolve_public_code,
+    staff_action,
+    staff_lookup,
+)
+from .codes import extract_verification_code, format_short_code
 
 
 def pdf_escape(value) -> str:
@@ -813,7 +501,13 @@ def build_ticket_pdf(ticket_order, request=None) -> bytes:
             code_y = qr_y - 14
             pdf.setFillColor(BRAND_PLUM)
             pdf.setFont("Courier-Bold", 12)
-            pdf.drawCentredString(width / 2, code_y, ticket.code)
+            pdf.drawCentredString(
+                width / 2,
+                code_y,
+                format_short_code(ticket.short_code)
+                if ticket.short_code
+                else ticket.code,
+            )
             pdf.setFillColor(BRAND_LAVENDER)
             pdf.roundRect(60, 38, width - 120, 24, 8, stroke=0, fill=1)
             pdf.setFillColor(BRAND_PLUM)
@@ -979,7 +673,13 @@ def build_order_pass_pdf(order, request=None) -> bytes:
     _draw_qr_tile(pdf, verification_url(order.collection_code, request), qr_x, qr_y, qr_size)
     pdf.setFillColor(BRAND_PLUM)
     pdf.setFont("Courier-Bold", 11)
-    pdf.drawCentredString(width / 2, qr_y - 16, order.collection_code)
+    pdf.drawCentredString(
+        width / 2,
+        qr_y - 16,
+        format_short_code(order.short_code)
+        if order.short_code
+        else order.collection_code,
+    )
     pdf.setFillColor(BRAND_LAVENDER)
     pdf.roundRect(60, 38, width - 120, 24, 8, stroke=0, fill=1)
     pdf.setFillColor(BRAND_PLUM)

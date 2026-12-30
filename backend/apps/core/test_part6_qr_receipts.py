@@ -58,7 +58,8 @@ class Part6VerificationTests(TestCase):
             slug="future-talk",
             delivery_mode=Event.DeliveryMode.IN_PERSON,
             venue="Nairobi Hall",
-            start_at=now + timedelta(days=3),
+            start_at=now + timedelta(hours=3),
+            end_at=now + timedelta(hours=5),
             status=Event.Status.PUBLISHED,
             published_at=now,
         )
@@ -271,4 +272,5 @@ class Part6VerificationTests(TestCase):
     def test_unknown_code_is_not_found(self):
         response = self.client.get("/api/v1/verify/UNKNOWNCODE/")
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["message"], "Not found")
+        self.assertIn("UNKNOWNCODE", response.json()["message"])
+        self.assertEqual(response.json()["reason"], "not_found")

@@ -15,7 +15,11 @@ function ArticleBody({ content }: ArticleBodyProps) {
           case 'paragraph':
             return <p key={index}>{block.text}</p>
           case 'heading':
-            return <h2 key={index}>{block.text}</h2>
+            return (
+              <h2 id={block.id || `section-${index}`} key={index}>
+                {block.text}
+              </h2>
+            )
           case 'quote':
             return (
               <blockquote key={index}>

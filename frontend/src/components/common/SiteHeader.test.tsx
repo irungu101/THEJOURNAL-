@@ -252,23 +252,22 @@ describe('SiteHeader authentication state', () => {
     const toggle = screen.getByRole('button', { name: 'Open navigation menu' })
     openMobileMenu()
     expect(screen.getByRole('link', { name: 'Reader account' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Offers' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'About' })).toHaveLength(2)
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('link', { name: 'Reader account' })).toBeNull()
     expect(toggle).toHaveFocus()
   })
 
-  it('keeps About and Offers out of the main navigation', () => {
+  it('keeps Home, Membership and Offers out of the main navigation', () => {
     renderHeader(buildAuthValue({ user: null }))
     const mainNav = screen.getByRole('navigation', { name: 'Main navigation' })
-    expect(mainNav).not.toHaveTextContent('About')
+    expect(mainNav).not.toHaveTextContent('Home')
+    expect(mainNav).not.toHaveTextContent('Membership')
     expect(mainNav).not.toHaveTextContent('Offers')
-    expect(mainNav).toHaveTextContent('Home')
     expect(mainNav).toHaveTextContent('Articles')
     expect(mainNav).toHaveTextContent('Community')
-    expect(mainNav).toHaveTextContent('Membership')
+    expect(mainNav).toHaveTextContent('About')
   })
 })
 

@@ -1,6 +1,7 @@
 import { rememberLoginIntent } from '../../auth/postLoginRedirect'
-import { ArrowRight, LockKeyhole } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../auth/apiClient'
@@ -20,6 +21,22 @@ interface ArticleAccessPanelProps {
   currency?: string
   accessDurationDays?: number | null
   requiredMembershipPlan?: string | null
+}
+
+function humaniseDays(days: number): string {
+  if (days >= 365 && days % 365 === 0) {
+    const years = days / 365
+    return `${years} year${years === 1 ? '' : 's'}`
+  }
+  if (days >= 30 && days % 30 === 0) {
+    const months = days / 30
+    return `${months} month${months === 1 ? '' : 's'}`
+  }
+  if (days >= 7 && days % 7 === 0) {
+    const weeks = days / 7
+    return `${weeks} week${weeks === 1 ? '' : 's'}`
+  }
+  return `${days} day${days === 1 ? '' : 's'}`
 }
 
 function ArticleAccessPanel({
@@ -43,6 +60,7 @@ function ArticleAccessPanel({
   const membershipPath = requiredMembershipPlan
     ? `/membership?plan=${encodeURIComponent(requiredMembershipPlan)}#plan-${encodeURIComponent(requiredMembershipPlan)}`
     : '/membership'
+  const isReader = user?.role === 'READER'
 
   useEffect(() => {
     if (user?.role !== 'READER') return
@@ -72,16 +90,15 @@ function ArticleAccessPanel({
     }
   }
 
-  const plan = plansQuery.data?.[0]
-  const planLabel = accessDurationDays
-    ? `${accessDurationDays}-DAY ACCESS`
-    : 'ONE-TIME PURCHASE'
-  const articlePriceText = price ? `KES ${Math.round(Number(price))}` : ''
-  const articleDurationText = accessDurationDays
-    ? `${accessDurationDays} days`
-    : 'lifetime'
-  const planPriceText = plan ? `KES ${Math.round(Number(plan.price))}` : ''
-  const planDurationText = plan ? `${plan.durationDays ?? 30} days` : '30 days'
+  const activePlans = (plansQuery.data ?? []).filter(
+    (item) => item.isActive !== false && Number(item.price) > 0,
+  )
+  const plan = activePlans.reduce<(typeof activePlans)[number] | undefined>(
+    (cheapest, item) =>
+      !cheapest || Number(item.price) < Number(cheapest.price) ? item : cheapest,
+    undefined,
+  )
+  const supportsArticlePurchase = Boolean(price && Number(price) > 0)
 
   async function handlePurchase() {
     if (user?.role !== 'READER') return
@@ -114,70 +131,122 @@ function ArticleAccessPanel({
     }
   }
 
-  const supportsArticlePurchase = Boolean(price)
+  function loginControl(label: string, className: string, withArrow = false) {
+    return (
+      <Link
+        className={className}
+        onClick={() => rememberLoginIntent(returnTo, 'paywall')}
+        to={getAuthPath('/login', returnTo)}
+      >
+        {label}
+        {withArrow && <ArrowRight aria-hidden="true" size={15} />}
+      </Link>
+    )
+  }
+
+  let cardOne: ReactNode = null
+  let cardTwo: ReactNode = null
+
+  if (supportsArticlePurchase && price) {
+    cardOne = (
+      <article className="article-access-card">
+        <h3 className="article-access-card-title">This story</h3>
+        <p className="article-access-card-price">
+          <Money amount={price} currency={currency} />
+        </p>
+        <p className="article-access-card-detail">
+          {accessDurationDays ? `${accessDurationDays} days of access` : 'Lifetime access'}
+        </p>
+        <div className="article-access-card-action">
+          {isReader ? (
+            <button
+              className="button button-primary"
+              disabled={initializePayment.isPending}
+              onClick={() => void handlePurchase()}
+              type="button"
+            >
+              {initializePayment.isPending ? 'Preparing secure checkout…' : 'Buy this story'}
+            </button>
+          ) : !user ? (
+            loginControl('Log in to buy', 'button button-primary')
+          ) : null}
+        </div>
+      </article>
+    )
+  }
+
+  if (plan) {
+    const planDays = plan.durationDays ?? 30
+    cardTwo = (
+      <article className="article-access-card">
+        <h3 className="article-access-card-title">All stories</h3>
+        <p className="article-access-card-price">
+          <Money amount={plan.price} currency={plan.currency || currency} />
+        </p>
+        <p className="article-access-card-detail">
+          {humaniseDays(planDays)}, every paid story and the community
+        </p>
+        <div className="article-access-card-action">
+          {!user ? (
+            loginControl('Log in to buy', 'button button-secondary')
+          ) : isReader ? (
+            <Link className="button button-secondary" to={membershipPath}>
+              Get all-access
+            </Link>
+          ) : null}
+        </div>
+      </article>
+    )
+  }
+
+  const hasCards = Boolean(cardOne || cardTwo)
 
   return (
-    <section aria-labelledby="article-access-title" className="article-paywall">
-      <div className="article-paywall-icon" aria-hidden="true">
-        <LockKeyhole size={19} />
-      </div>
-      <span className="eyebrow">{planLabel}</span>
-      <h2 id="article-access-title">Unlock this story</h2>
-      <p>Buy this story on its own, or get all-access to every paid story.</p>
-      {price && Number(price) > 0 && (
-        <p className="article-paywall-price">
-          Story price: <Money amount={price} currency={currency} />
+    <section aria-labelledby="article-access-title" className="article-access-panel">
+      <h2 id="article-access-title">Continue reading</h2>
+      <p className="article-access-intro">
+        This story is for readers who have unlocked it.
+      </p>
+      {plansQuery.isLoading ? (
+        <p className="article-access-note" role="status">
+          Checking all-access options…
         </p>
+      ) : plansQuery.isError ? (
+        <p className="article-access-note">
+          All-access options could not be loaded right now.
+        </p>
+      ) : null}
+      {hasCards && (
+        <div className="article-access-grid" data-single={cardOne && cardTwo ? undefined : 'true'}>
+          {cardOne}
+          {cardTwo}
+        </div>
       )}
-      <div className="article-paywall-actions">
-        {user?.role === 'READER' && creditBalance > 0 && (
+      {isReader && creditBalance > 0 && (
+        <div className="article-access-credit">
           <button
-            className="button button-primary"
+            className="button button-text"
             disabled={usingCredit}
             onClick={() => void handleUseCredit()}
             type="button"
           >
             {usingCredit ? 'Unlocking…' : `Use a free article (${creditBalance} left)`}
           </button>
-        )}
-        {creditError && <p className="article-access-error" role="alert">{creditError}</p>}
-        {user?.role === 'READER' && supportsArticlePurchase && price && (
-          <button
-            className="button button-primary"
-            disabled={initializePayment.isPending}
-            onClick={() => void handlePurchase()}
-            type="button"
-          >
-            {initializePayment.isPending
-              ? 'Preparing secure checkout…'
-              : `Buy this article: ${articlePriceText} for ${articleDurationText}`}
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        )}
-        {user?.role === 'READER' && supportsArticlePurchase && price && (
-          <p className="checkout-terms-note">
-            By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
-          </p>
-        )}
-        {!user && (
-          <Link
-            className="button button-primary"
-            onClick={() => rememberLoginIntent(returnTo, 'paywall')}
-            to={getAuthPath('/login', returnTo)}
-          >
-            Log in to continue <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        )}
-        <Link className="button button-outline" to={membershipPath}>
-          {planPriceText
-            ? `Or get all-access: ${planPriceText} for ${planDurationText}`
-            : 'Or get all-access'}
-          <ArrowRight size={15} aria-hidden="true" />
-        </Link>
-      </div>
+          {creditError && (
+            <p className="article-access-error" role="alert">
+              {creditError}
+            </p>
+          )}
+        </div>
+      )}
       {checkoutError && (
         <p className="article-access-error" role="alert">
           {checkoutError}
+        </p>
+      )}
+      {hasCards && (
+        <p className="article-access-terms">
+          By paying you agree to our <Link to="/terms-of-service">Terms</Link>.
         </p>
       )}
     </section>

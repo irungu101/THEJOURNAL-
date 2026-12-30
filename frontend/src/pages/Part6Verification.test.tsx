@@ -85,11 +85,12 @@ describe('Part 6 public verification and tickets', () => {
       '/api/v1/verify/ABCDEFGHJKLMNPQRSTUVWXYZ2345/qr/',
     )
     expect(screen.getByText('ABCDEFGHJKLMNPQRSTUVWXYZ2345')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Download ticket \(PDF\)/i })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: /Download/i }))
+    expect(screen.getByRole('menuitem', { name: /Ticket \(PDF\)/i })).toHaveAttribute(
       'href',
       '/api/v1/tickets/7/pdf/',
     )
-    expect(screen.getByRole('button', { name: /Print ticket/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Print ticket/i })).not.toBeInTheDocument()
   })
 
   it('scan screen looks up a ticket and checks it in', async () => {
@@ -120,7 +121,11 @@ describe('Part 6 public verification and tickets', () => {
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       )
     })
-    render(<StudioScanPage />)
+    render(
+      <MemoryRouter>
+        <StudioScanPage />
+      </MemoryRouter>,
+    )
     await userEvent.type(screen.getByLabelText(/Ticket or collection code/i), 'ABCDEFGHJKLMNPQRSTUVWXYZ2345')
     await userEvent.click(screen.getByRole('button', { name: /Look up/i }))
     expect(await screen.findByText('Amina Njeri')).toBeInTheDocument()
@@ -159,7 +164,11 @@ describe('Part 6 public verification and tickets', () => {
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       )
     })
-    render(<StudioScanPage />)
+    render(
+      <MemoryRouter>
+        <StudioScanPage />
+      </MemoryRouter>,
+    )
     await userEvent.type(screen.getByLabelText(/Ticket or collection code/i), 'ABCDEFGHJKLMNPQRSTUVWXYZ2345')
     await userEvent.click(screen.getByRole('button', { name: /Look up/i }))
     await userEvent.click(await screen.findByRole('button', { name: /^Check in$/i }))

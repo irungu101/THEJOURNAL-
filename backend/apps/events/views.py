@@ -335,46 +335,39 @@ class StudioEventCheckInView(APIView):
     permission_classes = (IsPublicationManager,)
 
     def post(self, request, event_id):
-        from django.utils import timezone
+        from apps.core.verification_resolve import staff_action
 
-        from apps.core.verification import extract_verification_code
-
-        code = extract_verification_code(request.data.get("code", "")).upper()
-        if not code:
+        raw_code = str(request.data.get("code", "")).strip()
+        if not raw_code:
             return Response({"detail": "Enter a ticket code."}, status=400)
-        ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(
-            event_id=event_id, code=code
-        ).first()
-        if ticket is None:
-            # Allow lookup by code globally then verify event.
-            ticket = IssuedTicket.objects.select_related("event", "ticket_type", "order").filter(
-                code=code
-            ).first()
-            if ticket is None or ticket.event_id != event_id:
-                return Response({"detail": "No ticket matches that code for this event."}, status=404)
-        if ticket.checked_in_at is not None:
+        http_status, payload = staff_action(
+            raw_code, "checkin", request.user, event_id=event_id
+        )
+        if http_status == 200:
+            ticket = payload.get("ticket") or {}
             return Response(
                 {
-                    "detail": f"Already checked in at {ticket.checked_in_at.astimezone(timezone.get_current_timezone()).strftime('%d %b %Y, %H:%M')}.",
-                    "checked_in_at": ticket.checked_in_at,
+                    "status": "checked_in",
+                    "ticket": {
+                        **ticket,
+                        "checked_in_at": payload.get("used_at"),
+                    },
+                }
+            )
+        if http_status == 409 and payload.get("reason") == "already_used":
+            who = payload.get("checked_in_by") or ""
+            when = payload.get("used_at_label") or ""
+            message = f"Already checked in at {when}" + (f" by {who}" if who else "")
+            return Response(
+                {
+                    **payload,
+                    "detail": message,
+                    "message": message,
+                    "checked_in_at": payload.get("used_at"),
                 },
                 status=409,
             )
-        ticket.checked_in_at = timezone.now()
-        ticket.checked_in_by = request.user
-        ticket.save(update_fields=("checked_in_at", "checked_in_by"))
-        return Response(
-            {
-                "status": "checked_in",
-                "ticket": {
-                    "id": ticket.pk,
-                    "code": ticket.code,
-                    "holder_name": ticket.holder_name,
-                    "ticket_type": ticket.ticket_type.name,
-                    "checked_in_at": ticket.checked_in_at,
-                },
-            }
-        )
+        return Response(payload, status=http_status)
 
 
 class StudioEventAttendeesView(APIView):

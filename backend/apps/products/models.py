@@ -462,6 +462,9 @@ class Order(models.Model):
     currency = models.CharField(max_length=3, default="KES")
     payment_reference = models.CharField(max_length=255, unique=True, null=True, blank=True)
     collection_code = models.CharField(max_length=64, unique=True)
+    short_code = models.CharField(
+        max_length=12, unique=True, null=True, blank=True
+    )
     collected_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

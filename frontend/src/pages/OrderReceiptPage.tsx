@@ -1,11 +1,14 @@
-import { ArrowLeft, CheckCircle2, Download, Printer, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import CopyCodeButton from '../components/common/CopyCodeButton'
+import DownloadMenu from '../components/common/DownloadMenu'
 import { ApiError } from '../features/auth/apiClient'
 import { ShopStatusTracker } from '../features/cart/ShopStatusTracker'
 import { shopApi } from '../features/cart/shopApi'
 import type { PublicShopSettings, ShopOrder } from '../features/cart/shopApi'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { formatShortCode } from '../lib/codes'
 import { formatKes } from '../lib/money'
 import Money from '../components/common/Money'
 import './ShopPages.css'
@@ -107,6 +110,20 @@ function OrderReceiptPage() {
   const fulfilmentLabel =
     order.fulfilment_method === 'COLLECTION' ? 'pickup' : 'delivery'
   const paid = order.status !== 'PENDING' && order.status !== 'CANCELLED'
+  const passCode = order.short_code_display || formatShortCode(order.short_code || order.collection_code)
+  const downloadItems = [
+    ...(paid ? [{ label: 'Pass (PDF)', href: `/api/v1/orders/${order.id}/pass-pdf/` }] : []),
+    ...((order.payment_reference || order.order_number)
+      ? [
+          {
+            label: 'Receipt (PDF)',
+            href: `/api/v1/receipts/${encodeURIComponent(
+              order.payment_reference || order.order_number,
+            )}/pdf/`,
+          },
+        ]
+      : []),
+  ]
 
   return (
     <div className="shop-page receipt-page">
@@ -220,7 +237,12 @@ function OrderReceiptPage() {
           {order.collection_code && (
             <p className="receipt-code-label">Collection code</p>
           )}
-          {order.collection_code && <p className="receipt-code">{order.collection_code}</p>}
+          {order.collection_code && (
+            <div className="receipt-code-row">
+              <p className="receipt-code">{passCode}</p>
+              <CopyCodeButton code={passCode} />
+            </div>
+          )}
           {order.collection_code && paid && (
             <div className="receipt-qr-block receipt-qr-tile">
               <img
@@ -292,7 +314,10 @@ function OrderReceiptPage() {
                 }
                 width={220}
               />
-              <p className="receipt-code">{order.collection_code}</p>
+              <div className="receipt-code-row">
+                <p className="receipt-code">{passCode}</p>
+                <CopyCodeButton code={passCode} />
+              </div>
             </div>
           )}
           {settings?.instructions && <p>{settings.instructions}</p>}
@@ -306,37 +331,17 @@ function OrderReceiptPage() {
         </section>
       )}
 
-      <div className="receipt-actions">
+      <div className="pass-actions-row receipt-actions">
         {order.collection_code && paid && (
           <button className="button button-primary" onClick={() => setShowPass(true)} type="button">
             Show pass
           </button>
         )}
-        <button className="button button-outline" onClick={() => window.print()} type="button">
-          <Printer size={15} aria-hidden="true" /> Print receipt
-        </button>
-        {paid && (
-          <a
-            className="button button-outline"
-            download
-            href={`/api/v1/orders/${order.id}/pass-pdf/`}
-          >
-            <Download size={15} aria-hidden="true" /> Download pass (PDF)
-          </a>
-        )}
-        {(order.payment_reference || order.order_number) && (
-          <a
-            className="button button-outline"
-            download
-            href={`/api/v1/receipts/${encodeURIComponent(
-              order.payment_reference || order.order_number,
-            )}/pdf/`}
-          >
-            <Download size={15} aria-hidden="true" /> Download receipt (PDF)
-          </a>
-        )}
+        <DownloadMenu items={downloadItems} />
+      </div>
+      <div className="receipt-secondary-actions">
         <button
-          className="button button-primary"
+          className="text-link"
           disabled={resending}
           onClick={() => void handleResend()}
           type="button"
@@ -378,7 +383,8 @@ function OrderReceiptPage() {
                 `/api/v1/verify/${encodeURIComponent(order.collection_code)}/qr/`
               }
             />
-            <p className="show-pass-code">{order.collection_code}</p>
+            <p className="show-pass-code">{passCode}</p>
+            <CopyCodeButton code={passCode} />
             <p className="show-pass-tip">
               Raise your screen brightness for easier scanning.
             </p>

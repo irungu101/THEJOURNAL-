@@ -196,8 +196,8 @@ class EventJourneyTests(CommerceBase):
             "venue": "The Hall",
             "location": "Nairobi",
             "delivery_mode": "IN_PERSON",
-            "start_at": (now + timedelta(days=5)).isoformat(),
-            "end_at": (now + timedelta(days=5, hours=2)).isoformat(),
+            "start_at": (now + timedelta(hours=3)).isoformat(),
+            "end_at": (now + timedelta(hours=5)).isoformat(),
             "timezone": "Africa/Nairobi",
             "status": "PUBLISHED",
         }
@@ -302,7 +302,7 @@ class EventJourneyTests(CommerceBase):
         self.assertEqual(first.status_code, 200, first.content)
         second = self.client.post(checkin_url, {"code": ticket.code}, content_type="application/json")
         self.assertEqual(second.status_code, 409)
-        self.assertIn("Already checked in", second.json()["detail"])
+        self.assertIn("Already", second.json()["detail"])
 
         # Free RSVP skips Paystack entirely.
         with patch("apps.memberships.paystack._open_request") as open_request:

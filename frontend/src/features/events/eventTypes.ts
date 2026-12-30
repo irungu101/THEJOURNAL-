@@ -30,6 +30,7 @@ export interface CreatorEvent {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   effectiveEndAt?: string | null
   salesStartAt?: string | null
   salesEndAt?: string | null
@@ -57,6 +58,7 @@ export interface EventPayload {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   salesStartAt?: string | null
   salesEndAt?: string | null
   stopSalesAtStart: boolean
@@ -104,6 +106,7 @@ export interface PublicEvent {
   deliveryMode: EventDeliveryMode
   startAt: string
   endAt: string | null
+  multiDay?: boolean
   effectiveEndAt?: string | null
   salesStartAt?: string | null
   salesEndAt?: string | null
@@ -114,6 +117,7 @@ export interface PublicEvent {
   organizerType?: EventOrganizerType
   organizerName?: string
   publishedAt: string | null
+  ticketTypes?: EventTicketType[]
 }
 
 export interface PublicEventDetail extends PublicEvent {
@@ -151,6 +155,8 @@ export interface EventTicketOrder {
     id: number
     ticketIndex: number
     code: string
+    shortCode?: string | null
+    shortCodeDisplay?: string
     holderName: string
     checkedInAt: string | null
   }>

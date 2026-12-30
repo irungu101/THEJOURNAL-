@@ -30,6 +30,7 @@ function SiteFooter() {
             <nav className="footer-links" aria-label="Footer navigation">
               <Link to="/articles">Articles</Link>
               <Link to="/about">About</Link>
+              <Link to="/contact">Contact</Link>
               <Link to="/community">Community</Link>
               {siteSettings.eventsEnabled && <Link to="/events">Events</Link>}
               {siteSettings.shopEnabled && <Link to="/products">Shop</Link>}
@@ -59,7 +60,7 @@ function SiteFooter() {
             <Link to="/terms-of-service">Terms of service</Link>
             <Link to="/refund-policy">Refund policy</Link>
             <Link to="/community-guidelines">Community guidelines</Link>
-            <a href="mailto:hello@thejournal.co.ke">Contact</a>
+            <Link to="/contact">Contact</Link>
           </div>
         </div>
       </div>

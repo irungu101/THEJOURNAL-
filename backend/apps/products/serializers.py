@@ -508,9 +508,15 @@ class OrderSerializer(serializers.ModelSerializer):
         source="get_fulfilment_method_display", read_only=True
     )
     collection_qr_url = serializers.SerializerMethodField()
+    short_code_display = serializers.SerializerMethodField()
 
     def get_collection_qr_url(self, obj):
         return f"/api/v1/verify/{obj.collection_code}/qr/"
+
+    def get_short_code_display(self, obj):
+        from apps.core.codes import format_short_code
+
+        return format_short_code(obj.short_code) if obj.short_code else obj.collection_code
 
     class Meta:
         model = Order
@@ -541,6 +547,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "currency",
             "payment_reference",
             "collection_code",
+            "short_code",
+            "short_code_display",
             "collection_qr_url",
             "reservation_expires_at",
             "status_note",

@@ -83,8 +83,57 @@ describe('EventDetailPage sales states', () => {
     renderDetail()
     await waitForLoaded()
     expect(screen.getByRole('status')).toHaveTextContent('Tickets on sale')
-    const button = screen.getByRole('button', { name: 'Pay for tickets' })
+    const button = screen.getByRole('button', { name: 'Get tickets' })
     expect(button).toBeEnabled()
+  })
+
+  it('shows a humanised When row, map link and equal action buttons', async () => {
+    renderDetail()
+    await waitForLoaded()
+    expect(screen.getByText('Wed 10 Mar 2027, 20:00 to 22:00')).toBeInTheDocument()
+    expect(screen.getByText('Nairobi time')).toBeInTheDocument()
+    expect(screen.getByText('2 hours')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in maps' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('google.com/maps/search'),
+    )
+    const calendar = screen.getByRole('link', { name: /Add to calendar/ })
+    const share = screen.getByRole('button', { name: /Share/ })
+    expect(calendar.className).toContain('button-secondary')
+    expect(share.className).toContain('button-secondary')
+  })
+
+  it('shows a multi-day When row and low remaining count', async () => {
+    vi.restoreAllMocks()
+    const overnight = {
+      ...baseEvent,
+      endAt: '2027-03-11T06:10:00Z',
+      effectiveEndAt: '2027-03-11T06:10:00Z',
+      ticketTypes: [
+        {
+          ...baseEvent.ticketTypes[0],
+          remainingQuantity: 4,
+          price: '0.00',
+        },
+      ],
+    }
+    vi.spyOn(eventApi, 'getPublicEvent').mockResolvedValue(overnight)
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/events/an-evening-reading']}>
+          <Routes>
+            <Route path="/events/:slug" element={<EventDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('A reading.')
+    expect(screen.getByText(/Wed 10 Mar, 20:00 to Thu 11 Mar, 09:10/)).toBeInTheDocument()
+    expect(screen.getByText('Only 4 left')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'RSVP' })).toBeEnabled()
   })
 
   it('disables the button and labels the state when sales have not started', async () => {

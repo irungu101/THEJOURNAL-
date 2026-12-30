@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ticketApi } from '../features/events/ticketApi'
@@ -63,8 +63,10 @@ describe('Part 7 branded tickets, passes and verification', () => {
     expect(screen.getAllByAltText('The Journal').length).toBeGreaterThan(0)
     const showButtons = screen.getAllByRole('button', { name: 'Show ticket' })
     expect(showButtons).toHaveLength(2)
-    const pngLink = screen.getAllByRole('link', { name: /Download ticket \(PNG\)/i })[0]
-    expect(pngLink).toHaveAttribute('href', '/api/v1/tickets/9/png/?ticket=11')
+    const downloadButtons = screen.getAllByRole('button', { name: /Download/i })
+    fireEvent.click(downloadButtons[0])
+    const pdfLink = screen.getAllByRole('menuitem', { name: /Ticket \(PDF\)/i })[0]
+    expect(pdfLink).toHaveAttribute('href', '/api/v1/tickets/9/pdf/')
   })
 
   it('ticket print stylesheet fits one ticket per page', async () => {
@@ -127,10 +129,17 @@ describe('Part 7 branded tickets, passes and verification', () => {
     second.unmount()
 
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ detail: 'Not found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          reason: 'not_found',
+          detail: 'No code matches "NOPE". Check the code and try again.',
+          message: 'No code matches "NOPE". Check the code and try again.',
+        }),
+        {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     )
     const third = render(
       <MemoryRouter initialEntries={['/verify/NOPE']}>
@@ -139,7 +148,7 @@ describe('Part 7 branded tickets, passes and verification', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('Not valid')).toBeInTheDocument()
+    expect(await screen.findByText('Code not found')).toBeInTheDocument()
     expect(third.container.querySelector('.verify-status.is-invalid')).toBeTruthy()
   })
 })

@@ -2313,7 +2313,9 @@ class ArticleQueryCountRegressionTests(TestCase):
         self.assertEqual(response.json()["article_count"], 1)
 
     def test_public_article_detail_avoids_n_plus_one_queries(self):
-        with self.assertNumQueries(2):
+        # 2 queries for the article + 3 fixed lookups for prev, next and
+        # related titles (independent of the number of articles/tags).
+        with self.assertNumQueries(5):
             response = self.client.get(
                 reverse(
                     "articles:article-detail",

@@ -101,6 +101,7 @@ export interface ArticleListEntry {
   is_featured?: boolean
   readingTimeMinutes?: number
   reading_time_minutes?: number
+  views?: number
 }
 
 export interface ArticleDetailEntry {
@@ -130,6 +131,10 @@ export interface ArticleDetailEntry {
   updated_at: string
   is_featured: boolean
   reading_time_minutes: number
+  toc?: Array<{ id: string; text: string }>
+  prev_article?: { slug: string; title: string } | null
+  next_article?: { slug: string; title: string } | null
+  related?: Array<{ slug: string; title: string }>
   buyers_count?: number
   total_earnings?: string
 }
@@ -261,6 +266,7 @@ export interface CreatorArticleListEntry {
   updatedAt: string
   isFeatured: boolean
   readingTimeMinutes: number
+  views: number
 }
 
 export interface CreatorArticleListResponse {

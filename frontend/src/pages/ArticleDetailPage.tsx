@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Clock3, RefreshCw, Share2 } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EditorialPhoto from '../components/common/EditorialPhoto'
@@ -10,6 +10,7 @@ import ArticleAccessPanel from '../features/articles/components/ArticleAccessPan
 import ArticleBody from '../features/articles/components/ArticleBody'
 import ArticleConversation from '../features/articles/components/ArticleConversation'
 import ArticleNavigation from '../features/articles/components/ArticleNavigation'
+import { ArticleBookmarkButton } from '../features/articles/components/ArticleBookmarkButton'
 import ReadingProgress from '../features/articles/components/ReadingProgress'
 import { useArticleBySlug, useArticles } from '../features/articles/articleQueries'
 import {
@@ -231,6 +232,31 @@ function ArticleDetail({ slug }: { slug?: string }) {
                 {readingTime} min read
               </span>
             </div>
+            <div className="article-share-row">
+              <ArticleBookmarkButton slug={article.slug} />
+              <a
+                className="button button-outline"
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(window.location.href)}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <Share2 aria-hidden="true" size={16} /> Share
+              </a>
+              <a
+                className="button button-outline"
+                href={`https://wa.me/?text=${encodeURIComponent(`${article.title} ${window.location.href}`)}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                WhatsApp
+              </a>
+              <a
+                className="button button-outline"
+                href={`mailto:?subject=${encodeURIComponent(article.title)}&body=${encodeURIComponent(window.location.href)}`}
+              >
+                Email
+              </a>
+            </div>
           </div>
 
           <EditorialPhoto
@@ -247,6 +273,15 @@ function ArticleDetail({ slug }: { slug?: string }) {
           <aside className="article-reading-aside">
             <span>IN THIS STORY</span>
             <span>{readingTime} minutes, at your pace</span>
+            {article.toc && article.toc.length > 0 && (
+              <nav aria-label="Table of contents" className="article-toc">
+                {article.toc.map((entry) => (
+                  <a href={`#${entry.id}`} key={entry.id}>
+                    {entry.text}
+                  </a>
+                ))}
+              </nav>
+            )}
             {tags.map((tag) => (
               <span className="article-aside-tag" key={tag}>
                 {tag}

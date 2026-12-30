@@ -368,6 +368,7 @@ function StudioArticlesPage() {
                       </span>
                     )}
                     <span>Updated {formatUpdatedDate(article.updatedAt)}</span>
+                    <span>{article.views} views in 30 days</span>
                     {article.status === 'SCHEDULED' && article.scheduledAt && (
                       <span>Record date {formatArticleDate(article.scheduledAt)}</span>
                     )}

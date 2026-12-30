@@ -1,16 +1,59 @@
 import { Camera, History, RotateCcw, Search, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, getJson, postJson } from '../features/auth/apiClient'
 import { usePageMeta } from '../hooks/usePageMeta'
 import './VerificationPages.css'
+
+const REASON_TITLES: Record<string, string> = {
+  valid: 'Valid code',
+  already_used: 'Already used',
+  too_early: 'Check-in not open yet',
+  window_closed: 'Check-in closed',
+  event_cancelled: 'Event cancelled',
+  ticket_cancelled: 'Ticket cancelled',
+  order_cancelled: 'Order cancelled',
+  unpaid: 'Not paid yet',
+  awaiting_confirmation: 'Awaiting confirmation',
+  held_for_review: 'Held for review',
+  payment_failed: 'Payment failed',
+  payment_reference: 'Payment reference',
+  not_found: 'Code not found',
+  wrong_event: 'Wrong event',
+  wrong_action: 'Wrong action',
+  needs_attention: 'Needs attention',
+  not_ready: 'Not ready yet',
+}
+
+const REASON_WHY: Record<string, string> = {
+  already_used: 'This code was already checked in. Each code works once.',
+  too_early: 'Check-in opens 12 hours before the event starts.',
+  window_closed: 'Check-in closes 2 hours after the event ends.',
+  event_cancelled: 'The owner cancelled this event.',
+  ticket_cancelled: 'This ticket was cancelled or refunded.',
+  order_cancelled: 'This order was cancelled.',
+  unpaid: 'The payment has not been confirmed yet.',
+  awaiting_confirmation: 'The payment is still waiting for confirmation.',
+  held_for_review: 'The payment needs the owner to check it.',
+  payment_failed: 'The payment did not succeed.',
+  payment_reference: 'A payment reference is not a ticket or pass code. Use the code on the ticket or pass.',
+  not_found: 'No ticket, pass or receipt has this code. Check it for typos.',
+  wrong_event: 'This ticket belongs to a different event.',
+  wrong_action: 'Use Check in for tickets and Mark collected for shop orders.',
+  needs_attention: 'This paid order needs the owner to check it.',
+  not_ready: 'This order cannot be handed over in its current state.',
+}
 
 interface ScanResult {
   kind: 'ticket' | 'order' | 'receipt'
   valid?: boolean
   used?: boolean
+  reason?: string
   status?: string
   message?: string
+  short_code?: string
+  short_code_display?: string
   code?: string
   title?: string
   event?: string
@@ -78,10 +121,17 @@ function StudioScanPage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [failureTitle, setFailureTitle] = useState('')
+  const [failureWhy, setFailureWhy] = useState('')
+  const [lastTried, setLastTried] = useState('')
+  const [searchParams] = useSearchParams()
+  const eventId = searchParams.get('event') || ''
   const [acting, setActing] = useState(false)
   const [cameraError, setCameraError] = useState('')
   const [scanning, setScanning] = useState(false)
-  const [feedback, setFeedback] = useState<'success' | 'used' | 'invalid' | ''>('')
+  const [feedback, setFeedback] = useState<
+    'success' | 'used' | 'invalid' | 'mfa' | 'limited' | 'error' | ''
+  >('')
   const [history, setHistory] = useState<ScanLogEntry[]>([])
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -125,14 +175,19 @@ function StudioScanPage() {
       setError('')
       setMessage('')
       setFeedback('')
+      setFailureTitle('')
+      setFailureWhy('')
+      setLastTried(trimmed)
       try {
         const data = await getJson<ScanResult>(
-          `/studio/verify/?code=${encodeURIComponent(trimmed)}`,
+          `/studio/verify/?code=${encodeURIComponent(trimmed)}${eventId ? `&event=${encodeURIComponent(eventId)}` : ''}`,
         )
-        setResult({ ...data, code: trimmed })
+        setResult({ ...data, code: data.short_code_display || data.code || trimmed })
         setCode(trimmed)
-        if (data.used || data.status === 'used' || data.status === 'already_used') {
+        if (data.used || data.status === 'used' || data.reason === 'already_used') {
           setFeedback('used')
+          setFailureTitle('Already used')
+          setFailureWhy(REASON_WHY.already_used)
           vibrate([40, 60, 40])
           record({ code: trimmed, label: 'Already used', tone: 'used' })
         } else {
@@ -145,20 +200,62 @@ function StudioScanPage() {
           })
         }
       } catch (caught) {
-        setResult(null)
-        setFeedback('invalid')
         vibrate(140)
-        record({ code: trimmed, label: 'Not valid', tone: 'invalid' })
-        setError(
-          caught instanceof ApiError
-            ? caught.message
-            : 'This code could not be checked right now.',
-        )
+        setResult(null)
+        if (caught instanceof ApiError) {
+          const data = caught.data as unknown as ScanResult & { code?: string; detail?: string }
+          const reason = String(data.reason || '')
+          const title = REASON_TITLES[reason || ''] || (caught.status === 404 ? 'Code not found' : 'Could not check')
+          if (data.kind && data.kind !== 'receipt') {
+            setResult({ ...data, code: data.short_code_display || trimmed })
+          }
+          setFailureTitle(title)
+          setFailureWhy(
+            REASON_WHY[reason || ''] ||
+              (caught.status === 429
+                ? 'Too many checks in a short time. Wait a moment and try again.'
+                : caught.status === 403 && (caught.code === 'mfa_required' || data.code === 'mfa_required')
+                  ? 'Your account needs its 6-digit authenticator code first.'
+                  : caught.status === 401
+                    ? 'Sign in as the owner or staff to scan codes.'
+                    : caught.status >= 500 || caught.status === 0
+                      ? 'The server did not answer. Try again in a moment.'
+                      : 'This code could not be checked.'),
+          )
+          if (caught.status === 429) {
+            setFeedback('limited')
+          } else if (caught.status === 403 && (caught.code === 'mfa_required' || data.code === 'mfa_required')) {
+            setFeedback('mfa')
+            setFailureTitle('2FA code needed')
+          } else if (caught.status === 401) {
+            setFeedback('invalid')
+            setFailureTitle('Sign-in needed')
+          } else if (caught.status >= 500 || caught.status === 0) {
+            setFeedback('error')
+            setFailureTitle('Could not check right now')
+          } else if (reason === 'already_used' || data.used) {
+            setFeedback('used')
+          } else {
+            setFeedback('invalid')
+          }
+          setError(caught.message || title)
+          record({
+            code: trimmed,
+            label: title,
+            tone: data.used || reason === 'already_used' ? 'used' : 'invalid',
+          })
+        } else {
+          setFeedback('error')
+          setFailureTitle('Could not check right now')
+          setFailureWhy('Check your connection and try again.')
+          setError('This code could not be checked right now.')
+          record({ code: trimmed, label: 'Could not check', tone: 'invalid' })
+        }
       } finally {
         setLoading(false)
       }
     },
-    [record],
+    [eventId, record],
   )
 
   const startCamera = useCallback(async () => {
@@ -253,6 +350,8 @@ function StudioScanPage() {
     setError('')
     setCode('')
     setFeedback('')
+    setFailureTitle('')
+    setFailureWhy('')
     setCameraError('')
   }
 
@@ -265,7 +364,7 @@ function StudioScanPage() {
     try {
       const data = await postJson<{ detail?: string; status?: string; used_at_label?: string }>(
         '/studio/verify/',
-        { code: result.code, action },
+        { code: result.code, action, ...(eventId ? { event: Number(eventId) } : {}) },
       )
       setMessage(data.detail || (action === 'checkin' ? 'Checked in.' : 'Marked collected.'))
       setFeedback('success')
@@ -379,13 +478,40 @@ function StudioScanPage() {
 
       {feedback && (
         <div className={`scan-feedback is-${feedback}`} role="status" aria-live="assertive">
-          {feedback === 'success' ? 'Valid code' : feedback === 'used' ? 'Already used' : 'Not valid'}
+          {feedback === 'success'
+            ? 'Valid code'
+            : feedback === 'used'
+              ? 'Already used'
+              : failureTitle || 'Could not check'}
         </div>
       )}
       {error && (
         <p className="studio-form-error" role="alert">
           {error}
         </p>
+      )}
+      {failureWhy && feedback && feedback !== 'success' && (
+        <p className="scan-why">Why? {failureWhy}</p>
+      )}
+      {feedback === 'mfa' && (
+        <p className="scan-why">
+          <Link className="text-link" to="/account">
+            Enter your 6-digit authenticator code
+          </Link>{' '}
+          and then come back to Scan.
+        </p>
+      )}
+      {(feedback === 'error' || feedback === 'limited') && (
+        <div className="scan-actions">
+          <button
+            className="button button-primary"
+            disabled={loading}
+            onClick={() => void lookup(lastTried || code)}
+            type="button"
+          >
+            Retry
+          </button>
+        </div>
       )}
       {message && (
         <p className="studio-form-success" role="status">

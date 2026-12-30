@@ -16,6 +16,7 @@ import RequireStudioManager from './features/auth/RequireStudioManager'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 const AboutPage = lazy(() => import('./pages/AboutPage'))
+const ContactPage = lazy(() => import('./pages/ContactPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
 const OrderReceiptPage = lazy(() => import('./pages/OrderReceiptPage'))
@@ -39,6 +40,7 @@ const MembershipPage = lazy(() => import('./pages/MembershipPage'))
 const MembershipPaymentReturnPage = lazy(() => import('./pages/MembershipPaymentReturnPage'))
 const NewsletterActionPage = lazy(() => import('./pages/NewsletterActionPage'))
 const StudioNewsletterPage = lazy(() => import('./pages/StudioNewsletterPage'))
+const StudioMessagesPage = lazy(() => import('./pages/StudioMessagesPage'))
 const StudioSectionPage = lazy(() => import('./pages/StudioSectionPage'))
 const StudioSettingsPage = lazy(() => import('./pages/StudioSettingsPage'))
 const StudioSecurityLogPage = lazy(() => import('./pages/StudioSecurityLogPage'))
@@ -129,6 +131,7 @@ function App() {
                   <Route element={<StudioSecurityLogPage />} path="security" />
                   <Route element={<StudioTeamPage />} path="team" />
                   <Route element={<StudioNewsletterPage />} path="newsletter" />
+                  <Route element={<StudioMessagesPage />} path="messages" />
                   <Route element={<StudioEventsPage />} path="events" />
                   <Route element={<StudioEventFormPage />} path="events/new" />
                   <Route element={<StudioEventFormPage />} path="events/:id/edit" />
@@ -158,6 +161,7 @@ function App() {
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/offers" element={<OffersPage />} />
                 <Route path="/about" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
                 <Route path="/community" element={<RequireUsername><CommunityPage /></RequireUsername>} />
                 <Route path="/membership" element={<MembershipPage />} />
                 <Route path="/login" element={<ReaderAuthPage mode="login" />} />

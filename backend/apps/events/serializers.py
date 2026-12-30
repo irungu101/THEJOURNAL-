@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -125,6 +126,7 @@ class EventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "effective_end_at",
             "sales_start_at",
             "sales_end_at",
@@ -167,6 +169,7 @@ class EventWriteSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "sales_start_at",
             "sales_end_at",
             "stop_sales_at_start",
@@ -195,6 +198,10 @@ class EventWriteSerializer(serializers.ModelSerializer):
         instance = self.instance or Event()
         for field, value in attrs.items():
             setattr(instance, field, value)
+        if instance.start_at and not instance.end_at:
+            # Keep older callers working and always store an explicit end.
+            instance.end_at = instance.start_at + timedelta(hours=2)
+            attrs["end_at"] = instance.end_at
         try:
             instance.clean()
         except DjangoValidationError as error:
@@ -231,6 +238,7 @@ class PublicEventSerializer(serializers.ModelSerializer):
             "delivery_mode",
             "start_at",
             "end_at",
+            "multi_day",
             "effective_end_at",
             "sales_start_at",
             "sales_end_at",
@@ -258,6 +266,7 @@ class PublicEventDetailSerializer(PublicEventSerializer):
 
 class IssuedTicketSerializer(serializers.ModelSerializer):
     qr_url = serializers.SerializerMethodField()
+    short_code_display = serializers.SerializerMethodField()
 
     class Meta:
         model = IssuedTicket
@@ -265,6 +274,8 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
             "id",
             "ticket_index",
             "code",
+            "short_code",
+            "short_code_display",
             "holder_name",
             "checked_in_at",
             "qr_url",
@@ -273,6 +284,11 @@ class IssuedTicketSerializer(serializers.ModelSerializer):
 
     def get_qr_url(self, obj):
         return f"/api/v1/verify/{obj.code}/qr/"
+
+    def get_short_code_display(self, obj):
+        from apps.core.codes import format_short_code
+
+        return format_short_code(obj.short_code) if obj.short_code else obj.code
 
 
 class PublicEventTicketOrderSerializer(serializers.ModelSerializer):

@@ -116,10 +116,9 @@ class EventDateLogicTests(TestCase):
         )
         self.assertEqual(created.status_code, 201, created.content)
         event = Event.objects.get(pk=created.json()["id"])
-        self.assertIsNone(event.end_at)
-        local_start = event.start_at.astimezone(NAIROBI)
-        expected = datetime.combine(local_start.date(), time(23, 59), tzinfo=NAIROBI)
-        self.assertEqual(event.effective_end_at, expected.astimezone(dt_timezone.utc))
+        # An explicit end (default 2 hours) is always stored.
+        self.assertEqual(event.end_at, event.start_at + timedelta(hours=2))
+        self.assertEqual(event.effective_end_at, event.end_at)
         self.assertEqual(
             datetime.fromisoformat(created.json()["effective_end_at"].replace("Z", "+00:00")),
             event.effective_end_at,
