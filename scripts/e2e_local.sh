@@ -45,17 +45,9 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$ROOT/backend"
-USE_GUNICORN=0
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) USE_GUNICORN=0 ;;
-  *) if "$PY" -c "import gunicorn" >/dev/null 2>&1; then USE_GUNICORN=1; fi ;;
-esac
-
-if [ "$USE_GUNICORN" = "1" ]; then
-  "$PY" -m gunicorn config.wsgi:application --workers 1 --threads 4 --bind 127.0.0.1:8000 --timeout 120 &
-else
-  "$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure &
-fi
+# --nothreading keeps SQLite on one request thread so the crawl does not hit
+# "database is locked" errors.
+"$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do

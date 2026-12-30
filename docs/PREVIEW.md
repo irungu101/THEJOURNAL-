@@ -14,8 +14,11 @@ cd ..\backend
 python manage.py collectstatic --noinput
 python manage.py migrate --noinput
 python manage.py seed_e2e --yes
-python manage.py runserver 127.0.0.1:8000 --noreload --insecure
+python manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading
 ```
+
+`--nothreading` keeps SQLite on one request thread, so browser crawls do not hit
+"database is locked" errors.
 
 Open: http://127.0.0.1:8000/
 

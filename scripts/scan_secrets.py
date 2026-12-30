@@ -64,7 +64,13 @@ SKIP_SUFFIXES = {
     ".map",
     ".min.js",
 }
-ALLOW_MARKERS = ("scan_secrets.py", "test_part5_payments.py", "test_part4_injection.py")
+# Known test fixtures: fake credential-shaped strings that exist only to prove
+# redaction and validation in unit tests. They are not real secrets.
+ALLOW_FIXTURE_FILES = (
+    "backend/apps/core/test_part12_scale.py",
+    "backend/apps/core/test_part_g.py",
+)
+ALLOW_MARKERS = ("scan_secrets.py", "test_part5_payments.py", "test_part4_injection.py", *ALLOW_FIXTURE_FILES)
 
 
 def scan_text(text: str) -> list[str]:
