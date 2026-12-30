@@ -46,8 +46,13 @@ const READER_ROUTES = [
 ]
 
 const MEMBER_ROUTES = [
-  ...READER_ROUTES,
+  '/account',
+  '/account?tab=library',
+  '/account?tab=orders',
+  '/account?tab=pass',
   '/account?tab=tickets',
+  '/notifications',
+  '/checkout',
   '/orders/1',
   '/orders/2',
   '/tickets/1',

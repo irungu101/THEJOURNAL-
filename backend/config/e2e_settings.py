@@ -26,7 +26,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.getenv("E2E_DB_PATH", str(BASE_DIR / "e2e.sqlite3")),
-        "OPTIONS": {"timeout": 20},
+        # IMMEDIATE starts write transactions with a write lock, so a threaded
+        # local server never fails on a read-then-write lock upgrade.
+        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     }
 }
 
