@@ -29,7 +29,7 @@
 .finance-tx-filters label {
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-ink-soft, #4b3b63);
 }
@@ -81,7 +81,7 @@
 .finance-note {
   margin: 0;
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -98,7 +98,7 @@
 .finance-zero p {
   margin: 4px 0 0;
   color: var(--color-muted, var(--color-muted));
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .finance-grid {
@@ -123,12 +123,12 @@
 
 .finance-panel h4 {
   margin: 12px 0 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .finance-panel-total {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .finance-chart {
@@ -167,7 +167,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .finance-rank-title {
@@ -202,7 +202,7 @@
 
 .finance-ops span {
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .finance-ops strong {
@@ -225,5 +225,5 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }

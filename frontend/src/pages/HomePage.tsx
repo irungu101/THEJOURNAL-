@@ -34,14 +34,20 @@ function HomePage() {
   const creatorName = (siteSettings.creatorName ?? '').trim()
   const creatorBio = (siteSettings.creatorBio ?? '').trim()
   const showWriter = Boolean(creatorName && creatorBio)
-  const selectedWork = Array.isArray(siteSettings.selectedWork)
-    ? siteSettings.selectedWork
-    : []
+  const selectedWork = (Array.isArray(siteSettings.selectedWork) ? siteSettings.selectedWork : [])
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => item.active !== false)
+    .sort((a, b) => (a.item.order ?? a.index) - (b.item.order ?? b.index))
+    .map(({ item }) => item)
 
   const articlesQuery = useArticles({ pageSize: 12, ordering: '-published_at' })
   const articleCards = (articlesQuery.data?.results ?? []).map(toArticleCardData)
+  const featuredSlug = (siteSettings.featuredSlug ?? '').trim()
   const featuredStory =
-    articleCards.find((article) => article.featured) ?? articleCards[0] ?? null
+    (featuredSlug ? articleCards.find((article) => article.slug === featuredSlug) : undefined) ??
+    articleCards.find((article) => article.featured) ??
+    articleCards[0] ??
+    null
   const latestArticles = featuredStory
     ? articleCards
         .filter((article) => article.slug !== featuredStory.slug)
@@ -49,9 +55,13 @@ function HomePage() {
     : articleCards.slice(0, 6)
 
   const categoriesQuery = useCategories()
+  const chosenCategories = Array.isArray(siteSettings.homepageCategories)
+    ? siteSettings.homepageCategories
+    : []
   const categories = (categoriesQuery.data ?? []).filter((category) => {
     const count = category.article_count ?? category.articleCount ?? 0
-    return count > 0
+    if (count === 0) return false
+    return chosenCategories.length === 0 || chosenCategories.includes(category.slug)
   })
 
   return (
@@ -181,9 +191,17 @@ function HomePage() {
         <section className="ed-section" aria-labelledby="selected-work-heading">
           <div className="ed-container">
             <h2 id="selected-work-heading">Selected work</h2>
-            <ul>
+            <ul className="ed-selected-work">
               {selectedWork.map((item, index) => (
                 <li key={`${item.url}-${index}`}>
+                  {item.image_url && (
+                    <img
+                      alt=""
+                      className="ed-selected-work-image"
+                      loading="lazy"
+                      src={item.image_url}
+                    />
+                  )}
                   <a href={item.url}>{item.title}</a>
                   {item.description && <p>{item.description}</p>}
                 </li>

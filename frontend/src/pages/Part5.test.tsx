@@ -116,9 +116,8 @@ describe('Money presentation', () => {
     const mainBlock = cssBlock(currencyCss, '.money-main')
     const estimateBlock = cssBlock(currencyCss, '.money-estimate')
     expect(mainBlock).toContain('font-weight: 700')
-    const mainSize = Number(mainBlock.match(/font-size:\s*([\d.]+)em/)?.[1])
-    const estimateSize = Number(estimateBlock.match(/font-size:\s*([\d.]+)em/)?.[1])
-    expect(mainSize).toBeGreaterThan(estimateSize)
+    expect(mainBlock).toMatch(/font-size:\s*1em/)
+    expect(estimateBlock).toContain('font-size: max(14px, 0.78em)')
     expect(estimateBlock).toContain('color: var(--color-muted)')
     expect(estimateBlock).toContain('line-height: 1.4')
     expect(estimateBlock).toContain('white-space: nowrap')
@@ -183,7 +182,7 @@ describe('Money presentation', () => {
     expect(pill?.textContent).not.toContain('≈')
     expect(pill?.querySelector('svg')).not.toBeNull()
     expect(cssBlock(currencyCss, '.article-access-pill .money-main')).toContain(
-      'font-size: 11px',
+      'font-size: 14px',
     )
   })
 })

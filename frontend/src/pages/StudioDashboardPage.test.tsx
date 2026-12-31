@@ -215,7 +215,9 @@ describe('Studio overview hero and getting started', () => {
     renderDashboard()
 
     const banner = await screen.findByRole('img', { name: 'Studio banner' })
-    expect(banner.getAttribute('style')).toContain('https://example.test/banner.jpg')
+    await waitFor(() =>
+      expect(banner.getAttribute('style') || '').toContain('https://example.test/banner.jpg'),
+    )
     expect(banner.closest('.studio-hero')).toHaveAttribute('data-default-banner', 'false')
     expect(document.querySelector('.studio-hero-overlay')).not.toBeNull()
     expect(document.querySelector('.studio-hero-tint')).not.toBeNull()
@@ -353,11 +355,8 @@ describe('Studio banner contrast', () => {
     expect(css).toMatch(/background-size:\s*cover/)
     expect(css).toMatch(/min-height:\s*300px/)
     expect(css).toMatch(/min-height:\s*240px/)
-    expect(css).toMatch(/rgb\(22 8 40 \/ 92%\) 0%/)
-    expect(css).toMatch(/rgb\(22 8 40 \/ 84%\) 45%/)
-    expect(css).toMatch(/rgb\(22 8 40 \/ 66%\) 62%/)
-    expect(css).toMatch(/rgb\(22 8 40 \/ 28%\) 78%/)
-    expect(css).toMatch(/rgb\(22 8 40 \/ 0%\) 100%/)
+    expect(css).toMatch(/\.studio-hero-overlay\s*\{[^}]*background:\s*rgb\(22 8 40 \/ 72%\)/s)
+    expect(css).not.toMatch(/\.studio-hero-overlay\s*\{[^}]*linear-gradient/s)
     expect(css).toMatch(/prefers-reduced-motion/)
     // Neither theme may hide the photo or overlay.
     expect(css).not.toMatch(/\[data-theme='dark'\][^{]*\.studio-hero-(photo|overlay|tint)[^{]*\{[^}]*display:\s*none/)

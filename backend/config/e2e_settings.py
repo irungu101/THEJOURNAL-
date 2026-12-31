@@ -20,13 +20,30 @@ os.environ.setdefault(
 
 from .settings import *  # noqa: E402,F401,F403
 
+from django.db.backends.signals import connection_created  # noqa: E402
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.getenv("E2E_DB_PATH", str(BASE_DIR / "e2e.sqlite3")),
-        "OPTIONS": {"timeout": 20},
+        # IMMEDIATE starts write transactions with a write lock, so a threaded
+        # local server never fails on a read-then-write lock upgrade.
+        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     }
 }
+
+
+def _enable_sqlite_wal(sender, connection, **kwargs):
+    """Use WAL so the threaded local server does not hit 'database is locked'."""
+    if connection.vendor != "sqlite":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA synchronous=NORMAL;")
+        cursor.execute("PRAGMA busy_timeout=20000;")
+
+
+connection_created.connect(_enable_sqlite_wal)
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",

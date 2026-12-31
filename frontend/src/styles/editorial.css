@@ -34,10 +34,10 @@
   --text-small: 14px;
   --text-body: 18px;
   --text-article: 19px;
-  --text-h1: clamp(30px, 4vw, 44px);
-  --text-h1-compact: 28px;
-  --text-h2: 28px;
-  --text-h3: 21px;
+  --text-h1: clamp(28px, 4.5vw, 44px);
+  --text-h1-compact: clamp(24px, 6vw, 28px);
+  --text-h2: clamp(22px, 2.6vw, 28px);
+  --text-h3: clamp(18px, 1.9vw, 21px);
   --leading-body: 1.65;
   --leading-article: 1.7;
 
@@ -54,6 +54,7 @@
   /* Layout */
   --container: 1120px;
   --measure: 680px;
+  --gutter: 16px;
 
   /* Shape */
   --radius-card: 6px;
@@ -584,11 +585,19 @@ a {
   animation: none;
 }
 
-@media (max-width: 767px) {
-  .ed-container {
-    padding: 0 var(--space-4);
+@media (min-width: 640px) {
+  :root {
+    --gutter: 24px;
   }
+}
 
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+@media (max-width: 767px) {
   .ed-page-header {
     padding: var(--space-6) 0 var(--space-4);
   }
@@ -931,7 +940,7 @@ a {
 .ed-toc h2 {
   margin: 0 0 var(--space-2);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

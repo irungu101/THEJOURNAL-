@@ -27,7 +27,7 @@
   border-radius: 999px;
   background: var(--color-purple, #6d4aa6);
   color: #fff;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -83,7 +83,7 @@
   background: transparent;
   color: var(--color-accent-text);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -93,7 +93,7 @@
   color: var(--color-accent-text);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -114,7 +114,7 @@
 .notification-panel-note {
   margin: 8px 0;
   color: var(--color-muted, var(--color-muted));
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .notification-list {
@@ -127,7 +127,7 @@
 
 .notification-list li {
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -176,7 +176,7 @@
 
 .notification-item-copy time {
   color: var(--color-muted, var(--color-muted));
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -196,7 +196,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--color-line, var(--color-line));
   color: var(--color-accent-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-align: center;
   line-height: 24px;
@@ -260,7 +260,7 @@
 
 .notifications-list time {
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .notifications-empty {
@@ -317,7 +317,7 @@
   gap: 0.4rem;
   padding: 0.25rem 0.5rem;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .notification-bell-reconnecting button {

@@ -43,7 +43,8 @@
   background-repeat: no-repeat;
   background-size: cover;
   transform-origin: center;
-  animation: studio-banner-zoom 1.2s ease-out both;
+  animation: none;
+  transform: none;
 }
 
 /* Faint overall deep-purple multiply tint calms the busy backdrop lettering. */
@@ -61,14 +62,7 @@
   position: absolute;
   z-index: 2;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgb(22 8 40 / 92%) 0%,
-    rgb(22 8 40 / 84%) 45%,
-    rgb(22 8 40 / 66%) 62%,
-    rgb(22 8 40 / 28%) 78%,
-    rgb(22 8 40 / 0%) 100%
-  );
+  background: rgb(22 8 40 / 72%);
   pointer-events: none;
 }
 
@@ -97,7 +91,7 @@
 .studio-hero-eyebrow {
   margin: 0;
   color: #f3ebff;
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -123,7 +117,7 @@
 .studio-hero-description {
   margin: 0 0 0.35rem;
   color: #f8f4ff;
-  font-size: 0.86rem;
+  font-size: max(14px, 0.86rem);
   line-height: 1.45;
   opacity: 0.92;
 }
@@ -220,7 +214,7 @@
   align-items: center;
   gap: 7px;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 650;
 }
 
@@ -241,7 +235,7 @@
 .studio-dashboard-metric > small {
   margin-top: auto;
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   line-height: 1.5;
 }
 
@@ -282,7 +276,7 @@
 .studio-dashboard-panel-heading p {
   margin: 6px 0 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .studio-dashboard-link,
@@ -292,7 +286,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-accent-text);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 700;
 }
 
@@ -335,7 +329,7 @@
 .studio-revenue-grid h3 {
   margin: 0 0 10px;
   color: var(--color-heading);
-  font-size: 0.86rem;
+  font-size: max(14px, 0.86rem);
 }
 
 .studio-revenue-list,
@@ -367,7 +361,7 @@
 .studio-dashboard-muted,
 .studio-dashboard-footnote {
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   line-height: 1.55;
 }
 
@@ -413,14 +407,14 @@
 
 .studio-dashboard-record-list strong {
   color: var(--color-ink);
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
 .studio-dashboard-record-list small {
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: max(14px, 0.74rem);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -444,7 +438,7 @@
   border-radius: 16px;
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
 }
 
 .studio-dashboard-error {
@@ -514,7 +508,7 @@
 .studio-getting-started-state {
   margin-left: auto;
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -591,15 +585,7 @@
 
   /* On phones the overlay runs top to bottom: text on top, her face at the bottom. */
   .studio-hero-overlay {
-    background: linear-gradient(
-      180deg,
-      rgb(22 8 40 / 94%) 0%,
-      rgb(22 8 40 / 90%) 45%,
-      rgb(22 8 40 / 82%) 75%,
-      rgb(22 8 40 / 62%) 90%,
-      rgb(22 8 40 / 28%) 97%,
-      rgb(22 8 40 / 12%) 100%
-    );
+    background: rgb(22 8 40 / 82%);
   }
 
   .studio-dashboard-panel,
@@ -649,7 +635,7 @@
   align-items: center;
   gap: 7px;
   color: var(--color-heading);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 700;
 }
 
@@ -664,7 +650,7 @@
 .studio-needs-you-card > small {
   margin-top: auto;
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   line-height: 1.45;
 }
 
@@ -674,7 +660,7 @@
   margin: 0;
   padding-left: 1rem;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-quick-actions {
@@ -687,7 +673,7 @@
 .studio-quick-actions h3 {
   margin: 0;
   color: var(--color-heading);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   font-weight: 700;
 }
 
@@ -732,7 +718,7 @@
 .studio-reading-grid { display: grid; gap: 16px; }
 .studio-reading-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .studio-reading-stats div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--hairline, #ddd5c8); border-radius: 6px; background: var(--paper, #f7f2ea); min-width: 0; }
-.studio-reading-stats span { color: var(--ink-muted, #5f5865); font-size: 13px; }
+.studio-reading-stats span { color: var(--ink-muted, #5f5865); font-size: 14px; }
 .studio-reading-stats strong { font-family: var(--font-display, Georgia, serif); font-size: 26px; line-height: 1.1; }
 .studio-reading-chart { width: 100%; max-width: 360px; height: 72px; color: var(--accent, #6b3f96); }
 .studio-reading-top { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: 14px; }

@@ -21,7 +21,7 @@
 .studio-team-help {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .studio-team-list ul {
@@ -47,10 +47,10 @@
 .studio-team-list strong {
   display: block;
   color: var(--color-heading);
-  font-size: 0.84rem;
+  font-size: max(14px, 0.84rem);
 }
 
 .studio-team-list small {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
 }

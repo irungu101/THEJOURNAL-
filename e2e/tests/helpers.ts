@@ -47,19 +47,27 @@ export async function login(page: Page, email: string, password = E2E_PASSWORD) 
 
 export async function logout(page: Page) {
   // End the server session first: a stale cookie must never leave us signed in.
-  await page.goto('/')
-  await page.evaluate(async () => {
-    const csrfRes = await fetch('/api/v1/auth/csrf/', {
-      credentials: 'include',
-      cache: 'no-store',
-    })
-    const csrf = csrfRes.ok ? (await csrfRes.json()).csrf_token : null
-    await fetch('/api/v1/auth/logout/', {
-      method: 'POST',
-      credentials: 'include',
-      headers: csrf ? { 'X-CSRFToken': csrf } : {},
-    })
-  })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  // Retry a few times: a single local server can drop one fetch under load.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await page.evaluate(async () => {
+        const csrfRes = await fetch('/api/v1/auth/csrf/', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        const csrf = csrfRes.ok ? (await csrfRes.json()).csrf_token : null
+        await fetch('/api/v1/auth/logout/', {
+          method: 'POST',
+          credentials: 'include',
+          headers: csrf ? { 'X-CSRFToken': csrf } : {},
+        })
+      })
+      break
+    } catch {
+      await page.waitForTimeout(500)
+    }
+  }
   await page.context().clearCookies()
 }
 

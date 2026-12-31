@@ -141,18 +141,20 @@ class NewsletterSendingRemovedTests(SimpleTestCase):
             "/api/v1/studio/newsletter/drafts/1/",
             "/api/v1/studio/newsletter/drafts/1/send/",
             "/api/v1/studio/newsletter/campaigns/",
-            "/api/v1/studio/newsletter/subscribers/",
             "/api/v1/studio/newsletter/subscribers/add/",
             "/api/v1/studio/newsletter/subscribers/1/remove/",
+            "/api/v1/studio/newsletter/send/",
         ):
             with self.assertRaises(Resolver404, msg=path):
                 resolve(path)
 
-    def test_only_signup_and_csv_export_newsletter_endpoints_exist(self):
+    def test_only_owner_list_signup_and_csv_export_newsletter_endpoints_exist(self):
         for path in (
             "/api/v1/newsletter/subscribe/",
             "/api/v1/newsletter/confirm/",
             "/api/v1/newsletter/unsubscribe/",
+            "/api/v1/studio/newsletter/subscribers/",
+            "/api/v1/studio/newsletter/subscribers/1/",
             "/api/v1/studio/newsletter/subscribers/export/",
         ):
             resolve(path)

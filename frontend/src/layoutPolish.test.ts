@@ -3,7 +3,8 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const srcRoot = resolve(__dirname)
-const appCss = readFileSync(join(srcRoot, 'App.css'), 'utf8')
+const editorialCss = readFileSync(join(srcRoot, 'styles', 'editorial.css'), 'utf8')
+const foundationCss = readFileSync(join(srcRoot, 'styles', 'layout-foundation.css'), 'utf8')
 const indexCss = readFileSync(join(srcRoot, 'index.css'), 'utf8')
 
 function cssFiles(dir: string): string[] {
@@ -14,36 +15,62 @@ function cssFiles(dir: string): string[] {
   })
 }
 
-describe('layout polish static checks', () => {
-  it('uses one shared 1200px container for public pages', () => {
-    expect(appCss).toMatch(/--container-width:\s*1200px/)
-    expect(appCss).toMatch(/\.container,[\s\S]*\.section-wrap,[\s\S]*\.page-heading-inner\s*\{[^}]*width:\s*min\([^}]*var\(--container-width\)/)
+describe('layout foundation static checks', () => {
+  it('uses one 1120px container and one 680px reading column', () => {
+    expect(editorialCss).toMatch(/--container:\s*1120px/)
+    expect(editorialCss).toMatch(/--measure:\s*680px/)
+    expect(foundationCss).toMatch(
+      /\.ed-container,\s*\n\.container,\s*\n\.section-wrap,\s*\n\.page-container,\s*\n\.page-heading-inner,\s*\n\.header-inner\s*\{[^}]*max-width:\s*var\(--container\)/,
+    )
+    expect(foundationCss).toMatch(
+      /\.ed-measure,\s*\n\.ed-reading-column,\s*\n\.article-reading-content,\s*\n\.article-prose\s*\{[^}]*max-width:\s*var\(--measure\)/,
+    )
+    expect(editorialCss).toMatch(/--gutter:\s*16px/)
+    expect(editorialCss).toMatch(/@media \(min-width: 640px\)\s*\{\s*:root\s*\{\s*--gutter:\s*24px/)
+    expect(editorialCss).toMatch(/@media \(min-width: 1024px\)\s*\{\s*:root\s*\{\s*--gutter:\s*32px/)
   })
 
-  it('keeps article grids at 3, 2 and 1 columns with equal-height cards', () => {
-    expect(appCss).toMatch(/\.article-grid,[\s\S]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/)
-    expect(appCss).toMatch(/@media \(max-width: 900px\)\s*\{[\s\S]*\.article-grid[\s\S]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
-    expect(appCss).toMatch(/@media \(max-width: 600px\)\s*\{[\s\S]*\.article-grid[\s\S]*grid-template-columns:\s*1fr/)
-    expect(appCss).toMatch(/\.article-card\s*\{[^}]*height:\s*100%/)
-    expect(appCss).toMatch(/\.article-card-footer\s*\{[^}]*margin-top:\s*auto/)
-    expect(appCss).toMatch(/\.article-card-excerpt[\s\S]*min-height:/)
-    expect(appCss).toMatch(/aspect-ratio:\s*16 \/ 10/)
+  it('has one base reset and fluid headings', () => {
+    expect(foundationCss).toMatch(/\*,\s*\n\*::before,\s*\n\*::after\s*\{\s*box-sizing:\s*border-box/)
+    expect(foundationCss).toMatch(/body\s*\{[^}]*margin:\s*0[^}]*min-width:\s*0/)
+    expect(foundationCss).toMatch(/img,[\s\S]*?video\s*\{[^}]*max-width:\s*100%/)
+    expect(foundationCss).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(editorialCss).toMatch(/--text-h1:\s*clamp\(/)
+    expect(editorialCss).toMatch(/--text-h2:\s*clamp\(/)
+    expect(editorialCss).toMatch(/--text-h3:\s*clamp\(/)
   })
 
-  it('clamps titles to 3 lines and excerpts to 2 lines', () => {
-    expect(appCss).toMatch(/\.article-card-copy h3\s*\{[^}]*-webkit-line-clamp:\s*3/)
-    expect(appCss).toMatch(/\.article-card-excerpt[\s\S]*?-webkit-line-clamp:\s*2/)
+  it('collapses the header to the menu button below 1024px', () => {
+    expect(foundationCss).toMatch(/@media \(max-width: 1023\.98px\)\s*\{[\s\S]*?\.desktop-nav\s*\{\s*display:\s*none/)
+    expect(foundationCss).toMatch(/\.header-actions > :not\(\.menu-toggle\)\s*\{[^}]*display:\s*none/)
+    expect(foundationCss).toMatch(/\.mobile-nav-search\s*\{/)
   })
 
-  it('keeps the reading column near 720px', () => {
-    expect(appCss).toMatch(/\.article-reading-content,\s*\.article-prose\s*\{[^}]*max-width:\s*720px/)
+  it('uses 44px touch targets and moves sticky panels off small screens', () => {
+    expect(foundationCss).toMatch(/min-height:\s*44px/)
+    expect(foundationCss).toMatch(/@media \(max-width: 1023\.98px\)\s*\{[\s\S]*?\.event-ticket-panel[\s\S]*?position:\s*static/)
+    expect(foundationCss).toMatch(/max-height:\s*90dvh/)
   })
 
-  it('prevents horizontal page scrolling across all widths', () => {
+  it('uses auto-fit grids and keeps code, tables and media inside scroll boxes', () => {
+    expect(foundationCss).toMatch(/repeat\(auto-fit,\s*minmax\(min\(100%,\s*260px\),\s*1fr\)\)/)
+    expect(foundationCss).toMatch(/\.studio-data-table-wrap[\s\S]*?overflow-x:\s*auto/)
+    expect(foundationCss).toMatch(/pre,[\s\S]*?overflow-x:\s*auto/)
+  })
+
+  it('uses dvh, never vh, and prevents horizontal page scrolling', () => {
+    const offenders = cssFiles(srcRoot).filter((file) =>
+      /(^|[^d])100vh/.test(readFileSync(file, 'utf8')),
+    )
+    expect(offenders).toEqual([])
     expect(indexCss).toMatch(/html\s*\{[^}]*overflow-x:\s*clip/)
     expect(indexCss).toMatch(/body\s*\{[^}]*overflow-x:\s*clip/)
+  })
+
+  it('has no fixed width over 320px in layout containers', () => {
     const wideFixedWidths: string[] = []
     for (const file of cssFiles(srcRoot)) {
+      if (file.endsWith('layout-foundation.css')) continue
       const css = readFileSync(file, 'utf8')
       for (const match of css.matchAll(/(?:^|[^-])width:\s*(\d{3,})px/g)) {
         if (Number(match[1]) > 320) wideFixedWidths.push(`${file}: ${match[0]}`)

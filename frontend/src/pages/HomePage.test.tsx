@@ -369,4 +369,75 @@ describe('HomePage', () => {
     expect(screen.getByText('Selected essay')).toBeInTheDocument()
     expect(screen.getByText('A note')).toBeInTheDocument()
   })
+
+  it('uses the chosen featured article, categories and active ordered selected work', () => {
+    mocks.useArticles.mockReturnValue({
+      data: {
+        results: [
+          apiArticle(1, 'first-story', 'First Story', true),
+          apiArticle(2, 'chosen-story', 'Chosen Story', false),
+        ],
+      },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    mocks.useCategories.mockReturnValue({
+      data: [
+        { id: 1, name: 'Culture', slug: 'culture', description: '', article_count: 2 },
+        { id: 2, name: 'Ideas', slug: 'ideas', description: '', article_count: 1 },
+      ],
+    })
+    renderHomePage(undefined, {
+      ...defaultSiteSettings,
+      featuredSlug: 'chosen-story',
+      homepageCategories: ['ideas'],
+      selectedWork: [
+        { title: 'Hidden draft', url: 'https://example.com/hidden', active: false, order: 0 },
+        { title: 'Second work', url: 'https://example.com/second', order: 2, active: true },
+        { title: 'First work', url: 'https://example.com/first', order: 1, active: true, image_url: '/images/x.jpg' },
+      ],
+    } as PublicSiteSettings)
+    expect(screen.getByTestId('featured-article')).toHaveTextContent('Chosen Story')
+    expect(screen.getByTestId('article-card')).toHaveTextContent('First Story')
+    expect(screen.getByRole('heading', { name: 'Categories' })).toBeInTheDocument()
+    const categoryLinks = screen.getAllByRole('link', { name: /Ideas|Culture/ })
+    expect(categoryLinks.some((link) => link.getAttribute('href') === '/articles?category=ideas')).toBe(true)
+    expect(screen.queryByText('Culture')).toBeNull()
+    expect(screen.queryByText('Hidden draft')).toBeNull()
+    const workLinks = screen.getAllByRole('link', { name: /First work|Second work/ })
+    expect(workLinks.map((link) => link.textContent)).toEqual(['First work', 'Second work'])
+  })
+
+  it('keeps the homepage section order and hides About when the writer block is empty', () => {
+    mocks.useArticles.mockReturnValue({
+      data: { results: [apiArticle(1, 'story-one', 'Story One', true), apiArticle(2, 'story-two', 'Story Two')] },
+      isPending: false,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: mocks.refetch,
+    })
+    mocks.useCategories.mockReturnValue({
+      data: [{ id: 1, name: 'Culture', slug: 'culture', description: '', article_count: 2 }],
+    })
+    renderHomePage(undefined, {
+      ...defaultSiteSettings,
+      selectedWork: [{ title: 'A work', url: 'https://example.com', order: 0, active: true }],
+    } as PublicSiteSettings)
+    const sections = Array.from(document.querySelectorAll('.landing-page > section')).map((section) =>
+      section.getAttribute('aria-labelledby'),
+    )
+    expect(sections).toEqual([
+      'home-title',
+      'featured-heading',
+      'latest-heading',
+      'categories-heading',
+      'selected-work-heading',
+      'newsletter-heading',
+    ])
+    expect(screen.queryByRole('heading', { name: 'About' })).not.toBeInTheDocument()
+  })
 })

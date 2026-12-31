@@ -47,3 +47,7 @@ e2e/screenshots/
 e2e/test-results/
 e2e/playwright-report/
 backend/e2e.sqlite3*
+
+# Layout audit report
+e2e/layout-report.md
+e2e/layout-report-*.md

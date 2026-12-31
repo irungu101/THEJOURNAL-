@@ -193,3 +193,56 @@ the buyer.
 
 - Public `/contact` posts name, email, optional subject and message with a honeypot, rate limit and optional Turnstile. Valid messages save as pending and send one best-effort plain-text notice to the owner notification email.
 - Studio > Audience > Contact messages lists, searches, marks read, archives, deletes and stores a private note, with an unread badge in the Studio menu and a "Reply by email" mailto link.
+
+## Studio content, audience and pass actions (Studio finish update)
+
+```
+Owner -> Studio > Homepage (/studio/homepage)
+      -> picks a featured published article or Latest
+      -> edits intro headline and paragraph
+      -> ticks categories to show, or leaves all unticked for automatic
+      -> manages up to 6 selected work items (title, description, link,
+         optional uploaded or linked image, order, active)
+      -> Homepage reads these fields from /api/v1/site/settings/
+```
+
+```
+Owner -> Studio > Articles > Organise (/studio/articles/organise)
+      -> creates, renames, reorders and deletes categories
+      -> deleting a category with stories requires a target category;
+         the server moves the stories, then deletes the category
+      -> renames tags and merges one tag into another; counts are shown
+      -> API: /api/v1/studio/categories/ and /api/v1/studio/tags/ (owner only)
+```
+
+```
+Owner -> Article editor -> "Search and sharing (SEO)" panel (collapsed)
+      -> search title, search description, share image (upload or link)
+      -> live preview line shows the title, path and description
+      -> empty fields fall back to the article title, excerpt and cover image
+Owner -> Studio > Settings -> Default SEO (title, description, share image)
+      -> server-rendered <title>, description, Open Graph and Twitter tags
+      -> paywalled story text is never read or rendered in meta tags
+```
+
+```
+Owner -> Studio > Newsletter (/studio/newsletter) -> Subscribers
+      -> search by email, filter confirmed or pending, see join date
+      -> remove one subscriber (DELETE /api/v1/studio/newsletter/subscribers/<id>/)
+      -> CSV export stays formula-safe; there is no bulk sending
+```
+
+```
+Owner -> Studio > Events > Check-in (/studio/events/<id>/checkin)
+      -> tickets sold versus capacity (progress bar), revenue, checked-in count
+      -> "Open scanner for this event" pre-fills /studio/scan?event=<id>
+      -> "Resend ticket" is rate-limited to one send per minute per order
+```
+
+```
+Reader -> Order confirmation, Account > Orders and tickets, or Ticket page
+       -> ONE primary "Show pass" or "Show ticket" button
+       -> ONE "Download" menu: Pass (PDF) or Ticket (PDF), plus Receipt (PDF)
+       -> grouped short code with a "Copy code" button
+       -> no "Print receipt" button
+```

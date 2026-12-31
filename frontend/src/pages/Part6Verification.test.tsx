@@ -19,7 +19,7 @@ const ticketOrder = {
   eventDeliveryMode: 'IN_PERSON',
   ticketTypeName: 'Standard',
   quantity: 1,
-  amount: '0.00',
+  amount: '500.00',
   currency: 'KES',
   status: 'SUCCESSFUL',
   transactionReference: 'TKT-FREE-1',
@@ -85,12 +85,19 @@ describe('Part 6 public verification and tickets', () => {
       '/api/v1/verify/ABCDEFGHJKLMNPQRSTUVWXYZ2345/qr/',
     )
     expect(screen.getByText('ABCDEFGHJKLMNPQRSTUVWXYZ2345')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Show ticket' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Download/i }))
     expect(screen.getByRole('menuitem', { name: /Ticket \(PDF\)/i })).toHaveAttribute(
-      'href',
-      '/api/v1/tickets/7/pdf/',
+      'href', '/api/v1/tickets/7/pdf/',
     )
+    expect(screen.getByRole('menuitem', { name: /Receipt \(PDF\)/i })).toHaveAttribute(
+      'href', '/api/v1/receipts/TKT-FREE-1/pdf/',
+    )
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu', { name: 'Download' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Print ticket/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Print receipt/i })).not.toBeInTheDocument()
   })
 
   it('scan screen looks up a ticket and checks it in', async () => {

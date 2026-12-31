@@ -27,7 +27,7 @@
   gap: 1rem;
   margin-top: 1rem;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 @media (max-width: 640px) {
@@ -68,7 +68,7 @@
   .studio-security-log-page .studio-data-table td::before {
     content: attr(data-label);
     color: var(--color-muted);
-    font-size: 0.68rem;
+    font-size: max(14px, 0.68rem);
     font-weight: 700;
     text-transform: uppercase;
   }
