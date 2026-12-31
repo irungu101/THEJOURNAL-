@@ -51,3 +51,6 @@ backend/e2e.sqlite3*
 # Layout audit report
 e2e/layout-report.md
 e2e/layout-report-*.md
+
+# Reference renders (local comparison only)
+e2e/reference/
