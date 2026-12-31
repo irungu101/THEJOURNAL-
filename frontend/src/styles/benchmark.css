@@ -2827,3 +2827,71 @@ body {
     letter-spacing: -0.9px;
   }
 }
+
+/* ------------------------------------------ Account and Studio contrast pass */
+.account-page .account-membership-card,
+.account-page .account-membership-card * {
+  color: var(--card-plum-ink) !important;
+}
+
+.account-page .account-membership-card .button,
+.account-page .account-membership-card .button-outline {
+  border-color: var(--card-plum-ink) !important;
+  background: transparent !important;
+  color: var(--card-plum-ink) !important;
+}
+
+.account-page .account-tab-row .account-top-tab {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.account-page .account-status-chip {
+  border-radius: 2px;
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.account-page .account-nudge,
+.account-page .account-empty-pass {
+  border-radius: 2px;
+}
+
+.studio-section-page .studio-hero,
+.studio-section-page .studio-needs-you,
+.studio-section-page .studio-needs-you-card,
+.studio-section-page .studio-reading-card,
+.studio-section-page .studio-getting-started,
+.studio-section-page .studio-dashboard-panel,
+.studio-section-page .studio-dashboard-metric,
+.studio-section-page .studio-quick-actions,
+.studio-section-page .pr-panel,
+.studio-section-page .studio-hero-button {
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+.studio-section-page .studio-hero-overlay {
+  background: rgb(24 17 24 / 66%);
+}
+
+.studio-section-page .studio-hero-tint { background: transparent; }
+
+.studio-section-page .studio-eyebrow,
+.studio-section-page .studio-hero-eyebrow,
+.studio-section-page .studio-dashboard-panel-heading .studio-eyebrow,
+.studio-section-page .studio-dashboard-group h2 {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.studio-section-page .studio-dashboard-container {
+  max-width: var(--container);
+}
