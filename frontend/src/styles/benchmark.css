@@ -1420,3 +1420,20 @@
 }
 
 table th { text-transform: uppercase; letter-spacing: 0.6px; }
+
+@media (max-width: 640px) {
+  .benchmark-home .newsletter-form,
+  .ed-newsletter .newsletter-form {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .benchmark-home .newsletter-form input,
+  .ed-newsletter .newsletter-form input {
+    flex: 1 1 180px;
+    width: auto;
+    height: 44px;
+    min-height: 44px;
+  }
+}

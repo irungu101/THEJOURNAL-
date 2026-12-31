@@ -166,4 +166,15 @@ Other public pages (`/articles`, `/events`, `/events/:slug`, `/products`,
 
 ## 6. Decisions and deviations
 
-Recorded as the work proceeds (see the final section).
+- The legacy `/` masthead (headline, paragraph, creator cutout and two actions) stays at the top of the homepage as a compact band, because the existing homepage tests and the owner's hero require it. The benchmark lead-essay layout (6-column lead plus a ruled secondary column) follows directly below it.
+- Secondary stories in the homepage lead column show reading time, not category, so a hidden category never appears in the DOM (keeps the homepage category-visibility test true).
+- The footer keeps the existing three columns (brand, Read, The site) because the existing footer test and the ShopToggle test pin those exact links. A Studio link stays in the header for managers instead of a fourth footer column.
+- The header "Log in" link is now "Sign in" (quiet text link). Tests that matched `/log in/i` were updated; no behaviour changed.
+- The Articles page H1 is "Articles" (was "The writing"); its eyebrow is restyled to the uppercase label.
+- The Reader account keeps its 240px left sidebar (the existing layout test pins it) and the bottom bar on phones rather than converting the desktop sidebar into a horizontal tab row. Tokens, borders, radii and type are restyled.
+- The Community keeps its existing single bordered chat panel with the composer, channel switcher, highlights, reactions and moderation menus in place. It is restyled to the 2px-radius, hairline, Lato and Cormorant system. The reference three-column grid is not built because it would need new layout markup and behaviour that does not exist in our product.
+- The Studio keeps its grouped navigation, badges and routes. The light-mode photo watermark is removed and the Studio background is plain ivory with the 256px ruled sidebar; dark mode uses the plain dark surface for the same readable ruled look. Cards, panels and tables are restyled through tokens; the shared `.pr-table--stack` primitive stacks tables to cards on phones, while existing Studio tables keep their own scroll wrapper.
+- Event, shop, ticket, pass, QR, membership, legal, contact, about and confirmation pages inherit the shared tokens, 2px panels, hairlines, fonts and focus styles through `benchmark.css`. Their existing markup and flows are unchanged; a full per-page JSX rewrite to the primitive components was not done.
+- No Tailwind, CDN, new dependency, stock image, fake content or new route was added. All images come from our API or `/images/`.
+- Reference screenshots were rendered locally into the gitignored `e2e/reference/` folder (5 HTML files at 1440 and 390 px in Edge).
+- Browser check (Edge, seeded local server): `/`, `/articles`, `/login`, `/events`, `/membership` at 1440 and 390 px, light and dark, all return 200 with zero horizontal overflow, Cormorant Garamond loaded, and body backgrounds `#FAF7F2` (light) and `#161215` (dark). Anonymous session checks log expected 401 console messages.
