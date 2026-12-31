@@ -51,18 +51,24 @@ describe('Editorial design tokens', () => {
       '--space-8',
       '--container',
       '--measure',
-      '--radius-card: 6px',
+      '--radius-card: 2px',
       '--radius-button: 4px',
       '--text-body: 18px',
-      '--text-article: 19px',
+      '--text-article: 21px',
       '--motion-fast: 150ms ease',
     ]) {
       expect(css).toContain(token)
     }
-    expect(light['container']).toBe('1120px')
-    expect(light['measure']).toBe('680px')
+    expect(light['container']).toBe('1320px')
+    expect(light['measure']).toBe('760px')
     expect(light['space-8']).toBe('72px')
     expect(light['text-small']).toBe('14px')
+    expect(light['color-primary']).toBe('#402044')
+    expect(light['color-background']).toBe('#faf7f2')
+    expect(light['radius-card']).toBe('2px')
+    expect(light['font-display']).toContain('Cormorant Garamond')
+    expect(dark['color-primary']).toBe('#e5b8e6')
+    expect(dark['color-background']).toBe('#161215')
   })
 
   it('has no pill radius on buttons', () => {
@@ -77,17 +83,17 @@ describe('Editorial design tokens', () => {
   it('defines both themes and passes WCAG AA contrast for text and key UI tokens', () => {
     for (const tokens of [light, dark]) {
       const pairs: [string, string, number][] = [
-        ['ink', 'paper', 4.5],
-        ['ink', 'paper-raised', 4.5],
-        ['ink-soft', 'paper', 4.5],
-        ['ink-soft', 'paper-raised', 4.5],
-        ['ink-muted', 'paper', 4.5],
-        ['accent', 'paper', 4.5],
-        ['accent', 'paper-raised', 4.5],
-        ['accent-contrast', 'accent', 4.5],
-        ['danger', 'paper', 4.5],
-        ['success', 'paper', 4.5],
-        ['hairline', 'paper', 1.1],
+        ['color-on-surface', 'color-background', 4.5],
+        ['color-on-surface', 'color-surface-lowest', 4.5],
+        ['color-on-surface-variant', 'color-background', 4.5],
+        ['color-on-surface-variant', 'color-surface-lowest', 4.5],
+        ['ink-muted', 'color-background', 4.5],
+        ['color-primary', 'color-background', 4.5],
+        ['color-primary', 'color-surface-lowest', 4.5],
+        ['color-on-primary', 'color-primary', 4.5],
+        ['color-error', 'color-background', 4.5],
+        ['color-tertiary', 'color-background', 4.5],
+        ['color-outline-variant', 'color-background', 1.1],
       ]
       for (const [fg, bg, minimum] of pairs) {
         const ratio = contrast(tokens[fg], tokens[bg])
