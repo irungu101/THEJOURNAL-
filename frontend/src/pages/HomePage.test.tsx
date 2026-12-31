@@ -117,7 +117,7 @@ describe('HomePage', () => {
     const sections = Array.from(document.querySelectorAll('.landing-page > section'))
     expect(sections[0]?.getAttribute('aria-labelledby')).toBe('featured-heading')
     expect(document.querySelector('.ed-home-hero')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Featured essay' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'The lead story' })).toBeInTheDocument()
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
   })
 
@@ -214,7 +214,7 @@ describe('HomePage', () => {
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
     expect(screen.getAllByTestId('article-card')).toHaveLength(4)
     expect(screen.getAllByTestId('article-card')[0]).toHaveTextContent('Second Story')
-    expect(screen.getByText('Recent essays')).toBeInTheDocument()
+    expect(screen.getByText('Latest stories')).toBeInTheDocument()
   })
 
   it('uses the first article as the lead when none is featured', () => {
@@ -322,7 +322,7 @@ describe('HomePage', () => {
     const { rerender } = renderHomePage()
     expect(screen.queryByText('Amina W.')).toBeNull()
     expect(screen.queryByRole('link', { name: /About the writer/i })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'From the editor' })).toBeInTheDocument()
 
     rerender(
       <MemoryRouter>
@@ -391,7 +391,7 @@ describe('HomePage', () => {
     } as PublicSiteSettings)
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Chosen Story')
     expect(screen.getByTestId('article-card')).toHaveTextContent('First Story')
-    expect(screen.getByRole('heading', { name: 'Categories' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Browse by subject' })).toBeInTheDocument()
     const categoryLinks = screen.getAllByRole('link', { name: /Ideas|Culture/ })
     expect(categoryLinks.some((link) => link.getAttribute('href') === '/articles?category=ideas')).toBe(true)
     expect(screen.queryByText('Culture')).toBeNull()

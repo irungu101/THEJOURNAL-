@@ -15,7 +15,7 @@ function SiteFooter() {
               <span className="wordmark-name">The Journal</span>
             </span>
           </Link>
-          <p>Thoughtful writing and good conversation, gathered in one place.</p>
+          <p>Politics, culture and the ideas shaping everyday life.</p>
         </div>
         <div>
           <h2>Read</h2>

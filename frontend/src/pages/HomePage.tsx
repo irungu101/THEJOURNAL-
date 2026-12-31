@@ -16,7 +16,7 @@ const FALLBACK_SRC = '/images/owner-home.jpg'
 function HomePage() {
   usePageMeta(
     'The Journal',
-    'Thoughtful writing from Kenya and beyond.',
+    'Politics, culture and the ideas shaping everyday life.',
   )
   const siteSettings = useSiteSettings()
   const auth = useContext(AuthContext)
@@ -61,13 +61,22 @@ function HomePage() {
     <div className="landing-page benchmark-home">
       <section className="ed-section home-lead-band" aria-labelledby="featured-heading">
         <div className="ed-container ed-home-container">
-          <div className="ed-section-heading">
+          <div className="home-cover">
+            <p className="home-cover-kicker">Independent writing from Nairobi and beyond</p>
+            <h1 className="home-cover-statement">
+              Stories about the world we&rsquo;re living in.
+            </h1>
+            <p className="home-cover-deck">
+              Politics, culture and the ideas shaping everyday life.
+            </p>
+          </div>
+
+          <div className="ed-section-heading home-rule-heading">
             <div>
-              <span className="pr-eyebrow">Lead essay</span>
-              <h2 id="featured-heading">Featured essay</h2>
+              <h2 id="featured-heading">The lead story</h2>
             </div>
             <Link className="text-link" to="/articles">
-              All articles <ArrowRight aria-hidden="true" size={15} />
+              All stories <ArrowRight aria-hidden="true" size={15} />
             </Link>
           </div>
           {articlesQuery.isPending ? (
@@ -93,12 +102,14 @@ function HomePage() {
               </div>
               {secondaryStories.length > 0 && (
                 <aside aria-label="More stories" className="home-lead-aside">
-                  <span className="pr-eyebrow">Also in this issue</span>
+                  <span className="pr-eyebrow">More to read</span>
                   <ul className="home-secondary-list">
                     {secondaryStories.map((article) => (
                       <li key={article.slug}>
                         <Link className="home-secondary-link" to={`/articles/${article.slug}`}>
-                          <span className="home-secondary-category">{article.readingTime} min read</span>
+                          <span className="home-secondary-meta">
+                            {article.category} · {article.readingTime} min read
+                          </span>
                           <span className="home-secondary-title">{article.title}</span>
                         </Link>
                       </li>
@@ -120,11 +131,10 @@ function HomePage() {
           <div className="ed-container ed-home-container">
             <div className="ed-section-heading">
               <div>
-                <span className="pr-eyebrow">From the archive</span>
-                <h2 id="latest-heading">Recent essays</h2>
+                <h2 id="latest-heading">Latest stories</h2>
               </div>
               <Link className="text-link" to="/articles">
-                View all articles <ArrowRight aria-hidden="true" size={15} />
+                Read everything <ArrowRight aria-hidden="true" size={15} />
               </Link>
             </div>
             <div className="ed-list">
@@ -141,8 +151,7 @@ function HomePage() {
           <div className="ed-container ed-home-container">
             <div className="ed-section-heading">
               <div>
-                <span className="pr-eyebrow">Explore by rubric</span>
-                <h2 id="categories-heading">Categories</h2>
+                <h2 id="categories-heading">Browse by subject</h2>
               </div>
             </div>
             <ul className="ed-category-row home-category-grid">
@@ -150,17 +159,17 @@ function HomePage() {
                 const categoryTitles = articleCards
                   .filter((article) => article.category === category.name)
                   .slice(0, 3)
+                const count = category.article_count ?? category.articleCount ?? 0
                 return (
                   <li className="home-category-block" key={category.slug}>
-                    <span className="pr-eyebrow">
-                      {category.article_count ?? category.articleCount}{' '}
-                      {(category.article_count ?? category.articleCount) === 1 ? 'essay' : 'essays'}
-                    </span>
                     <h3>
                       <Link to={`/articles?category=${encodeURIComponent(category.slug)}`}>
                         {category.name}
                       </Link>
                     </h3>
+                    <span className="home-category-count">
+                      {count} {count === 1 ? 'story' : 'stories'}
+                    </span>
                     {categoryTitles.length > 0 && (
                       <ul className="home-category-titles">
                         {categoryTitles.map((article) => (
@@ -192,8 +201,7 @@ function HomePage() {
               width={477}
             />
             <div className="home-creator-copy">
-              <span className="pr-eyebrow">The writer</span>
-              <h2 id="about-heading">About</h2>
+              <h2 id="about-heading">From the editor</h2>
               {showWriter ? (
                 <>
                   <p className="home-creator-name">{creatorName}</p>
@@ -201,9 +209,10 @@ function HomePage() {
                 </>
               ) : (
                 <p>
-                  Independent writing and good conversation, gathered in one
-                  place. Read freely, support the work with a membership, and
-                  join the community.
+                  The Journal is independent writing about politics, culture and
+                  the ideas shaping everyday life. Read freely. If the work
+                  matters to you, a membership keeps it going and opens the
+                  community.
                 </p>
               )}
               <div className="home-creator-actions">
@@ -230,17 +239,12 @@ function HomePage() {
       <section className="ed-section home-newsletter-band" id="newsletter" aria-labelledby="newsletter-heading">
         <div className="ed-container ed-home-container">
           <div className="ed-newsletter">
-            <span className="pr-eyebrow">Newsletter</span>
-            <h2 id="newsletter-heading">One thoughtful letter in your inbox, once a week</h2>
+            <h2 id="newsletter-heading">Good journalism deserves readers who care.</h2>
             <p>
-              Get new essays by email. We use your address only for publication
-              updates.
+              One email a week with the new stories. No noise, and you can leave
+              at any time.
             </p>
             <NewsletterForm />
-            <p className="ed-hint">
-              Confirm by email to receive publication updates. You can
-              unsubscribe at any time.
-            </p>
           </div>
         </div>
       </section>
@@ -270,7 +274,6 @@ function HomePage() {
           </div>
         </section>
       )}
-
     </div>
   )
 }

@@ -25,7 +25,7 @@ const indexHtml = readFileSync(resolve(__dirname, '../../../index.html'), 'utf8'
 describe('Shared benchmark primitives', () => {
   it('uses the token system, 2px card radius and no shadows', () => {
     expect(css).toMatch(/--radius-card:\s*2px/)
-    expect(css).toMatch(/--radius-button:\s*4px/)
+    expect(css).toMatch(/--radius-button:\s*2px/)
     expect(css).toMatch(/--shadow-menu:\s*none/)
     expect(css).toMatch(/\.pr-panel\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
     expect(css).toMatch(/\.pr-panel\s*\{[^}]*box-shadow:\s*none/)
@@ -36,9 +36,9 @@ describe('Shared benchmark primitives', () => {
     expect(css).toMatch(/\.pr-table\s*\{[^}]*border-collapse:\s*collapse/)
   })
 
-  it('loads Cormorant Garamond and Lato with display=swap and preconnect', () => {
-    expect(indexHtml).toContain('Cormorant+Garamond')
-    expect(indexHtml).toContain('Lato:wght@400;700')
+  it('loads Playfair Display and Inter with display=swap and preconnect', () => {
+    expect(indexHtml).toContain('Playfair+Display')
+    expect(indexHtml).toContain('Inter:wght@400;500;600;700')
     expect(indexHtml).toContain('display=swap')
     expect(indexHtml).toContain('preconnect')
     expect(indexHtml).toMatch(/rel="preload"[^>]*as="style"/)

@@ -52,7 +52,7 @@ describe('Editorial design tokens', () => {
       '--container',
       '--measure',
       '--radius-card: 2px',
-      '--radius-button: 4px',
+      '--radius-button: 2px',
       '--text-body: 18px',
       '--text-article: 21px',
       '--motion-fast: 150ms ease',
@@ -63,12 +63,12 @@ describe('Editorial design tokens', () => {
     expect(light['measure']).toBe('760px')
     expect(light['space-8']).toBe('72px')
     expect(light['text-small']).toBe('14px')
-    expect(light['color-primary']).toBe('#402044')
-    expect(light['color-background']).toBe('#faf7f2')
+    expect(light['color-primary']).toBe('#482447')
+    expect(light['color-background']).toBe('#f6f3ed')
     expect(light['radius-card']).toBe('2px')
-    expect(light['font-display']).toContain('Cormorant Garamond')
-    expect(dark['color-primary']).toBe('#e5b8e6')
-    expect(dark['color-background']).toBe('#161215')
+    expect(light['font-display']).toContain('Playfair Display')
+    expect(dark['color-primary']).toBe('#e0bfd9')
+    expect(dark['color-background']).toBe('#1b181b')
   })
 
   it('has no pill radius on buttons', () => {
