@@ -227,7 +227,7 @@ describe('HomePage', () => {
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
     expect(screen.getAllByTestId('article-card')).toHaveLength(4)
     expect(screen.getAllByTestId('article-card')[0]).toHaveTextContent('Second Story')
-    expect(screen.getByText('Latest entries')).toBeInTheDocument()
+    expect(screen.getByText('Recent essays')).toBeInTheDocument()
   })
 
   it('uses the first article as the lead when none is featured', () => {
