@@ -196,10 +196,26 @@ def _page_meta(request):
     """
     base = settings.FRONTEND_URL.rstrip("/")
     path = request.path or "/"
+    clean_path = path.rstrip("/") or "/"
+    site_settings = None
+    try:
+        from apps.core.models import SiteSettings
+
+        site_settings = SiteSettings.load()
+    except Exception:
+        site_settings = None
+    seo_title = (getattr(site_settings, "seo_title", "") or "").strip()
+    seo_description = (getattr(site_settings, "seo_description", "") or "").strip()
+    seo_image = (getattr(site_settings, "seo_image_url", "") or "").strip()
     title, description = PAGE_META.get(
-        path.rstrip("/") or "/",
+        clean_path,
         ("The Journal — A space for the in-between", "Thoughtful writing and good conversation, gathered in one place."),
     )
+    if clean_path not in PAGE_META or clean_path == "/":
+        if seo_title:
+            title = seo_title
+        if seo_description:
+            description = seo_description
     image = ""
     url = f"{base}{path}"
     match = ARTICLE_PATH_RE.match(path)
@@ -215,7 +231,9 @@ def _page_meta(request):
             title = article.seo_title or article.title
             summary = (article.seo_description or article.subtitle or "").strip()
             description = summary[:200] or f"Read {article.title} in The Journal."
-            image = _absolute_url(article.featured_image_url, base)
+            image = _absolute_url(
+                getattr(article, "seo_image_url", "") or article.featured_image_url, base
+            )
             url = f"{base}/articles/{article.slug}"
     product_match = PRODUCT_PATH_RE.match(path)
     if product_match:
@@ -255,6 +273,8 @@ def _page_meta(request):
             description = (event.description or f"{event.title} from The Journal.")[:200]
             image = _absolute_url(event.cover_image_url, base)
             url = f"{base}/events/{event.slug}"
+    if not image and seo_image:
+        image = _absolute_url(seo_image, base)
     return title, description, image, url
 
 

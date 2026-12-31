@@ -17,6 +17,11 @@ python manage.py seed_e2e --yes
 python manage.py runserver 127.0.0.1:8000 --noreload --insecure
 ```
 
+`config.e2e_settings` turns on SQLite WAL mode for the local database file, so
+the default threaded server does not hit "database is locked" errors during a
+browser crawl. A plain `--nothreading` server is not used because Windows can
+refuse connections when the browser opens many requests at once.
+
 Open: http://127.0.0.1:8000/
 
 The seeded accounts are printed by `seed_e2e` (owner, reader and member logins).

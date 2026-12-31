@@ -45,17 +45,9 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$ROOT/backend"
-USE_GUNICORN=0
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) USE_GUNICORN=0 ;;
-  *) if "$PY" -c "import gunicorn" >/dev/null 2>&1; then USE_GUNICORN=1; fi ;;
-esac
-
-if [ "$USE_GUNICORN" = "1" ]; then
-  "$PY" -m gunicorn config.wsgi:application --workers 1 --threads 4 --bind 127.0.0.1:8000 --timeout 120 &
-else
-  "$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure &
-fi
+# config.e2e_settings enables SQLite WAL mode, so the default threaded server
+# avoids both "database is locked" and refused connections under browser load.
+"$PY" manage.py runserver 127.0.0.1:8000 --noreload --insecure &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do

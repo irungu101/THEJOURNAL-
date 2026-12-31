@@ -101,6 +101,56 @@ class NewsletterUnsubscribeView(NewsletterActionView):
     success_detail = "You have been unsubscribed from the newsletter."
 
 
+class StudioNewsletterSubscriberListView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def get(self, request):
+        from apps.core.query_params import clean_search
+
+        queryset = NewsletterSubscriber.objects.all()
+        search = clean_search(request, lower=True)
+        if search:
+            queryset = queryset.filter(email__icontains=search)
+        status_filter = str(request.query_params.get("status") or "").strip().lower()
+        status_map = {
+            "confirmed": NewsletterSubscriber.Status.ACTIVE,
+            "active": NewsletterSubscriber.Status.ACTIVE,
+            "pending": NewsletterSubscriber.Status.PENDING,
+            "unsubscribed": NewsletterSubscriber.Status.UNSUBSCRIBED,
+        }
+        if status_filter in status_map:
+            queryset = queryset.filter(status=status_map[status_filter])
+        rows = [
+            {
+                "id": subscriber.pk,
+                "email": subscriber.email,
+                "status": subscriber.status,
+                "status_label": (
+                    "Confirmed"
+                    if subscriber.status == NewsletterSubscriber.Status.ACTIVE
+                    else "Pending"
+                    if subscriber.status == NewsletterSubscriber.Status.PENDING
+                    else "Unsubscribed"
+                ),
+                "joined_at": subscriber.requested_at or subscriber.created_at,
+                "confirmed_at": subscriber.confirmed_at,
+            }
+            for subscriber in queryset.order_by("-requested_at", "email")[:500]
+        ]
+        return Response({"count": len(rows), "results": rows})
+
+
+class StudioNewsletterSubscriberDetailView(APIView):
+    permission_classes = (IsPublicationOwnerOrSuperuser,)
+
+    def delete(self, request, pk):
+        subscriber = NewsletterSubscriber.objects.filter(pk=pk).first()
+        if subscriber is None:
+            return Response({"detail": "Subscriber not found."}, status=status.HTTP_404_NOT_FOUND)
+        subscriber.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class StudioNewsletterSubscriberExportView(APIView):
     permission_classes = (IsPublicationOwnerOrSuperuser,)
 

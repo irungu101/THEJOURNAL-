@@ -37,7 +37,7 @@
   border-radius: 999px;
   background: var(--color-purple);
   color: var(--color-white);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -100,7 +100,7 @@
 .studio-shop-collect p {
   margin: 0;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .studio-shop-collect-form {
@@ -187,13 +187,13 @@
 .studio-shop-order-card-items {
   margin: 0;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
 .studio-shop-order-card-foot {
   color: var(--color-ink-soft);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .studio-shop-order-card-foot strong {
@@ -209,7 +209,7 @@
   border-radius: 999px;
   background: var(--color-accent-soft);
   color: var(--color-heading);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -349,7 +349,7 @@
 .studio-shop-note {
   margin: 0;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -473,7 +473,7 @@
 
 .studio-shop-point-card small {
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -534,5 +534,5 @@
 
 .studio-shop-pickup-option small {
   color: var(--color-muted, var(--color-muted));
-  font-size: 12px;
+  font-size: 14px;
 }

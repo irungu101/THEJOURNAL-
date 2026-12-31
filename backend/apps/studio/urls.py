@@ -64,7 +64,22 @@ from apps.memberships.studio_views import (
     StudioPaymentReconcileAllView,
     StudioPaymentReverifyView,
 )
-from .newsletter_views import StudioNewsletterSubscriberExportView
+from apps.articles.studio_views import (
+    StudioCategoryDetailView,
+    StudioCategoryListView,
+    StudioTagDetailView,
+    StudioTagListView,
+    StudioTagMergeView,
+)
+from apps.events.studio_views import (
+    StudioEventDashboardView,
+    StudioEventResendTicketView,
+)
+from .newsletter_views import (
+    StudioNewsletterSubscriberDetailView,
+    StudioNewsletterSubscriberExportView,
+    StudioNewsletterSubscriberListView,
+)
 
 app_name = "studio"
 
@@ -187,9 +202,42 @@ urlpatterns = [
         name="community-comment-moderate",
     ),
     path(
+        "newsletter/subscribers/",
+        StudioNewsletterSubscriberListView.as_view(),
+        name="newsletter-subscriber-list",
+    ),
+    path(
+        "newsletter/subscribers/<int:pk>/",
+        StudioNewsletterSubscriberDetailView.as_view(),
+        name="newsletter-subscriber-detail",
+    ),
+    path(
         "newsletter/subscribers/export/",
         StudioNewsletterSubscriberExportView.as_view(),
         name="newsletter-subscriber-export",
+    ),
+    path(
+        "categories/",
+        StudioCategoryListView.as_view(),
+        name="category-list",
+    ),
+    path(
+        "categories/<int:pk>/",
+        StudioCategoryDetailView.as_view(),
+        name="category-detail",
+    ),
+    path("tags/", StudioTagListView.as_view(), name="tag-list"),
+    path("tags/<int:pk>/", StudioTagDetailView.as_view(), name="tag-detail"),
+    path("tags/<int:pk>/merge/", StudioTagMergeView.as_view(), name="tag-merge"),
+    path(
+        "events/<int:pk>/dashboard/",
+        StudioEventDashboardView.as_view(),
+        name="event-dashboard",
+    ),
+    path(
+        "events/<int:pk>/resend-ticket/",
+        StudioEventResendTicketView.as_view(),
+        name="event-resend-ticket",
     ),
     path("verify/", StudioVerifyView.as_view(), name="verify"),
     path("accounts/", StudioAccountListView.as_view(), name="account-list"),

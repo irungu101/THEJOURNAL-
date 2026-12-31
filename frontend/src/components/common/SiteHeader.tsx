@@ -473,6 +473,20 @@ function SiteHeader() {
         ref={mobileNavRef}
       >
         <span className="mobile-nav-heading">Explore the journal</span>
+        <form className="mobile-nav-search" onSubmit={submitSearch} role="search">
+          <label className="sr-only" htmlFor="mobile-nav-search-input">
+            Search the writing
+          </label>
+          <input
+            id="mobile-nav-search-input"
+            name="search"
+            placeholder="Search articles"
+            type="search"
+          />
+          <button className="button button-primary" type="submit">
+            Search
+          </button>
+        </form>
         {visibleNavigation.map((item) => (
           <NavLink
             key={item.to}

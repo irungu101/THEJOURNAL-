@@ -15,7 +15,7 @@
   display: grid;
   gap: 0.35rem;
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   font-weight: 650;
 }
 
@@ -70,7 +70,7 @@
 .studio-reader-result-count {
   margin-bottom: 0.6rem;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-reader-identity {
@@ -80,7 +80,7 @@
 
 .studio-reader-identity small {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
 }
 
 .studio-reader-view-link,
@@ -89,7 +89,7 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--color-accent-text);
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -112,7 +112,7 @@
   border-radius: 0.65rem;
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   text-align: center;
 }
 
@@ -129,7 +129,7 @@
   gap: 0.8rem;
   margin-top: 1rem;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: max(14px, 0.68rem);
 }
 
 .studio-reader-pagination button {
@@ -176,13 +176,13 @@
 
 .studio-reader-profile strong {
   color: var(--color-heading);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
 }
 
 .studio-reader-profile span,
 .studio-reader-profile small {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
   overflow-wrap: anywhere;
 }
 
@@ -194,7 +194,7 @@
   color: var(--color-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
 }
 
 .studio-reader-tabs button.is-selected {
@@ -228,13 +228,13 @@
 
 .studio-reader-history-card strong {
   color: var(--color-ink);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
   overflow-wrap: anywhere;
 }
 
 .studio-reader-history-card small {
   color: var(--color-muted);
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
   overflow-wrap: anywhere;
 }
 
@@ -259,7 +259,7 @@
   border-radius: 999px;
   background: var(--color-danger-soft, var(--color-surface-soft));
   color: var(--color-danger, var(--color-heading));
-  font-size: 0.65rem;
+  font-size: max(14px, 0.65rem);
   font-weight: 700;
   vertical-align: middle;
 }
@@ -287,7 +287,7 @@
   border-radius: 0.5rem;
   background: var(--color-surface-soft);
   color: var(--color-heading);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-moderation-danger {
@@ -323,13 +323,13 @@
 
 .studio-moderation-dialog p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .studio-moderation-dialog label {
   display: grid;
   gap: 0.3rem;
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
   font-weight: 600;
 }
 
@@ -351,7 +351,7 @@
 .studio-moderation-hint {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-reader-log-link {
@@ -361,7 +361,7 @@
   gap: 0.4rem;
   margin-top: 0.5rem;
   color: var(--color-accent-text);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 700;
 }
 
@@ -385,7 +385,7 @@
   color: var(--color-ink-soft);
   cursor: pointer;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 650;
 }
 
@@ -444,7 +444,7 @@
   color: var(--color-heading);
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   font-weight: 600;
   text-align: left;
 }
@@ -472,7 +472,7 @@
 .studio-reader-quick-help {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-members-quick-list {
@@ -495,17 +495,17 @@
 .studio-member-quick-card strong {
   display: block;
   color: var(--color-heading);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
 }
 
 .studio-member-quick-card small {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-member-quick-expiry {
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: max(14px, 0.74rem);
 }
 
 .studio-member-quick-actions {

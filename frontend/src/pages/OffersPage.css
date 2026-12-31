@@ -38,7 +38,7 @@
   gap: 1rem;
   margin-top: 1.5rem;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
 }
 
 .offers-pagination button {
@@ -86,7 +86,7 @@
 .offers-state p {
   max-width: 34rem;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
   line-height: 1.65;
 }
 
@@ -106,7 +106,7 @@
   color: var(--color-heading);
   cursor: pointer;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: max(14px, 0.76rem);
   font-weight: 700;
 }
 

@@ -124,6 +124,7 @@ export interface ArticleDetailEntry {
   currency?: string
   seo_title: string
   seo_description: string
+  seo_image_url?: string
   published_at: string | null
   scheduled_at?: string | null
   preview_boundary?: string
@@ -216,6 +217,7 @@ interface ArticleWritePayload {
   accessDurationDays?: number | null
   seoTitle?: string
   seoDescription?: string
+  seoImageUrl?: string
   scheduledAt?: string | null
   isFeatured?: boolean
   previewBoundary?: string

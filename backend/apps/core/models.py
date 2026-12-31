@@ -19,7 +19,12 @@ class SiteSettings(models.Model):
     creator_bio = models.CharField(max_length=600, blank=True, default="")
     homepage_headline = models.CharField(max_length=200, blank=True, default="")
     homepage_paragraph = models.TextField(blank=True, default="")
+    homepage_featured_slug = models.CharField(max_length=255, blank=True, default="")
+    homepage_categories = models.JSONField(default=list, blank=True)
     selected_work = models.JSONField(default=list, blank=True)
+    seo_title = models.CharField(max_length=200, blank=True, default="")
+    seo_description = models.CharField(max_length=320, blank=True, default="")
+    seo_image_url = models.CharField(max_length=500, blank=True, default="")
     owner_notification_email = models.EmailField(blank=True, default="")
     usd_rate_kes = models.DecimalField(
         max_digits=10,

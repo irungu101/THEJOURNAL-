@@ -60,6 +60,7 @@ function StudioSettingsPage() {
   const [savedMessage, setSavedMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [uploadingSeo, setUploadingSeo] = useState(false)
   const [stepUpPassword, setStepUpPassword] = useState('')
   const [needStepUp, setNeedStepUp] = useState(false)
   const [publicSettings, setPublicSettings] = useState<PublicSiteSettings | null>(null)
@@ -120,6 +121,22 @@ function StudioSettingsPage() {
     }
   }
 
+  async function handleSeoImageUpload(file: File | undefined) {
+    if (!file) return
+    setError('')
+    setSavedMessage('')
+    setUploadingSeo(true)
+    try {
+      const result = await siteSettingsApi.uploadStudioImage(file, 'site-share')
+      update('seo_image_url', result.url)
+      setSavedMessage('Share image uploaded. Choose Save settings to keep it.')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'The share image could not be uploaded.')
+    } finally {
+      setUploadingSeo(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!settings) return
@@ -140,6 +157,9 @@ function StudioSettingsPage() {
         studio_banner_url: settings.studio_banner_url,
         creator_name: settings.creator_name ?? '',
         creator_bio: settings.creator_bio ?? '',
+        seo_title: settings.seo_title ?? '',
+        seo_description: settings.seo_description ?? '',
+        seo_image_url: settings.seo_image_url ?? '',
         owner_notification_email: settings.owner_notification_email,
         usd_rate_kes: settings.usd_rate_kes ?? '129.00',
         usd_markup_percent: settings.usd_markup_percent ?? '20.00',
@@ -383,6 +403,62 @@ function StudioSettingsPage() {
                 />
               </FormField>
             </div>
+          </FormSection>
+
+          <FormSection
+            description="Used for pages that have no title, description or share image of their own. Shared links never include paid story text."
+            title="Default SEO"
+          >
+            <div className="studio-form-grid">
+              <FormField hint="Up to 200 characters." label="Default SEO title">
+                <Input
+                  maxLength={200}
+                  onChange={(event) => update('seo_title', event.target.value)}
+                  placeholder={settings.site_name}
+                  type="text"
+                  value={settings.seo_title ?? ''}
+                />
+              </FormField>
+              <FormField
+                hint="Up to 320 characters. Keep it short and clear."
+                label="Default SEO description"
+                wide
+              >
+                <Textarea
+                  maxLength={320}
+                  onChange={(event) => update('seo_description', event.target.value)}
+                  placeholder={settings.tagline}
+                  rows={3}
+                  value={settings.seo_description ?? ''}
+                />
+              </FormField>
+              <FormField hint="Upload a wide image or paste a link." label="Share image">
+                <Input
+                  accept="image/*"
+                  disabled={uploadingSeo}
+                  onChange={(event) => void handleSeoImageUpload(event.target.files?.[0])}
+                  type="file"
+                />
+              </FormField>
+              <FormField label="Share image URL">
+                <Input
+                  maxLength={500}
+                  onChange={(event) => update('seo_image_url', event.target.value)}
+                  placeholder="https://…"
+                  type="url"
+                  value={settings.seo_image_url ?? ''}
+                />
+              </FormField>
+            </div>
+            {uploadingSeo && <p role="status">Uploading share image…</p>}
+            {settings.seo_image_url && (
+              <img
+                alt="Default share image preview"
+                className="studio-banner-preview"
+                loading="lazy"
+                src={settings.seo_image_url}
+              />
+            )}
           </FormSection>
 
           <FormSection title="Announcement banner">

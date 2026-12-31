@@ -127,7 +127,7 @@
 .dtp-weekdays span {
   padding: 4px 0;
   color: var(--ink-muted, #5f5865);
-  font-size: 12px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -185,7 +185,7 @@
   margin-left: auto;
   padding-bottom: 12px;
   color: var(--ink-muted, #5f5865);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .dtp-footer {

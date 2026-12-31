@@ -103,6 +103,16 @@ function ticketIsPast(order: EventTicketOrder) {
   return false
 }
 
+function CardCode({ label, code }: { label: string; code: string }) {
+  return (
+    <div className="account-card-code">
+      <span className="account-card-code-label">{label}</span>
+      <code className="account-card-code-value">{code}</code>
+      <CopyCodeButton code={code} />
+    </div>
+  )
+}
+
 function EmptyState({
   message,
   actionLabel,
@@ -312,6 +322,15 @@ function OrdersTicketsPanel({
                     <p className="account-order-items">
                       {orderItemsLabel(order)} · {formatMembershipAmount(order.total, order.currency)}
                     </p>
+                    {order.collection_code && (
+                      <CardCode
+                        code={
+                          order.short_code_display ||
+                          formatShortCode(order.short_code || order.collection_code)
+                        }
+                        label="Collection code"
+                      />
+                    )}
                     <div className="account-card-actions">
                       {order.collection_code && (
                         <button
@@ -403,6 +422,15 @@ function OrdersTicketsPanel({
                     <p className="account-order-items">
                       {orderItemsLabel(order)} · {formatMembershipAmount(order.total, order.currency)}
                     </p>
+                    {order.collection_code && (
+                      <CardCode
+                        code={
+                          order.short_code_display ||
+                          formatShortCode(order.short_code || order.collection_code)
+                        }
+                        label="Collection code"
+                      />
+                    )}
                     <div className="account-card-actions">
                       {order.collection_code && (
                         <button
@@ -535,6 +563,20 @@ function OrdersTicketsPanel({
                       {order.ticketTypeName} · Qty {order.quantity} ·{' '}
                       {formatMembershipAmount(order.amount, order.currency)}
                     </p>
+                    {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
+                      <div className="account-card-codes">
+                        {order.tickets.map((ticket) => (
+                          <CardCode
+                            code={
+                              ticket.shortCodeDisplay ||
+                              formatShortCode(ticket.shortCode || ticket.code)
+                            }
+                            key={ticket.id}
+                            label={`Ticket ${ticket.ticketIndex + 1}`}
+                          />
+                        ))}
+                      </div>
+                    )}
                     <div className="account-card-actions">
                       {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
                         <button
@@ -606,6 +648,20 @@ function OrdersTicketsPanel({
                       {order.ticketTypeName} · Qty {order.quantity} ·{' '}
                       {formatMembershipAmount(order.amount, order.currency)}
                     </p>
+                    {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
+                      <div className="account-card-codes">
+                        {order.tickets.map((ticket) => (
+                          <CardCode
+                            code={
+                              ticket.shortCodeDisplay ||
+                              formatShortCode(ticket.shortCode || ticket.code)
+                            }
+                            key={ticket.id}
+                            label={`Ticket ${ticket.ticketIndex + 1}`}
+                          />
+                        ))}
+                      </div>
+                    )}
                     <div className="account-card-actions">
                       {order.status === 'SUCCESSFUL' && order.tickets.length > 0 && (
                         <button

@@ -16,7 +16,7 @@
   color: var(--color-ink-soft);
   cursor: pointer;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: max(14px, 0.86rem);
   font-weight: 600;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
@@ -188,9 +188,7 @@
 
 .account-home-stat {
   width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .account-home-card.is-pass .account-home-stat {
@@ -244,7 +242,7 @@
   align-items: center;
   gap: 0.6rem;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
 }
 
 .account-divider::before,
@@ -303,7 +301,7 @@
     color: var(--color-muted);
     cursor: pointer;
     font: inherit;
-    font-size: 0.62rem;
+    font-size: max(14px, 0.62rem);
     font-weight: 600;
     line-height: 1.1;
     transition: color 120ms ease, background-color 120ms ease, transform 120ms ease;
@@ -339,7 +337,7 @@
 
 @media (max-width: 360px) {
   .account-bottom-tab {
-    font-size: 0.56rem;
+    font-size: max(14px, 0.56rem);
   }
 }
 
@@ -368,7 +366,7 @@
 .account-sidebar-label {
   padding: 0 0.6rem;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
   font-weight: 700;
   letter-spacing: 1.4px;
   text-transform: uppercase;
@@ -483,7 +481,7 @@
   margin: 0 0 0.4rem;
   color: var(--color-heading);
   font-family: var(--font-display);
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(17px, 4.4vw, 28px);
   font-weight: 500;
   letter-spacing: -0.4px;
   line-height: 1.18;
@@ -499,7 +497,7 @@
   border-radius: 999px;
   background: var(--color-accent-soft);
   color: var(--color-heading);
-  font-size: 0.78rem;
+  font-size: max(14px, 0.78rem);
   font-weight: 700;
 }
 
@@ -549,7 +547,7 @@
   align-items: center;
   gap: 0.45rem;
   color: var(--color-accent-text);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   font-weight: 600;
 }
 

@@ -120,7 +120,7 @@
 .studio-brand small {
   margin-top: 0.2rem;
   color: var(--color-muted);
-  font-size: 0.69rem;
+  font-size: max(14px, 0.69rem);
 }
 
 .studio-navigation {
@@ -138,7 +138,7 @@
   padding: 0.55rem 0.7rem;
   border-radius: 0.6rem;
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -156,7 +156,7 @@
 .studio-nav-soon {
   margin-left: auto;
   color: var(--color-muted);
-  font-size: 0.62rem;
+  font-size: max(14px, 0.62rem);
   font-weight: 500;
 }
 
@@ -172,7 +172,7 @@
   align-items: center;
   gap: 0.55rem;
   color: var(--color-accent-text);
-  font-size: 0.79rem;
+  font-size: max(14px, 0.79rem);
   font-weight: 600;
 }
 
@@ -203,7 +203,7 @@
   border-radius: 50%;
   background: var(--color-accent-soft);
   color: var(--color-heading);
-  font-size: 0.85rem;
+  font-size: max(14px, 0.85rem);
   font-weight: 700;
 }
 
@@ -215,7 +215,7 @@
 .studio-account-name strong {
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 0.76rem;
+  font-size: max(14px, 0.76rem);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -223,7 +223,7 @@
 .studio-account-name small {
   margin-top: 0.16rem;
   color: var(--color-muted);
-  font-size: 0.66rem;
+  font-size: max(14px, 0.66rem);
 }
 
 .studio-account-chevron {
@@ -237,7 +237,7 @@
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
-  font-size: 0.72rem;
+  font-size: max(14px, 0.72rem);
   text-align: left;
 }
 
@@ -248,7 +248,7 @@
 .studio-logout-error {
   margin: 0.5rem;
   color: var(--color-danger);
-  font-size: 0.73rem;
+  font-size: max(14px, 0.73rem);
 }
 
 .studio-main-column {
@@ -274,7 +274,7 @@
 
 .studio-workspace-label {
   color: var(--color-heading);
-  font-size: 0.62rem;
+  font-size: max(14px, 0.62rem);
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -282,7 +282,7 @@
 .studio-topbar p {
   margin: 0.24rem 0 0;
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
 }
 
 .studio-topbar-public-link {
@@ -309,7 +309,7 @@
   padding: 1.25rem clamp(1.5rem, 5vw, 4rem);
   border-top: 1px solid var(--color-line);
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: max(14px, 0.7rem);
 }
 
 .studio-mobile-header,
@@ -330,7 +330,7 @@
 
 .studio-eyebrow {
   color: var(--color-accent-text);
-  font-size: 0.69rem;
+  font-size: max(14px, 0.69rem);
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -393,7 +393,7 @@
   max-width: 550px;
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.84rem;
+  font-size: max(14px, 0.84rem);
   line-height: 1.7;
 }
 
@@ -403,7 +403,7 @@
   gap: 0.45rem;
   margin-top: 1rem;
   color: var(--color-accent-text);
-  font-size: 0.8rem;
+  font-size: max(14px, 0.8rem);
   font-weight: 700;
 }
 
@@ -485,7 +485,7 @@
   }
 
   .studio-topbar p {
-    font-size: 0.68rem;
+    font-size: max(14px, 0.68rem);
   }
 
   .studio-content {
@@ -499,7 +499,7 @@
 
 @media (max-width: 480px) {
   .studio-topbar-public-link {
-    font-size: 0.7rem;
+    font-size: max(14px, 0.7rem);
   }
 
   .studio-placeholder {
@@ -535,7 +535,7 @@
   padding: 0 0.9rem;
   border-radius: 999px;
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: max(14px, 0.82rem);
   font-weight: 600;
   white-space: nowrap;
   scroll-snap-align: center;
@@ -615,7 +615,7 @@
   color: var(--color-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.65rem;
+  font-size: max(14px, 0.65rem);
   font-weight: 750;
   letter-spacing: 0.12em;
   text-transform: uppercase;

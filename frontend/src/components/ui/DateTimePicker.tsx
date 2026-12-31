@@ -112,11 +112,9 @@ function DateTimePicker({
 
   function dayDisabled(year: number, month: number, day: number) {
     const key = dayKey(year, month, day)
-    const cell = fromNairobiParts({ year, month, day, hour: 0, minute: 0 })
     const cellEnd = fromNairobiParts({ year, month, day, hour: 23, minute: 59 })
     if (disablePast && key < todayKey) return true
     if (minDate && cellEnd.getTime() < minDate.getTime()) return true
-    if (!minDate && cell < now && disablePast) return true
     return false
   }
 
