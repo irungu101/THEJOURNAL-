@@ -133,8 +133,8 @@ function ArticlesPage() {
     <>
       <section className="page-heading">
         <Container>
-          <span className="eyebrow">Stories to spend time with</span>
-          <h1>The writing</h1>
+          <span className="pr-eyebrow">Stories to spend time with</span>
+          <h1>Articles</h1>
           <p>
             Independent, opinion-led writing on politics, culture, social life,
             and the questions we carry between them.
