@@ -1854,3 +1854,85 @@ table th { text-transform: uppercase; letter-spacing: 0.6px; }
 
 /* Community salon side panel blocks reuse the shared label style */
 .community-salon-panel .community-salon-block h2 { font-family: var(--font-body); }
+
+/* Page stylesheets load after this layer, so layout rules need page scope. */
+.account-page .account-shell {
+  display: block;
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: var(--space-7) var(--space-5) var(--space-8);
+}
+
+.account-page .account-desk-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
+.account-page .account-tab-row { margin-bottom: var(--space-6); }
+.account-page .account-desk-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+.account-page .account-desk-main { display: grid; grid-column: span 8; gap: var(--space-5); min-width: 0; }
+.account-page .account-desk-aside { display: grid; grid-column: span 4; gap: var(--space-4); min-width: 0; }
+
+.community-page .community-chat { max-width: var(--container); margin-inline: auto; }
+.community-page .community-chat-body { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+.community-page .community-salon-rail { grid-column: span 3; min-width: 0; }
+.community-page .community-channel-list { gap: 0; padding: 0; border-right: 0; background: transparent; }
+.community-page .community-channel-item,
+.community-page .community-message-creator {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-outline-variant);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-md);
+  font-weight: 700;
+  text-align: left;
+}
+.community-page .community-channel-item.is-active {
+  background: transparent;
+  color: var(--color-on-surface);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.community-page .community-channel-item.is-active .community-unread { background: var(--color-primary); color: var(--color-on-primary); }
+.community-page .community-panel { grid-column: span 5; min-width: 0; border: 1px solid var(--color-outline-variant); border-radius: var(--radius-card); max-height: none; }
+.community-page .community-salon-panel { display: grid; grid-column: span 4; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-card); background: var(--color-surface-low); }
+
+@media (max-width: 1023px) {
+  .account-page .account-desk-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-page .account-desk-main, .account-page .account-desk-aside { grid-column: auto; }
+  .community-page .community-salon-rail,
+  .community-page .community-panel,
+  .community-page .community-salon-panel { grid-column: span 12; }
+}
+
+@media (max-width: 899px) {
+  .account-page .account-shell { padding: var(--space-6) var(--space-4) var(--space-8); }
+}
+
+@media (max-width: 640px) {
+  .account-page .account-shell { padding-inline: var(--space-3); }
+}
+
+.account-page .account-tab-row .account-top-tab {
+  background: transparent;
+  border-radius: 0;
+  color: var(--color-on-surface-variant);
+}
+.account-page .account-tab-row .account-top-tab.is-active,
+.account-page .account-tab-row .account-top-tab[aria-current='page'] {
+  background: transparent;
+  border-bottom: 1px solid var(--color-primary);
+  color: var(--color-on-surface);
+}
+.community-page .community-salon-rail { grid-column: 1 / span 3; grid-row: 1; }
+.community-page .community-panel { grid-column: 4 / span 5; grid-row: 1; }
+.community-page .community-salon-panel { grid-column: 9 / span 4; grid-row: 1; }
+@media (max-width: 1023px) {
+  .community-page .community-salon-rail,
+  .community-page .community-panel,
+  .community-page .community-salon-panel { grid-column: 1 / -1; grid-row: auto; }
+}
