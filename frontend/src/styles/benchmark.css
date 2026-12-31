@@ -606,14 +606,28 @@
   gap: var(--space-2);
 }
 
+.newsletter-form {
+  align-items: center;
+}
+
 .newsletter-form input {
   flex: 1 1 240px;
+  width: auto;
   max-width: 320px;
+  height: 44px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--color-outline);
   border-radius: var(--radius-button);
   background: var(--color-surface-lowest);
   color: var(--color-on-surface);
+  align-self: center;
+}
+
+.newsletter-form .button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  align-self: center;
 }
 
 /* Creator card */
