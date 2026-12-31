@@ -86,3 +86,36 @@ describe('Benchmark restyle shell, home and pages', () => {
     expect(studioLayout).toContain('/studio/transactions')
   })
 })
+
+describe('Benchmark salon, studio and article copy', () => {
+  it('uses a 12-column community salon with rail, thread and side panel', () => {
+    expect(community).toContain('community-chat-body')
+    expect(community).toContain('community-salon-rail')
+    expect(community).toContain('community-salon-panel')
+    expect(community).toContain('community-channel-list')
+    expect(community).toContain('community-composer')
+    expect(community).toContain('community-mentions')
+    expect(community).toContain('community-reactions')
+    expect(benchmarkCss).toMatch(/\.community-chat-body\s*\{[^}]*grid-template-columns:\s*repeat\(12,/s)
+    expect(benchmarkCss).toMatch(/\.community-salon-rail\s*\{[^}]*grid-column:\s*span 3/s)
+    expect(benchmarkCss).toMatch(/\.community-panel\s*\{[^}]*grid-column:\s*span 5/s)
+    expect(benchmarkCss).toMatch(/\.community-salon-panel\s*\{[^}]*grid-column:\s*span 4/s)
+  })
+
+  it('uses the reference paywall heading and conversation heading without changing access rules', () => {
+    const panel = read('features/articles/components/ArticleAccessPanel.tsx')
+    const conversation = read('features/articles/components/ArticleConversation.tsx')
+    expect(panel).toContain('Finish this essay with a membership')
+    expect(conversation).toContain('Continue the conversation')
+    expect(panel).toContain('Buy this story')
+    expect(panel).toContain('Get all-access')
+    expect(panel).toContain('By paying you agree to our')
+  })
+
+  it('keeps the Studio grouped navigation and 4-column stat grid', () => {
+    expect(studioLayout).toContain('/studio/community')
+    expect(studioLayout).toContain('badge')
+    expect(benchmarkCss).toMatch(/\.studio-dashboard-metrics\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/s)
+    expect(benchmarkCss).toMatch(/\.studio-data-table thead th\s*\{[^}]*position:\s*sticky/s)
+  })
+})

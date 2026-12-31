@@ -1032,7 +1032,7 @@ function CommunityPage() {
             <div className="community-chat-title">
               <span className="community-chat-emoji" aria-hidden="true">{themeSettings?.emoji || '💬'}</span>
               <div>
-                <h1>{themeSettings?.name || 'Community'}</h1>
+                <h2>{themeSettings?.name || 'Community'}</h2>
                 {themeSettings?.tagline && <p>{themeSettings.tagline}</p>}
               </div>
             </div>
@@ -1349,7 +1349,10 @@ function CommunityPage() {
           )}
 
           <div className="community-chat-body">
-            <nav aria-label="Community channels" className="community-channel-list">
+            <aside className="community-salon-rail">
+              <span className="pr-eyebrow">The salon</span>
+              <h1>Community</h1>
+              <nav aria-label="Community channels" className="community-channel-list">
               {channels
                 .filter((channel) => !(channel.kind === 'direct' && !status.isManager))
                 .map((channel) => (
@@ -1389,20 +1392,38 @@ function CommunityPage() {
                   <Inbox aria-hidden="true" size={15} /> Message the creator
                 </button>
               )}
-            </nav>
+              </nav>
+            </aside>
 
-            <div className="community-panel" aria-live="polite">
+            <aside aria-label="Salon highlights and house rules" className="community-salon-panel">
               {pinned.length > 0 && (
-                <div className="community-pinned">
-                  <h2><Pin size={14} aria-hidden="true" /> Highlighted</h2>
+                <section className="community-salon-block">
+                  <h2>Highlighted</h2>
                   {pinned.map((message) => (
                     <p key={message.id}>
                       <strong>{message.author?.username || message.author?.display_name || 'Creator'}:</strong>{' '}
                       {message.body}
                     </p>
                   ))}
-                </div>
+                </section>
               )}
+              <section className="community-salon-block">
+                <h2>House rules</h2>
+                <ul>
+                  <li>Be kind and read before you reply.</li>
+                  <li>Stay close to the topic of the thread.</li>
+                  <li>No spam, no personal attacks, no sharing private details.</li>
+                </ul>
+              </section>
+              {status.isManager && (
+                <p className="community-salon-note">
+                  You can open {status.isManager ? 'the Inbox' : 'messages'} and the
+                  moderation menu from the bar at the top of the chat.
+                </p>
+              )}
+            </aside>
+
+            <div className="community-panel" aria-live="polite">
               {status.muted && !status.isManager && (
                 <p className="community-notice" role="status">
                   You are muted{status.mutedUntil ? ` until ${nairobiDate(status.mutedUntil)}` : ''}. You can read messages, but posting is paused.
