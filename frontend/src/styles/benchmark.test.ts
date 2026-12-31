@@ -41,16 +41,21 @@ describe('Benchmark restyle shell, home and pages', () => {
 
   it('builds the homepage from real data with all sections in order', () => {
     for (const id of [
-      'home-title',
       'featured-heading',
       'latest-heading',
       'categories-heading',
-      'selected-work-heading',
-      'newsletter-heading',
       'about-heading',
+      'newsletter-heading',
+      'selected-work-heading',
     ]) {
       expect(home).toContain(`id="${id}"`)
     }
+    expect(home).not.toContain('ed-home-hero')
+    expect(home.indexOf('featured-heading')).toBeLessThan(home.indexOf('latest-heading'))
+    expect(home.indexOf('latest-heading')).toBeLessThan(home.indexOf('categories-heading'))
+    expect(home.indexOf('categories-heading')).toBeLessThan(home.indexOf('about-heading'))
+    expect(home.indexOf('about-heading')).toBeLessThan(home.indexOf('newsletter-heading'))
+    expect(home.indexOf('newsletter-heading')).toBeLessThan(home.indexOf('selected-work-heading'))
     expect(home).toContain('useArticles')
     expect(home).toContain('useCategories')
     expect(home).toContain('One thoughtful letter in your inbox, once a week')

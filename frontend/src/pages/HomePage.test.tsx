@@ -83,7 +83,7 @@ describe('HomePage', () => {
     mocks.useCategories.mockReturnValue({ data: [] })
   })
 
-  it('renders the landing hero with the cutout, dimensions and buttons', () => {
+  it('renders the creator card with the cutout, dimensions and membership link', () => {
     mocks.useArticles.mockReturnValue({
       data: { results: [] },
       isPending: false,
@@ -97,22 +97,16 @@ describe('HomePage', () => {
     expect(image).toHaveAttribute('src', '/images/owner-home-cutout.webp')
     expect(image).toHaveAttribute('width', '477')
     expect(image).toHaveAttribute('height', '1116')
-    expect(image).toHaveAttribute('loading', 'eager')
-    expect(image).toHaveAttribute('fetchpriority', 'high')
-    expect(screen.getByText('Essays on power, culture and the lives we share.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Read the journal/i })).toHaveAttribute(
-      'href',
-      '/articles',
-    )
     expect(screen.getByRole('link', { name: 'Become a member' })).toHaveAttribute(
       'href',
       '/membership',
     )
+    expect(document.querySelector('.ed-home-hero')).toBeNull()
   })
 
-  it('renders the hero with headline, paragraph and two actions', () => {
+  it('starts with the lead essay section and has no old hero band', () => {
     mocks.useArticles.mockReturnValue({
-      data: { results: [] },
+      data: { results: [apiArticle(1, 'lead-story', 'Lead Story', true)] },
       isPending: false,
       isLoading: false,
       isError: false,
@@ -120,19 +114,11 @@ describe('HomePage', () => {
       refetch: mocks.refetch,
     })
     renderHomePage()
-    const hero = document.querySelector('.ed-home-hero') as HTMLElement
-    expect(hero).not.toBeNull()
-    expect(hero.querySelector('h1')).toHaveTextContent(
-      'Essays on power, culture and the lives we share.',
-    )
-    expect(hero.querySelector('p')).toHaveTextContent(
-      'Thoughtful writing from Kenya and beyond. Read freely, support with a membership, and join a community that talks back.',
-    )
-    expect(hero.querySelectorAll('a')).toHaveLength(2)
-    expect(hero.querySelector('img')).toHaveAttribute(
-      'alt',
-      'The creator of The Journal',
-    )
+    const sections = Array.from(document.querySelectorAll('.landing-page > section'))
+    expect(sections[0]?.getAttribute('aria-labelledby')).toBe('featured-heading')
+    expect(document.querySelector('.ed-home-hero')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Featured essay' })).toBeInTheDocument()
+    expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
   })
 
   it('does not render removed hero decoration', () => {
@@ -154,6 +140,7 @@ describe('HomePage', () => {
     renderHomePage()
     expect(document.querySelector('.lp-hero')).toBeNull()
     expect(document.querySelector('.lp-arch')).toBeNull()
+    expect(document.querySelector('.ed-home-hero')).toBeNull()
   })
 
   it('shows Open the community for signed-in members', () => {
@@ -333,7 +320,9 @@ describe('HomePage', () => {
       refetch: mocks.refetch,
     })
     const { rerender } = renderHomePage()
-    expect(screen.queryByText('About')).toBeNull()
+    expect(screen.queryByText('Amina W.')).toBeNull()
+    expect(screen.queryByRole('link', { name: /About the writer/i })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument()
 
     rerender(
       <MemoryRouter>
@@ -411,7 +400,7 @@ describe('HomePage', () => {
     expect(workLinks.map((link) => link.textContent)).toEqual(['First work', 'Second work'])
   })
 
-  it('keeps the homepage section order and hides About when the writer block is empty', () => {
+  it('keeps the benchmark homepage order and hides writer details when empty', () => {
     mocks.useArticles.mockReturnValue({
       data: { results: [apiArticle(1, 'story-one', 'Story One', true), apiArticle(2, 'story-two', 'Story Two')] },
       isPending: false,
@@ -431,13 +420,13 @@ describe('HomePage', () => {
       section.getAttribute('aria-labelledby'),
     )
     expect(sections).toEqual([
-      'home-title',
       'featured-heading',
       'latest-heading',
       'categories-heading',
-      'selected-work-heading',
+      'about-heading',
       'newsletter-heading',
+      'selected-work-heading',
     ])
-    expect(screen.queryByRole('heading', { name: 'About' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Amina W.')).not.toBeInTheDocument()
   })
 })

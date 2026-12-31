@@ -21,15 +21,7 @@ function HomePage() {
   const siteSettings = useSiteSettings()
   const auth = useContext(AuthContext)
   const user = auth?.user ?? null
-  const [heroSrc, setHeroSrc] = useState(CUTOUT_SRC)
   const [heroFallback, setHeroFallback] = useState(false)
-
-  const headline =
-    siteSettings.headline?.trim() ||
-    'Essays on power, culture and the lives we share.'
-  const paragraph =
-    siteSettings.paragraph?.trim() ||
-    'Thoughtful writing from Kenya and beyond. Read freely, support with a membership, and join a community that talks back.'
 
   const creatorName = (siteSettings.creatorName ?? '').trim()
   const creatorBio = (siteSettings.creatorBio ?? '').trim()
@@ -67,52 +59,6 @@ function HomePage() {
 
   return (
     <div className="landing-page benchmark-home">
-      <section className="ed-home-hero" aria-labelledby="home-title">
-        <div className="ed-container ed-home-container">
-          <div className="ed-home-hero-grid">
-            <div>
-              <span className="pr-eyebrow">The Journal</span>
-              <h1 id="home-title">{headline}</h1>
-              <p>{paragraph}</p>
-              <div className="ed-home-actions">
-                <Link className="btn btn--primary" to="/articles">
-                  Read the journal
-                  <ArrowRight aria-hidden="true" size={16} />
-                </Link>
-                {user ? (
-                  <Link className="btn btn--secondary" to="/community">
-                    Open the community
-                  </Link>
-                ) : (
-                  <Link className="btn btn--secondary" to="/membership">
-                    Become a member
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            <figure className="ed-home-photo">
-              <img
-                alt="The creator of The Journal"
-                className={heroFallback ? 'is-fallback' : undefined}
-                decoding="async"
-                fetchPriority="high"
-                height={1116}
-                loading="eager"
-                onError={() => {
-                  if (heroSrc === CUTOUT_SRC) {
-                    setHeroSrc(FALLBACK_SRC)
-                    setHeroFallback(true)
-                  }
-                }}
-                src={heroSrc}
-                width={477}
-              />
-            </figure>
-          </div>
-        </div>
-      </section>
-
       <section className="ed-section home-lead-band" aria-labelledby="featured-heading">
         <div className="ed-container ed-home-container">
           <div className="ed-section-heading">
@@ -232,6 +178,73 @@ function HomePage() {
         </section>
       )}
 
+      <section className="ed-section home-creator-band" aria-labelledby="about-heading">
+        <div className="ed-container ed-home-container">
+          <div className="home-creator-card">
+            <img
+              alt="The creator of The Journal"
+              className="home-creator-photo"
+              decoding="async"
+              height={1116}
+              loading="lazy"
+              onError={() => setHeroFallback(true)}
+              src={heroFallback ? FALLBACK_SRC : CUTOUT_SRC}
+              width={477}
+            />
+            <div className="home-creator-copy">
+              <span className="pr-eyebrow">The writer</span>
+              <h2 id="about-heading">About</h2>
+              {showWriter ? (
+                <>
+                  <p className="home-creator-name">{creatorName}</p>
+                  <p>{creatorBio}</p>
+                </>
+              ) : (
+                <p>
+                  Independent writing and good conversation, gathered in one
+                  place. Read freely, support the work with a membership, and
+                  join the community.
+                </p>
+              )}
+              <div className="home-creator-actions">
+                {showWriter && (
+                  <Link className="text-link" to="/about">
+                    About the writer <ArrowRight aria-hidden="true" size={15} />
+                  </Link>
+                )}
+                {user ? (
+                  <Link className="btn btn--secondary" to="/community">
+                    Open the community
+                  </Link>
+                ) : (
+                  <Link className="btn btn--primary" to="/membership">
+                    Become a member
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="ed-section home-newsletter-band" id="newsletter" aria-labelledby="newsletter-heading">
+        <div className="ed-container ed-home-container">
+          <div className="ed-newsletter">
+            <span className="pr-eyebrow">Newsletter</span>
+            <h2 id="newsletter-heading">One thoughtful letter in your inbox, once a week</h2>
+            <p>
+              Get new essays by email. We use your address only for publication
+              updates.
+            </p>
+            <NewsletterForm />
+            <p className="ed-hint">
+              Confirm by email to receive publication updates. You can
+              unsubscribe at any time.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {selectedWork.length > 0 && (
         <section className="ed-section" aria-labelledby="selected-work-heading">
           <div className="ed-container ed-home-container">
@@ -258,57 +271,6 @@ function HomePage() {
         </section>
       )}
 
-      <section className="ed-section home-newsletter-band" id="newsletter" aria-labelledby="newsletter-heading">
-        <div className="ed-container ed-home-container">
-          <div className="ed-newsletter">
-            <span className="pr-eyebrow">Newsletter</span>
-            <h2 id="newsletter-heading">One thoughtful letter in your inbox, once a week</h2>
-            <p>
-              Get new essays by email. We use your address only for publication
-              updates.
-            </p>
-            <NewsletterForm />
-            <p className="ed-hint">
-              Confirm by email to receive publication updates. You can
-              unsubscribe at any time.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {showWriter && (
-        <section className="ed-section home-creator-band" aria-labelledby="about-heading">
-          <div className="ed-container ed-home-container">
-            <div className="home-creator-card">
-              <img
-                alt={`Portrait of ${creatorName}`}
-                className="home-creator-photo"
-                decoding="async"
-                height={1116}
-                loading="lazy"
-                src={heroSrc === CUTOUT_SRC ? CUTOUT_SRC : FALLBACK_SRC}
-                width={477}
-              />
-              <div className="home-creator-copy">
-                <span className="pr-eyebrow">The writer</span>
-                <h2 id="about-heading">About</h2>
-                <p className="home-creator-name">{creatorName}</p>
-                <p>{creatorBio}</p>
-                <div className="home-creator-actions">
-                  <Link className="text-link" to="/about">
-                    About the writer <ArrowRight aria-hidden="true" size={15} />
-                  </Link>
-                  {!user && (
-                    <Link className="btn btn--primary" to="/membership">
-                      Become a member
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   )
 }
