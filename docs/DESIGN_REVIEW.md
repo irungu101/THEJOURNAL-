@@ -345,12 +345,37 @@ future list.
 | Creator portfolio (light) | Built now | Selected work items stored in `SiteSettings.selected_work` and shown on the homepage when present; editor screen still to add. |
 | Sponsored content management | Future | Add a simple "Sponsored" flag later; no workflow now. |
 
+### Final audit and browser crawl results (30 December 2026)
+
+- Layout audit (`e2e/tests/layout-audit.spec.ts`, Edge, seeded local server):
+  2,988 checks over 166 route visits, 9 widths, light and dark, logged-out, reader,
+  member and owner. **Total offenders: 136**, all `touch-inline` (inline prose links,
+  reported but not budgeted). Zero page overflow, zero beyond-viewport, zero clipped
+  text, zero header or fixed overlap, zero non-inline touch target. History: 34,978
+  baseline, then 1,104, then 176, now 136 (all `touch-inline`).
+- Browser crawl (`e2e/tests/crawl.spec.ts`, Edge): **2 passed in 7.9 min**; 279
+  screenshots in `e2e/screenshots/` (gitignored); zero 404 or 500 in the server log.
+  The journeys pass: mobile menu, empty login and contact validation, paid article
+  gate with no access in the API, ticket and pass buttons, Download menu and Escape,
+  pickup pass, `/verify/<code">`, short-code check-in, second scan "Already used",
+  pickup code lookup, and the Studio tab strip at 768 and 375.
+- Local E2E server: `config.e2e_settings` enables SQLite WAL mode and IMMEDIATE
+  transactions, so the default threaded `runserver` has no "database is locked" and
+  no refused connections under browser load. `scripts/e2e_local.*` and
+  `docs/PREVIEW.md` use this by default.
+- Tests: backend `849 tests, OK (skipped=3)`; `manage.py check` clean;
+  `makemigrations --check` no changes; frontend `84 files, 416 tests passed`;
+  production build OK; `StudioDashboardPage.test.tsx` passed 3 runs of 3.
+- Audits: `npm audit --omit=dev` 0. `pip-audit`: 11 advisories in 2 packages
+  (pillow 13.0.0 CVE-2026-137940 with no fix; pip 25.3 tooling, fix up to 26.2).
+  `bandit` (system Python 3.13, 1.9.4): 0 High, 0 Medium, 411 Low. `scan_secrets.py`:
+  clean; the two known test fixtures (`backend/apps/core/test_part12_scale.py`,
+  `backend/apps/core/test_part_g.py`) are in a documented allowlist.
+
 ### What remains deferred
 
-- Studio homepage editor (featured article, intro copy, categories, selected work).
-- Studio categories/tags organiser and tag merge.
-- Studio subscriber list with search, status filter and removal (export exists).
-- Collapsed article SEO panel with share image and site-level default SEO.
-- Studio event dashboard revenue/sold progress bars and resend-ticket action.
-- Playwright crawl, screenshots and browser journey re-run in a real Edge browser.
-- Optional Part 13 merge into `main` was not done.
+- Upgrade pillow (no fixed release yet) and the local pip tool to 26.2.
+- Real chat vendor QalaDesk stays stubbed in local runs (no external calls).
+- Paid articles, payment verification, webhook, Google auth, `/health` and RLS
+  lockdown were not changed.
+- The Studio Media page stays future work.
