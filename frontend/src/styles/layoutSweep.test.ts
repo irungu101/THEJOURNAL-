@@ -12,13 +12,21 @@ const accountTsx = read('pages/ReaderAccountPage.tsx')
 const layoutTsx = read('components/ui/Layout.tsx')
 
 describe('account layout sweep', () => {
-  it('uses a two-column shell with a 240px sidebar and 32px gap inside the shared container', () => {
-    expect(accountCss).toMatch(
-      /\.account-shell\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*240px minmax\(0,\s*1fr\)[^}]*gap:\s*32px/s,
+  const benchmarkCss = read('styles/benchmark.css')
+
+  it('uses the benchmark reading desk: horizontal tab row and a 12-column grid', () => {
+    expect(benchmarkCss).toMatch(
+      /\.account-tab-row\s*\{[^}]*display:\s*flex[^}]*overflow-x:\s*auto/s,
     )
+    expect(benchmarkCss).toMatch(
+      /\.account-desk-grid\s*\{[^}]*grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\)/s,
+    )
+    expect(benchmarkCss).toMatch(/\.account-desk-main\s*\{[^}]*grid-column:\s*span 8/s)
+    expect(benchmarkCss).toMatch(/\.account-desk-aside\s*\{[^}]*grid-column:\s*span 4/s)
     expect(accountTsx).toContain('<PageContainer className="account-shell">')
+    expect(accountTsx).toContain('className="account-tab-row"')
+    expect(accountTsx).not.toContain('className="account-sidebar"')
     expect(accountTsx).not.toMatch(/account-shell[^>]*style=/)
-    expect(accountCss).not.toMatch(/\.account-shell\s*\{[^}]*width:\s*\d+px/s)
   })
 
   it('lets the account content fill the remaining column without a white wrapper panel', () => {
@@ -30,41 +38,30 @@ describe('account layout sweep', () => {
     expect(accountCss).toMatch(/\.account-main\s*\{[^}]*min-width:\s*0/s)
   })
 
-  it('uses an auto-fit minmax card grid across the full width', () => {
-    const gridRules = [
-      ...accountCss.matchAll(
-        /\.account-home-cards\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(260px,\s*1fr\)\)/gs,
-      ),
-    ]
-    expect(gridRules.length).toBeGreaterThan(0)
-    expect(accountTsx).toContain('<CardGrid className="account-home-cards">')
-    expect(accountTsx).not.toMatch(/account-home-cards[^>]*style=/)
-    expect(appCss).toMatch(/accounts|account/)
+  it('renders the reading desk blocks with ruled sections and the membership card', () => {
+    expect(accountTsx).toContain('account-desk-grid')
+    expect(accountTsx).toContain('account-membership-card')
+    expect(accountTsx).toContain('Purchase and transaction history')
+    expect(accountTsx).not.toMatch(/account-desk-grid[^>]*style=/)
+    expect(read('styles/editorial.css')).toMatch(/\.pr-table--stack/)
   })
 
-  it('keeps the welcome heading readable at clamp(17px, 4.4vw, 28px)', () => {
+  it('keeps the welcome heading readable at mobile sizes', () => {
     expect(accountTsx).toContain('className="account-home-heading"')
-    expect(accountCss).toMatch(
-      /\.account-home-heading\s*\{[^}]*white-space:\s*nowrap/s,
-    )
-    expect(accountCss).toMatch(
-      /\.account-home-hero-copy h1\s*\{[^}]*font-size:\s*clamp\(17px,\s*4\.4vw,\s*28px\)/s,
+    expect(benchmarkCss).toMatch(
+      /@media \(max-width: 899px\)\s*\{[\s\S]*?\.account-desk-header h1\s*\{[^}]*font-size:\s*var\(--text-display-lg-mobile\)/s,
     )
   })
 
-  it('turns the sidebar into a bottom tab bar below 900px', () => {
+  it('keeps the bottom tab bar on phones and hides the desktop tab row below 900px', () => {
     expect(accountCss).toMatch(
       /@media \(max-width: 899px\)\s*\{[\s\S]*?\.account-bottom-bar\s*\{[^}]*display:\s*grid/s,
     )
     expect(accountCss).toMatch(
       /@media \(max-width: 899px\)\s*\{[\s\S]*?\.account-bottom-bar\s*\{[^}]*grid-template-columns:\s*repeat\(5,/s,
     )
-    const mobileBlock = accountCss
-      .slice(accountCss.indexOf('@media (max-width: 899px)'))
-      .split('@media (max-width: 639px)')[0]
-    expect(mobileBlock).not.toMatch(/\.account-sidebar\s*\{[^}]*display:\s*flex/s)
-    expect(accountCss).toMatch(
-      /@media \(max-width: 899px\)\s*\{[\s\S]*?\.account-sidebar\s*\{[^}]*display:\s*none/s,
+    expect(benchmarkCss).toMatch(
+      /@media \(max-width: 899px\)\s*\{[\s\S]*?\.account-tab-row\s*\{[^}]*display:\s*none/s,
     )
   })
 

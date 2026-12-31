@@ -278,7 +278,7 @@ describe('AuthProvider authentication lifecycle', () => {
 
     renderAuthJourney()
     await waitForResolved()
-    expect(screen.getByRole('link', { name: /log in/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete login' }))
     fireEvent.click(
@@ -290,7 +290,7 @@ describe('AuthProvider authentication lifecycle', () => {
     expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /log out/i }))
-    expect(await screen.findByRole('link', { name: /log in/i })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /sign in/i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete login' }))
     await waitFor(() =>
@@ -475,7 +475,7 @@ describe('AuthProvider authentication lifecycle', () => {
     await waitFor(() =>
       expect(screen.getByTestId('user')).toHaveTextContent('anonymous'),
     )
-    expect(screen.getByRole('link', { name: /log in/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
   })
 
@@ -499,6 +499,6 @@ describe('AuthProvider authentication lifecycle', () => {
       expect(screen.getByTestId('user')).toHaveTextContent('anonymous'),
     )
     expect(getCurrentUser).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('link', { name: /log in/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument()
   })
 })

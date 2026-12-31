@@ -1,0 +1,618 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>THE JOURNAL — Independent Cultural Publication</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-plum': '#402044',
+        'rich-purple': '#62408F',
+        'soft-lavender': '#EDDCFF',
+        'warm-ivory': '#FAF7F2',
+        'creamy-white': '#FFFDF9',
+        'subtle-blush': '#F4ECEF',
+        'light-primary': '#402044',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F3E5F5',
+        'light-on-primary-container': '#2D0F32',
+        'light-secondary': '#62408F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EDDCFF',
+        'light-on-secondary-container': '#290055',
+        'light-tertiary': '#55642F',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D8EAA8',
+        'light-on-tertiary-container': '#151F00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1E1B1D',
+        'light-surface': '#FAF7F2',
+        'light-surface-dim': '#E8E0DC',
+        'light-surface-bright': '#FFFDF9',
+        'light-surface-container-lowest': '#FFFDF9',
+        'light-surface-container-low': '#F5F0EB',
+        'light-surface-container': '#EFE8E4',
+        'light-surface-container-high': '#E8E0DC',
+        'light-surface-container-highest': '#DFD6D2',
+        'light-on-surface': '#1E1B1D',
+        'light-surface-variant': '#ECDFE8',
+        'light-on-surface-variant': '#4D444C',
+        'light-outline': '#7E747C',
+        'light-outline-variant': '#D4C9CE',
+        'light-inverse-surface': '#2D252C',
+        'light-inverse-on-surface': '#FAF7F2',
+        'light-inverse-primary': '#E5B8E6',
+        'dark-primary': '#E5B8E6',
+        'dark-on-primary': '#402044',
+        'dark-primary-container': '#5D3A60',
+        'dark-on-primary-container': '#FFEBFB',
+        'dark-secondary': '#D8B9FF',
+        'dark-on-secondary': '#401C6B',
+        'dark-secondary-container': '#573584',
+        'dark-on-secondary-container': '#EDDCFF',
+        'dark-tertiary': '#BCCE8E',
+        'dark-on-tertiary': '#283505',
+        'dark-tertiary-container': '#3E4C1A',
+        'dark-on-tertiary-container': '#D8EAA8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#161215',
+        'dark-on-background': '#EFE8EC',
+        'dark-surface': '#161215',
+        'dark-surface-dim': '#120E11',
+        'dark-surface-bright': '#383037',
+        'dark-surface-container-lowest': '#100D10',
+        'dark-surface-container-low': '#1E191D',
+        'dark-surface-container': '#241F23',
+        'dark-surface-container-high': '#2E282D',
+        'dark-surface-container-highest': '#393238',
+        'dark-on-surface': '#EFE8EC',
+        'dark-surface-variant': '#4D444C',
+        'dark-on-surface-variant': '#D0C3CC',
+        'dark-outline': '#998D96',
+        'dark-outline-variant': '#4D444C',
+        'dark-inverse-surface': '#FAF7F2',
+        'dark-inverse-on-surface': '#1E1B1D',
+        'dark-inverse-primary': '#402044',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '72px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'article-body': ['21px', { lineHeight: '34px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-secondary-container">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Edition Bar -->
+    <div class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-2 flex items-center justify-between gap-gutter-md">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Issue 14 · December 2026 · Lagos &amp; London</span>
+        <div class="flex items-center gap-gutter-md">
+          <button id="theme-toggle" type="button" aria-label="Toggle dark mode" class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contrast</span>
+            <span id="theme-label" data-design-text-token="label-sm">Dark edition</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editorial Masthead & Navigation -->
+    <header class="sticky top-0 z-30 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <a href="#top" class="flex items-baseline gap-gutter-sm group">
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md tracking-tight text-light-primary dark:text-dark-primary">THE JOURNAL</span>
+        </a>
+
+        <nav aria-label="Primary rubrics" class="hidden lg:flex items-center gap-gutter-xl">
+          <a href="#politics" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Politics</a>
+          <a href="#culture" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Culture</a>
+          <a href="#society" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Society</a>
+          <a href="#identity" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Identity</a>
+          <a href="#criticism" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Criticism</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md">
+          <a href="#reader-portal" data-design-text-token="label-lg" class="hidden sm:inline-flex font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">Sign in</a>
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 px-gutter-md sm:px-gutter-lg py-2.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change hover:bg-light-secondary dark:hover:bg-dark-secondary">
+            <span data-design-text-token="label-lg">Join THE JOURNAL</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+
+      <!-- Hero Section: Portrait + Editorial Voice -->
+      <section class="border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm lg:py-section-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Cover Essay · Culture &amp; Memory</span>
+              <!-- COMPONENT: badge-status -->
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm uppercase">
+                <span data-design-text-token="label-sm">Free to read</span>
+              </span>
+            </div>
+
+            <!-- COMPONENT: typography-display -->
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-xl" class="font-headline text-display-xl-mobile md:text-display-xl text-light-on-surface dark:text-dark-on-surface text-balance">Notes from a continent writing its own century</h1>
+
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
+              THE JOURNAL is an independent home for slow essays, sharp cultural criticism, and intimate conversations—edited with care for readers who refuse to skim.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-sm">
+              <!-- COMPONENT: button-primary -->
+              <a href="#featured-story" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-secondary dark:hover:bg-dark-secondary">
+                <span data-design-text-token="label-lg">Read the cover essay</span>
+              </a>
+              <!-- COMPONENT: button-secondary -->
+              <a href="#membership" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-sm border border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary bg-transparent font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+                <span data-design-text-token="label-lg">Become a member</span>
+              </a>
+            </div>
+
+            <div class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">By <strong class="text-light-on-surface dark:text-dark-on-surface">Chidinma Adeyemi</strong> · Photographed in Surulere, Lagos</span>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <figure class="flex flex-col gap-gutter-sm">
+              <div class="overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrC3fa50FourRAs_QfpbVHBr8R9WTJm5-RmYY5oEXsGzhc2Pihe3WOIoql0sxJd0PTy-u1T7mNJeyclD9zI9DVttIa0DQ-LrFbXylihlRr0CQx8EAhlvut4duSGuRDCZjwOl-6VkQGyQ6ZeiOlOjcOZd_Z_L_G0iT96hqxu8NgQvRF7985siba1BkAw0lsDel3CEzqaZYvZn6w7DgFaNj91_gY4JTH7LdVty68rwZjQKEWd3r3HEIUjY4nvkH4n6CQ" alt="Portrait of writer Chidinma Adeyemi seated by a sunlit window in Lagos" class="w-full aspect-[3/4] object-cover transition-transform duration-surface-enter hover:scale-[1.01]">
+              </div>
+              <figcaption data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Novelist and essayist Chidinma Adeyemi at her desk, November 2026.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Featured Story: Asymmetrical Spread -->
+      <section id="featured-story" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm lg:py-section-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-7">
+            <div class="overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMUn8H0-eUo2x5xUJZiURU0I4hYfhn1M6NcwWmV13_n1UE8Z4LOoRq-PG6GmgVrm6m4-hfwIA2uNk1wc6W-an8LAf_gI8j8OsUZgFimS7vgc1q0u4ywiNP7OoXT1kXJyYCn9zxdLh4eXmdJlUMBQHqxasx992b3rP1TAHd-2mlF-doGuOOuZGbCxqEM42i-_9xyGcjlLlm3DpvrYH6dXDsW7oehaAjSiatMrKKzr2E9eXQDsWeObLyEvKXYQur4lC2jV1UYw" alt="Warm terracotta and concrete modernist civic building in late afternoon light" class="w-full aspect-[16/9] object-cover">
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Featured Dispatch · Politics</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">12 MIN READ</span>
+            </div>
+
+            <h2 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+              Cities that remember before they build
+            </h2>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Across West Africa, a quiet movement of archivists and civic architects is insisting that municipal memory belongs at the centre of urban renewal—not on the margins of glass towers.
+            </p>
+
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Amaechi Okafor · Dec 28, 2026</span>
+              <a href="#read" data-design-text-token="label-lg" class="inline-flex items-center gap-1 font-label text-label-lg text-light-primary dark:text-dark-primary hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">
+                <span>Read essay</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editorial Selection: Varied Rhythm (Not identical cards) -->
+      <section class="border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm lg:py-section-lg">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md pb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant mb-gutter-xl">
+            <div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Curated by the Editors</span>
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">Recent Essays &amp; Dispatches</h2>
+            </div>
+            <a href="#archive" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary dark:text-dark-primary hover:underline">View full archive</a>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl">
+            <!-- Left Lead Story with Photo -->
+            <article class="lg:col-span-6 flex flex-col gap-gutter-md border-b lg:border-b-0 lg:border-r border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg lg:pb-0 lg:pr-gutter-xl">
+              <div class="overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCbsGpa1ZKAOD0oRLA6PucAURx-mQzF-UrbFC-NU7Lu-qbEQAW-8PCCopGi3RmXBqQsctik3bFkbDCp2tXNf5eSzOEFzBJQWkzTXXcOf5YWwkT2f_0wmSEzrgPaWA9nWQlyn6qsP72cmj5HDDANdW3TVp8G3T-lSO4VC1yjkksnjtIta_Uclfa2TSZX_PeDaL8J2Y5JSikU4N8WCfvJ9Gn8qn4_l_eFYeqUiPwQ8J7OapNtwP655w5v3oYLEEvW0g" alt="Independent filmmaker reviewing celluloid strips at a wooden editing table" class="w-full aspect-[4/3] object-cover">
+              </div>
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Criticism</span>
+                <!-- COMPONENT: badge-status -->
+                <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm uppercase">
+                  <span data-design-text-token="label-sm">Members</span>
+                </span>
+              </div>
+              <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                <a href="#read" class="hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">On silence in contemporary African cinema</a>
+              </h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                Why a new generation of directors from Dakar to Nairobi is trading heavy exposition for ambient sound, unhurried framing, and patient intimacy.
+              </p>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Zainab Mensah · 8 min read</span>
+            </article>
+
+            <!-- Right Column: Stacked Text-Led & Thumbnail Essays -->
+            <div class="lg:col-span-6 flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+              <article class="pb-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Society · Preview</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">7 MIN READ</span>
+                </div>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                  <a href="#read" class="hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">The quiet economics of Sunday kinship</a>
+                </h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Inside the informal mutual-aid tables and family WhatsApp ledgers that hold urban neighbourhoods together when formal credit fails.
+                </p>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tunde Bakare · Dec 24, 2026</span>
+              </article>
+
+              <article class="py-gutter-lg grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-center">
+                <div class="sm:col-span-4 overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCX1Pbt_G42bTDd0QxY744h8Cyro6eY2JNGEBHkXpSf33UjinD5iBAevo6jjaRUxfg_HLdjGDrXrr2MkDC8WAGOOL0MjlzryaqRNx1O1xid7hEZ2yZSvBAd4fM_3noRLCeIWE5F8U-Ob6NT-7yw_uYqChn-FeBF6wW9_MzwmN67aJiB4drvrO5levoCSM8qv-Uut4hUsAv9cX3LWsVLS6hkOt1Jqbfv-eE7WwkOS1NTskOcuWlMTYxld-lExw" alt="Artisan working with natural dyed woven cotton fabric" class="w-full aspect-[4/3] object-cover">
+                </div>
+                <div class="sm:col-span-8 flex flex-col gap-1.5">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Identity · Free</span>
+                  <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                    <a href="#read" class="hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Indigo, archive, and the politics of touch</a>
+                  </h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    A studio visit with weavers reclaiming pre-colonial dye vocabularies for contemporary everyday dress.
+                  </p>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nadia Diallo · 6 min read</span>
+                </div>
+              </article>
+
+              <article class="pt-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Culture · Free</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">9 MIN READ</span>
+                </div>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                  <a href="#read" class="hover:text-light-secondary dark:hover:text-dark-secondary transition-colors duration-state-change">Letters from the night ferry at Tema</a>
+                </h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  A personal travelogue on coastal trade, late-night radio broadcasts, and the languages spoken between ports.
+                </p>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Kwesi Boateng · Dec 19, 2026</span>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rubrics: Politics, Culture, Society, Identity, Criticism -->
+      <section id="politics" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm lg:py-section-lg">
+          <div class="mb-gutter-xl">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Five Editorial Desks</span>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">Explore by Rubric</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-gutter-lg items-stretch">
+            <!-- Politics -->
+            <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Politics</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface text-balance">Who owns the coastal commons?</h3>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">14 essays</span>
+            </div>
+
+            <!-- Culture -->
+            <div id="culture" class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Culture</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface text-balance">Highlife vinyl &amp; living memory</h3>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">22 essays</span>
+            </div>
+
+            <!-- Society -->
+            <div id="society" class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Society</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface text-balance">The architecture of care</h3>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">19 essays</span>
+            </div>
+
+            <!-- Identity -->
+            <div id="identity" class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Identity</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Accents of return</h3>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">16 essays</span>
+            </div>
+
+            <!-- Criticism -->
+            <div id="criticism" class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Criticism</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Reading against the algorithmic grain</h3>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">11 essays</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Membership Invitation + Creator Introduction -->
+      <section id="membership" class="border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm lg:py-section-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
+          <!-- Membership Box -->
+          <div class="lg:col-span-7 bg-deep-plum text-light-on-primary p-gutter-xl rounded-sm flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-md">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-soft-lavender">Reader Membership</span>
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-primary text-balance">
+                Independent journalism sustained by readers, never clickbait.
+              </h2>
+              <p data-design-text-token="body-lg" class="font-body text-body-lg text-soft-lavender max-w-prose text-pretty">
+                Join our community for full access to every long-form essay, weekly Sunday letters, member-only salons, and direct conversations with writers.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-md border-t border-rich-purple">
+              <button type="button" class="px-gutter-lg py-3 rounded-sm bg-warm-ivory text-deep-plum font-label text-label-lg hover:bg-soft-lavender transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">Start membership · $9/mo</span>
+              </button>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-soft-lavender">Cancel anytime · Or unlock single essays</span>
+            </div>
+          </div>
+
+          <!-- Creator Introduction -->
+          <div class="lg:col-span-5 bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl rounded-sm flex flex-col justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvc-8mkq4gUE_B_qGhxILmBSWEceaz8cXe1c3nNm5KYnsVvUUVuHRPYoF8S4UFiURaSuk1FlS3KfVp5ITps8dSB_dlJHRzhCcLytXgTUVe7MRXrQcxyk95bblB4ug4aJcYF-vONEzH9Nmpw56zABqFN47t0-fW99XBUq9I0gApRDnjjGyncERSj9vzIeiF314wls9NGGr6QryE3CL3XxOoedzR-Bn-_kNvmqIVIgeOvI69TN3Cp6C6ThUME_prSgDH" alt="Portrait of Kofi Mensah-Bonsu, Founding Editor of THE JOURNAL" class="w-16 h-16 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant">
+              <div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">From the Editor&#39;s Desk</span>
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Kofi Mensah-Bonsu</h3>
+              </div>
+            </div>
+            <blockquote data-design-text-token="article-body" class="font-headline italic text-headline-sm text-light-on-surface dark:text-dark-on-surface text-pretty">
+              “We started THE JOURNAL because we missed reading things that felt written by a real person with a pulse, a library, and skin in the conversation.”
+            </blockquote>
+            <a href="#editor-letter" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary dark:text-dark-primary hover:underline">Read our founding manifesto</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sunday Dispatch Newsletter -->
+      <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">The Sunday Letter</span>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+              One thoughtful letter in your inbox each Sunday morning.
+            </h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Curated reading notes, behind-the-scenes reporting dispatches, and upcoming salon invitations.
+            </p>
+          </div>
+          <div class="lg:col-span-6">
+            <form class="flex flex-col sm:flex-row gap-gutter-md items-stretch sm:items-end" onsubmit="return false;">
+              <!-- COMPONENT: input-field-icon -->
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex-1 flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Email address</span>
+                <div class="relative flex items-center">
+                  <span aria-hidden="true" class="material-symbols-outlined absolute left-3 text-light-on-surface-variant dark:text-dark-on-surface-variant text-title-md">mail</span>
+                  <input type="email" placeholder="reader@thejournal.org" inputmode="email" class="w-full pl-10 pr-gutter-md py-3 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary">
+                </div>
+              </label>
+              <button type="submit" class="px-gutter-lg py-3 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg whitespace-nowrap hover:bg-light-secondary dark:hover:bg-dark-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">Subscribe free</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Editorial Footer -->
+    <footer class="bg-light-surface-container dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant pb-24">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-section-sm grid grid-cols-1 md:grid-cols-12 gap-gutter-xl">
+        <div class="md:col-span-5 flex flex-col gap-gutter-md">
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary dark:text-dark-primary">THE JOURNAL</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-sm">
+            A contemporary cultural publication and reading community. Edited in Lagos, Accra, and London.
+          </p>
+        </div>
+
+        <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface dark:text-dark-on-surface">Publication</span>
+            <a href="#politics" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Politics</a>
+            <a href="#culture" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Culture</a>
+            <a href="#society" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Society</a>
+            <a href="#criticism" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Criticism</a>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface dark:text-dark-on-surface">Community</span>
+            <a href="#salons" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Sunday Salons</a>
+            <a href="#library" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Reader Library</a>
+            <a href="#studio" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Creator Studio</a>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface dark:text-dark-on-surface">Masthead</span>
+            <a href="#about" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Editorial Team</a>
+            <a href="#submissions" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Pitch an Essay</a>
+            <a href="#contact" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- QalaDesk Floating Launcher & Assistant Drawer -->
+  <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-gutter-md">
+    <div id="qaladesk-window" hidden class="w-[360px] max-w-[calc(100vw-3rem)] bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-primary dark:border-dark-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <!-- QalaDesk Header -->
+      <div class="bg-deep-plum text-light-on-primary px-gutter-md py-3 flex items-center justify-between">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-soft-lavender" aria-hidden="true">auto_awesome</span>
+          <div>
+            <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-primary leading-tight">QalaDesk</p>
+            <p data-design-text-token="label-sm" class="font-label text-label-sm text-soft-lavender">Editorial Guide</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="qaladesk-minimize" type="button" aria-label="Minimize QalaDesk" class="p-1.5 rounded-sm text-soft-lavender hover:bg-rich-purple">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+          </button>
+          <button id="qaladesk-close" type="button" aria-label="Close QalaDesk" class="p-1.5 rounded-sm text-soft-lavender hover:bg-rich-purple">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- QalaDesk Conversation -->
+      <div class="p-gutter-md flex flex-col gap-gutter-md max-h-[300px] overflow-y-auto bg-light-surface dark:bg-dark-surface">
+        <div class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3 rounded-sm">
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            Good morning. I’m QalaDesk, your guide to THE JOURNAL’s archive. Ask me for an essay by mood, topic, or writer—or how membership works.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button type="button" class="px-3 py-1.5 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+            Recommend a weekend essay
+          </button>
+          <button type="button" class="px-3 py-1.5 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+            What’s in Issue 14?
+          </button>
+        </div>
+      </div>
+
+      <!-- QalaDesk Input -->
+      <form class="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex items-center gap-gutter-sm" onsubmit="return false;">
+        <input type="text" placeholder="Ask QalaDesk anything..." class="flex-1 px-3 py-2 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0">
+        <button type="submit" aria-label="Send message" class="p-2 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-secondary dark:hover:bg-dark-secondary">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Launcher Button -->
+    <button id="qaladesk-launcher" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 px-gutter-md py-3 rounded-full bg-deep-plum text-light-on-primary font-label text-label-lg shadow-md hover:bg-rich-purple transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-title-md text-soft-lavender" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg">QalaDesk</span>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeLabel = document.getElementById('theme-label');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          html.classList.toggle('dark');
+          themeLabel.textContent = html.classList.contains('dark') ? 'Light edition' : 'Dark edition';
+        });
+      }
+
+      var launcher = document.getElementById('qaladesk-launcher');
+      var win = document.getElementById('qaladesk-window');
+      var minBtn = document.getElementById('qaladesk-minimize');
+      var closeBtn = document.getElementById('qaladesk-close');
+      if (launcher && win) {
+        launcher.addEventListener('click', function () {
+          win.hidden = !win.hidden;
+        });
+        if (minBtn) minBtn.addEventListener('click', function () { win.hidden = true; });
+        if (closeBtn) closeBtn.addEventListener('click', function () { win.hidden = true; });
+      }
+    })();
+  </script>
+
+
+</body></html>

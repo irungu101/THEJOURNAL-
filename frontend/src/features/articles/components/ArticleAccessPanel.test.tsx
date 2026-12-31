@@ -98,7 +98,7 @@ describe('ArticleAccessPanel', () => {
   it('shows two equal option cards with prices, details and one terms line below', async () => {
     renderAccessPanel('METERED_PREVIEW', reader, { price: '1250000.00' })
 
-    expect(screen.getByRole('heading', { name: 'Continue reading' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Finish this essay with a membership' })).toBeInTheDocument()
     expect(screen.getByText('This story')).toBeInTheDocument()
     expect(await screen.findByText('All stories')).toBeInTheDocument()
     expect(screen.getByText('KES 1,250,000')).toBeInTheDocument()

@@ -1,0 +1,315 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community &amp; Salons — THE JOURNAL</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-plum': '#402044',
+        'rich-purple': '#62408F',
+        'soft-lavender': '#EDDCFF',
+        'warm-ivory': '#FAF7F2',
+        'creamy-white': '#FFFDF9',
+        'subtle-blush': '#F4ECEF',
+        'light-primary': '#402044',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F3E5F5',
+        'light-on-primary-container': '#2D0F32',
+        'light-secondary': '#62408F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EDDCFF',
+        'light-on-secondary-container': '#290055',
+        'light-tertiary': '#55642F',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D8EAA8',
+        'light-on-tertiary-container': '#151F00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1E1B1D',
+        'light-surface': '#FAF7F2',
+        'light-surface-dim': '#E8E0DC',
+        'light-surface-bright': '#FFFDF9',
+        'light-surface-container-lowest': '#FFFDF9',
+        'light-surface-container-low': '#F5F0EB',
+        'light-surface-container': '#EFE8E4',
+        'light-surface-container-high': '#E8E0DC',
+        'light-surface-container-highest': '#DFD6D2',
+        'light-on-surface': '#1E1B1D',
+        'light-surface-variant': '#ECDFE8',
+        'light-on-surface-variant': '#4D444C',
+        'light-outline': '#7E747C',
+        'light-outline-variant': '#D4C9CE',
+        'light-inverse-surface': '#2D252C',
+        'light-inverse-on-surface': '#FAF7F2',
+        'light-inverse-primary': '#E5B8E6',
+        'dark-primary': '#E5B8E6',
+        'dark-on-primary': '#402044',
+        'dark-primary-container': '#5D3A60',
+        'dark-on-primary-container': '#FFEBFB',
+        'dark-secondary': '#D8B9FF',
+        'dark-on-secondary': '#401C6B',
+        'dark-secondary-container': '#573584',
+        'dark-on-secondary-container': '#EDDCFF',
+        'dark-tertiary': '#BCCE8E',
+        'dark-on-tertiary': '#283505',
+        'dark-tertiary-container': '#3E4C1A',
+        'dark-on-tertiary-container': '#D8EAA8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#161215',
+        'dark-on-background': '#EFE8EC',
+        'dark-surface': '#161215',
+        'dark-surface-dim': '#120E11',
+        'dark-surface-bright': '#383037',
+        'dark-surface-container-lowest': '#100D10',
+        'dark-surface-container-low': '#1E191D',
+        'dark-surface-container': '#241F23',
+        'dark-surface-container-high': '#2E282D',
+        'dark-surface-container-highest': '#393238',
+        'dark-on-surface': '#EFE8EC',
+        'dark-surface-variant': '#4D444C',
+        'dark-on-surface-variant': '#D0C3CC',
+        'dark-outline': '#998D96',
+        'dark-outline-variant': '#4D444C',
+        'dark-inverse-surface': '#FAF7F2',
+        'dark-inverse-on-surface': '#1E1B1D',
+        'dark-inverse-primary': '#402044',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '72px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'article-body': ['21px', { lineHeight: '34px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Community Header -->
+    <header class="sticky top-0 z-30 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <a href="#home" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary dark:text-dark-primary">THE JOURNAL</a>
+
+        <nav aria-label="Community navigation" class="hidden lg:flex items-center gap-gutter-xl">
+          <a href="#dashboard" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Reader Desk</a>
+          <a href="#library" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Saved Library</a>
+          <a href="#community" data-design-text-token="label-lg" class="font-label text-label-lg text-light-secondary dark:text-dark-secondary border-b-2 border-light-secondary dark:border-dark-secondary pb-1">Community</a>
+          <a href="#events" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Salons &amp; Print</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md">
+          <button id="theme-toggle-comm" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contrast</span>
+          </button>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCDVE3e8u5rFNw2jjhPksKr3nJ4hqgDjj9pgFUs478VoGgQ2e8jYxCoPzNlhe3Xr9cr23MagqSF4-cN7B82rIvCcJlRCaAGk_r-rRUNTa7muO93p2UpzimPCuE_mg5aW8f0Yn9cO9oZ8UhH4CPLAiZdDPFFmtLdevT_b4mfrBGGj_VLLispvtQ6kB4fLcXlqEW6KUkjwrsJ5HZ-WSEEHUQWKx0X9Sci0kMDnYjyMqWu9GaOefgxGzSFXUW6xMo" alt="Amara Nwosu" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant">
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1320px] w-full mx-auto px-gutter-lg py-section-sm grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl">
+
+      <!-- Left: Discussion Rooms & Member Directory -->
+      <aside class="lg:col-span-3 flex flex-col gap-gutter-lg border-b lg:border-b-0 lg:border-r border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg lg:pb-0 lg:pr-gutter-lg">
+        <div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Reading Rooms</span>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-1">Salons</h1>
+        </div>
+
+        <nav class="flex flex-col gap-2">
+          <button type="button" class="w-full text-left px-3 py-2.5 rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg flex items-center justify-between">
+            <span data-design-text-token="label-lg">Issue 14 · Tema Ferry</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">18</span>
+          </button>
+          <button type="button" class="w-full text-left px-3 py-2.5 rounded-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg">
+            <span data-design-text-token="label-lg">Urban Memory &amp; Cities</span>
+          </button>
+          <button type="button" class="w-full text-left px-3 py-2.5 rounded-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg">
+            <span data-design-text-token="label-lg">Cinema &amp; Criticism</span>
+          </button>
+        </nav>
+
+        <div class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Active Editors</span>
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAU58HmjD2lrn2vbApi5ldnfFvTWafpbClNf7I8HSRuMYt9Gt6CE62Jv-dc5kn_9dymJbutZw_Is2SsVJLbIDA3QGgruCT-zAY6l-SZnMKrziApTnaiyP-jhxu_TrALQEoRJPAhLZNFHexdFjAkF1dB4VZrVS9T9rIQWAOkArq1dvatm4LU4SKWbMLE4aP8Z91CPDcZcdDxGzUviqapitK-FO-Hl-K3btFiAtUH--642siWGJ8nVrv-UtfoLVgg" alt="Tunde Bakare" class="w-8 h-8 rounded-full object-cover">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Tunde Bakare</span>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvc-8mkq4gUE_B_qGhxILmBSWEceaz8cXe1c3nNm5KYnsVvUUVuHRPYoF8S4UFiURaSuk1FlS3KfVp5ITps8dSB_dlJHRzhCcLytXgTUVe7MRXrQcxyk95bblB4ug4aJcYF-vONEzH9Nmpw56zABqFN47t0-fW99XBUq9I0gApRDnjjGyncERSj9vzIeiF314wls9NGGr6QryE3CL3XxOoedzR-Bn-_kNvmqIVIgeOvI69TN3Cp6C6ThUME_prSgDH" alt="Kofi Mensah-Bonsu" class="w-8 h-8 rounded-full object-cover">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Kofi Mensah-Bonsu</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Thoughtful Discussion Feed -->
+      <section class="lg:col-span-5 flex flex-col gap-gutter-lg">
+        <div class="border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-md">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Ongoing Conversation</span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">Notes on “Letters from the night ferry at Tema”</h2>
+        </div>
+
+        <!-- Thread Entry 1 -->
+        <article class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAU58HmjD2lrn2vbApi5ldnfFvTWafpbClNf7I8HSRuMYt9Gt6CE62Jv-dc5kn_9dymJbutZw_Is2SsVJLbIDA3QGgruCT-zAY6l-SZnMKrziApTnaiyP-jhxu_TrALQEoRJPAhLZNFHexdFjAkF1dB4VZrVS9T9rIQWAOkArq1dvatm4LU4SKWbMLE4aP8Z91CPDcZcdDxGzUviqapitK-FO-Hl-K3btFiAtUH--642siWGJ8nVrv-UtfoLVgg" alt="Tunde Bakare" class="w-10 h-10 rounded-full object-cover">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Tunde Bakare</p>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary">Contributing Critic · 2h ago</p>
+              </div>
+            </div>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-pretty">
+            The detail about AM radio signals overlapping between Lomé and Takoradi stayed with me—coastal borders have always been more acoustic than cartographic.
+          </p>
+          <div class="flex items-center gap-gutter-md pt-gutter-xs">
+            <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">favorite_border</span>
+              <span data-design-text-token="label-md" class="tabular-nums">24</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat_bubble_outline</span>
+              <span data-design-text-token="label-md">Reply</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Thread Entry 2 -->
+        <article class="bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCDVE3e8u5rFNw2jjhPksKr3nJ4hqgDjj9pgFUs478VoGgQ2e8jYxCoPzNlhe3Xr9cr23MagqSF4-cN7B82rIvCcJlRCaAGk_r-rRUNTa7muO93p2UpzimPCuE_mg5aW8f0Yn9cO9oZ8UhH4CPLAiZdDPFFmtLdevT_b4mfrBGGj_VLLispvtQ6kB4fLcXlqEW6KUkjwrsJ5HZ-WSEEHUQWKx0X9Sci0kMDnYjyMqWu9GaOefgxGzSFXUW6xMo" alt="Amara Nwosu" class="w-10 h-10 rounded-full object-cover">
+            <div>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Amara Nwosu</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Patron Member · 45m ago</p>
+            </div>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-pretty">
+            Agreed. My grandfather used to tune into highlife broadcasts from Accra while driving between Lagos and Badagry—radio felt like an open highway.
+          </p>
+        </article>
+      </section>
+
+      <!-- Right: Direct Messaging Panel -->
+      <section class="lg:col-span-4 bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-sm flex flex-col justify-between min-h-[480px]">
+        <header class="p-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvc-8mkq4gUE_B_qGhxILmBSWEceaz8cXe1c3nNm5KYnsVvUUVuHRPYoF8S4UFiURaSuk1FlS3KfVp5ITps8dSB_dlJHRzhCcLytXgTUVe7MRXrQcxyk95bblB4ug4aJcYF-vONEzH9Nmpw56zABqFN47t0-fW99XBUq9I0gApRDnjjGyncERSj9vzIeiF314wls9NGGr6QryE3CL3XxOoedzR-Bn-_kNvmqIVIgeOvI69TN3Cp6C6ThUME_prSgDH" alt="Kofi Mensah-Bonsu" class="w-9 h-9 rounded-full object-cover">
+            <div>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Kofi Mensah-Bonsu</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary">Direct Message · Editor</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="p-gutter-md flex-1 flex flex-col gap-gutter-md">
+          <div class="self-start max-w-[85%] bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              Thank you for joining Sunday&#39;s salon, Amara. Would you like to share your reading notes on coastal radio during the open floor?
+            </p>
+          </div>
+          <div class="self-end max-w-[85%] bg-deep-plum text-light-on-primary p-3 rounded-sm">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary">
+              I&#39;d love to—I&#39;ll bring a short excerpt from my grandfather&#39;s cassette archive.
+            </p>
+          </div>
+        </div>
+
+        <form class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm" onsubmit="return false;">
+          <input type="text" placeholder="Write a thoughtful reply..." class="flex-1 px-3 py-2 rounded-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm">
+          <button type="submit" class="px-gutter-md py-2 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+            <span data-design-text-token="label-md">Send</span>
+          </button>
+        </form>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle-comm');
+      if (btn) btn.addEventListener('click', function () { document.documentElement.classList.toggle('dark'); });
+    })();
+  </script>
+
+
+</body></html>

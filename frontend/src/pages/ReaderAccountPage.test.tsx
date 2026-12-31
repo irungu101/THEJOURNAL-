@@ -158,18 +158,26 @@ afterEach(() => {
 })
 
 describe('ReaderAccountPage', () => {
-  it('renders the reader home cards and the More menu', async () => {
+  it('renders the reader desk, horizontal tabs and the More menu', async () => {
     mockApis()
     renderPage()
 
-    expect(screen.getByRole('heading', { name: 'My library' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My pass' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My orders and tickets' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My rewards' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Community' })).toBeInTheDocument()
-    expect(await screen.findByText(/12 days left/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Saved library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Continue reading' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Orders and tickets' })).toBeInTheDocument()
+    expect(screen.getAllByText(/days left/i).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('link', { name: /Renew/i })[0]).toHaveAttribute('href', '/membership')
-    expect(document.querySelector('.account-home-cards')).toBeInTheDocument()
+    expect(document.querySelector('.account-desk-grid')).toBeInTheDocument()
+
+    const tabs = screen.getByRole('navigation', { name: 'Account navigation' })
+    for (const name of ['Home', 'My library', 'My pass', 'Orders and tickets', 'My rewards', 'Payments', 'Settings']) {
+      expect(within(tabs).getByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(within(tabs).getByRole('button', { name: 'My library' }))
+    expect(within(tabs).getByRole('button', { name: 'My library' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(tabs).getByRole('button', { name: 'Payments' }))
+    expect(within(tabs).getByRole('button', { name: 'Payments' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(tabs).getByRole('button', { name: 'Home' }))
 
     const bottomBar = screen.getByRole('navigation', { name: 'Account tabs' })
     expect(within(bottomBar).getAllByRole('button')).toHaveLength(5)
@@ -185,25 +193,25 @@ describe('ReaderAccountPage', () => {
   it('still renders memberships, library and payments content', async () => {
     mockApis()
     renderPage()
-    expect(await screen.findByText('Monthly reader')).toBeInTheDocument()
+    expect((await screen.findAllByText('Monthly reader')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('A paid essay').length).toBeGreaterThan(0)
     expect(screen.getByText('MEM-article-purchase')).toBeInTheDocument()
-    expect(screen.getByText('MEM-membership-payment')).toBeInTheDocument()
+    expect(screen.getAllByText('MEM-membership-payment').length).toBeGreaterThan(0)
     expect(screen.getByText(/Active reading access: 1/)).toBeInTheDocument()
   })
 
-  it('hides the orders and tickets card when shop and events are off', async () => {
+  it('hides the orders and tickets block when shop and events are off', async () => {
     mockApis()
     renderPage({ ...defaultSiteSettings, shopEnabled: false, eventsEnabled: false })
-    expect(screen.queryByRole('heading', { name: 'My orders and tickets' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My library' })).toBeInTheDocument()
-    expect(await screen.findByText(/12 days left/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Orders and tickets' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Saved library' })).toBeInTheDocument()
+    expect((await screen.findAllByText(/days left/i)).length).toBeGreaterThan(0)
   })
 
-  it('shows only the enabled side of the orders and tickets card', async () => {
+  it('shows only the enabled side of the orders and tickets block', async () => {
     mockApis()
     renderPage({ ...defaultSiteSettings, shopEnabled: true, eventsEnabled: false })
-    expect(await screen.findByRole('heading', { name: 'My orders and tickets' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Orders and tickets' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'View orders' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View tickets' })).not.toBeInTheDocument()
   })

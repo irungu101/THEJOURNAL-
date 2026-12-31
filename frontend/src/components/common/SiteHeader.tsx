@@ -375,7 +375,7 @@ function SiteHeader() {
             </div>
           ) : (
             <Link className="login-link" onClick={closeOverlays} to="/login">
-              Log in
+              Sign in
             </Link>
           )}
           {user?.isPublicationManager && (

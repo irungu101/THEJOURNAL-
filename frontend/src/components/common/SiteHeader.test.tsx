@@ -99,7 +99,7 @@ describe('SiteHeader authentication state', () => {
       buildAuthValue({ isLoading: true, user: reader }),
     )
 
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /log out/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /account/i })).toBeNull()
     expect(container.querySelector('.login-link-pending')).not.toBeNull()
@@ -108,7 +108,7 @@ describe('SiteHeader authentication state', () => {
   it('shows the reader account links and log out once authenticated in the account menu', () => {
     renderHeader(buildAuthValue({ isLoading: false, user: reader }))
 
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
     openAccountMenu()
     expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute(
       'href',
@@ -173,10 +173,10 @@ describe('SiteHeader authentication state', () => {
     expect(screen.getAllByText('Platform owner').length).toBeGreaterThan(0)
   })
 
-  it('shows log in and Become a member for an anonymous reader', () => {
+  it('shows sign in and Become a member for an anonymous reader', () => {
     renderHeader(buildAuthValue({ isLoading: false, user: null }))
 
-    expect(screen.getByRole('link', { name: /log in/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute(
       'href',
       '/login',
     )
@@ -193,7 +193,7 @@ describe('SiteHeader authentication state', () => {
       buildAuthValue({ isLoading: true, user: null }),
     )
 
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
 
     rerender(
       <AuthContext.Provider
@@ -205,7 +205,7 @@ describe('SiteHeader authentication state', () => {
       </AuthContext.Provider>,
     )
 
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
     openAccountMenu()
     expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument()
   })
@@ -225,7 +225,7 @@ describe('SiteHeader authentication state', () => {
     expect(
       screen.getByText('Your reader session could not be verified.'),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(retrySession).toHaveBeenCalledOnce()
   })
@@ -243,7 +243,7 @@ describe('SiteHeader authentication state', () => {
       await screen.findByText('The session could not be ended.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /log in/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull()
   })
 
   it('closes the mobile menu with Escape and returns focus to the toggle', () => {

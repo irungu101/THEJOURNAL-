@@ -1,0 +1,356 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reader Portal — THE JOURNAL</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-plum': '#402044',
+        'rich-purple': '#62408F',
+        'soft-lavender': '#EDDCFF',
+        'warm-ivory': '#FAF7F2',
+        'creamy-white': '#FFFDF9',
+        'subtle-blush': '#F4ECEF',
+        'light-primary': '#402044',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F3E5F5',
+        'light-on-primary-container': '#2D0F32',
+        'light-secondary': '#62408F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EDDCFF',
+        'light-on-secondary-container': '#290055',
+        'light-tertiary': '#55642F',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D8EAA8',
+        'light-on-tertiary-container': '#151F00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1E1B1D',
+        'light-surface': '#FAF7F2',
+        'light-surface-dim': '#E8E0DC',
+        'light-surface-bright': '#FFFDF9',
+        'light-surface-container-lowest': '#FFFDF9',
+        'light-surface-container-low': '#F5F0EB',
+        'light-surface-container': '#EFE8E4',
+        'light-surface-container-high': '#E8E0DC',
+        'light-surface-container-highest': '#DFD6D2',
+        'light-on-surface': '#1E1B1D',
+        'light-surface-variant': '#ECDFE8',
+        'light-on-surface-variant': '#4D444C',
+        'light-outline': '#7E747C',
+        'light-outline-variant': '#D4C9CE',
+        'light-inverse-surface': '#2D252C',
+        'light-inverse-on-surface': '#FAF7F2',
+        'light-inverse-primary': '#E5B8E6',
+        'dark-primary': '#E5B8E6',
+        'dark-on-primary': '#402044',
+        'dark-primary-container': '#5D3A60',
+        'dark-on-primary-container': '#FFEBFB',
+        'dark-secondary': '#D8B9FF',
+        'dark-on-secondary': '#401C6B',
+        'dark-secondary-container': '#573584',
+        'dark-on-secondary-container': '#EDDCFF',
+        'dark-tertiary': '#BCCE8E',
+        'dark-on-tertiary': '#283505',
+        'dark-tertiary-container': '#3E4C1A',
+        'dark-on-tertiary-container': '#D8EAA8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#161215',
+        'dark-on-background': '#EFE8EC',
+        'dark-surface': '#161215',
+        'dark-surface-dim': '#120E11',
+        'dark-surface-bright': '#383037',
+        'dark-surface-container-lowest': '#100D10',
+        'dark-surface-container-low': '#1E191D',
+        'dark-surface-container': '#241F23',
+        'dark-surface-container-high': '#2E282D',
+        'dark-surface-container-highest': '#393238',
+        'dark-on-surface': '#EFE8EC',
+        'dark-surface-variant': '#4D444C',
+        'dark-on-surface-variant': '#D0C3CC',
+        'dark-outline': '#998D96',
+        'dark-outline-variant': '#4D444C',
+        'dark-inverse-surface': '#FAF7F2',
+        'dark-inverse-on-surface': '#1E1B1D',
+        'dark-inverse-primary': '#402044',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '72px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'article-body': ['21px', { lineHeight: '34px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Reader Shell Header -->
+    <header class="sticky top-0 z-30 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <a href="#home" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary dark:text-dark-primary">THE JOURNAL</a>
+
+        <nav aria-label="Reader navigation" class="hidden lg:flex items-center gap-gutter-xl">
+          <a href="#dashboard" data-design-text-token="label-lg" class="font-label text-label-lg text-light-secondary dark:text-dark-secondary border-b-2 border-light-secondary dark:border-dark-secondary pb-1">Reader Desk</a>
+          <a href="#library" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Saved Library</a>
+          <a href="#community" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Community</a>
+          <a href="#events" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Salons &amp; Print</a>
+          <a href="#settings" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-secondary dark:hover:text-dark-secondary">Account</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-md">
+          <button id="theme-toggle-reader" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contrast</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCDVE3e8u5rFNw2jjhPksKr3nJ4hqgDjj9pgFUs478VoGgQ2e8jYxCoPzNlhe3Xr9cr23MagqSF4-cN7B82rIvCcJlRCaAGk_r-rRUNTa7muO93p2UpzimPCuE_mg5aW8f0Yn9cO9oZ8UhH4CPLAiZdDPFFmtLdevT_b4mfrBGGj_VLLispvtQ6kB4fLcXlqEW6KUkjwrsJ5HZ-WSEEHUQWKx0X9Sci0kMDnYjyMqWu9GaOefgxGzSFXUW6xMo" alt="Amara Nwosu" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="hidden sm:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Amara Nwosu</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1320px] w-full mx-auto px-gutter-lg py-section-sm flex flex-col gap-section-sm">
+
+      <!-- Personalised Welcome & Membership Status -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
+        <div class="lg:col-span-8 flex flex-col justify-between gap-gutter-md border-b lg:border-b-0 pb-gutter-lg lg:pb-0">
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Good afternoon, Amara · Issue 14</span>
+            <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+              Your reading desk is ready.
+            </h1>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">
+              You have 4 saved essays waiting, 1 Sunday Salon RSVP confirmed, and 62% remaining on “Letters from the night ferry at Tema”.
+            </p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-deep-plum text-light-on-primary p-gutter-lg rounded-sm flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-soft-lavender">Membership Status</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-2 py-0.5 rounded-sm bg-rich-purple text-light-on-primary">Patron</span>
+          </div>
+          <div>
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-primary">Annual Patron Tier</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-soft-lavender tabular-nums">Renews November 14, 2027 · $85/yr</p>
+          </div>
+          <a href="#community" data-design-text-token="label-lg" class="inline-flex items-center gap-1 font-label text-label-lg text-warm-ivory hover:underline">
+            <span>Enter member salons</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Continue Reading & Recently Published -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Recommended &amp; Recent</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">3 new this week</span>
+          </div>
+
+          <div class="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant border-y border-light-outline-variant dark:border-dark-outline-variant">
+            <article class="py-gutter-lg grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-center">
+              <div class="sm:col-span-4 overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMUn8H0-eUo2x5xUJZiURU0I4hYfhn1M6NcwWmV13_n1UE8Z4LOoRq-PG6GmgVrm6m4-hfwIA2uNk1wc6W-an8LAf_gI8j8OsUZgFimS7vgc1q0u4ywiNP7OoXT1kXJyYCn9zxdLh4eXmdJlUMBQHqxasx992b3rP1TAHd-2mlF-doGuOOuZGbCxqEM42i-_9xyGcjlLlm3DpvrYH6dXDsW7oehaAjSiatMrKKzr2E9eXQDsWeObLyEvKXYQur4lC2jV1UYw" alt="Modernist civic building" class="w-full aspect-[4/3] object-cover">
+              </div>
+              <div class="sm:col-span-8 flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Politics · Dec 28</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Cities that remember before they build</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Amaechi Okafor · 12 min read</p>
+              </div>
+            </article>
+
+            <article class="py-gutter-lg grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-center">
+              <div class="sm:col-span-4 overflow-hidden rounded-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCbsGpa1ZKAOD0oRLA6PucAURx-mQzF-UrbFC-NU7Lu-qbEQAW-8PCCopGi3RmXBqQsctik3bFkbDCp2tXNf5eSzOEFzBJQWkzTXXcOf5YWwkT2f_0wmSEzrgPaWA9nWQlyn6qsP72cmj5HDDANdW3TVp8G3T-lSO4VC1yjkksnjtIta_Uclfa2TSZX_PeDaL8J2Y5JSikU4N8WCfvJ9Gn8qn4_l_eFYeqUiPwQ8J7OapNtwP655w5v3oYLEEvW0g" alt="Filmmaker in editing studio" class="w-full aspect-[4/3] object-cover">
+              </div>
+              <div class="sm:col-span-8 flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Criticism · Dec 26</span>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">On silence in contemporary African cinema</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Zainab Mensah · 8 min read</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Saved Library & Salons -->
+        <div id="library" class="lg:col-span-5 flex flex-col gap-gutter-lg">
+          <div class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Saved Reading Library</h2>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary tabular-nums">4 essays</span>
+            </div>
+            <ul class="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+              <li class="py-3 flex items-center justify-between gap-gutter-sm">
+                <div>
+                  <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Letters from the night ferry at Tema</p>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">38% read · 5 min left</p>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary" aria-hidden="true">bookmark</span>
+              </li>
+              <li class="py-3 flex items-center justify-between gap-gutter-sm">
+                <div>
+                  <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Indigo, archive, and the politics of touch</p>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Saved Dec 21</p>
+                </div>
+                <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary" aria-hidden="true">bookmark</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Upcoming Events & Editions -->
+          <div id="events" class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col gap-gutter-md">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Events &amp; Print Editions</span>
+            <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Sunday Salon: Lagos &amp; Nairobi</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Jan 4, 2027 · 5:00 PM WAT · Live audio room with Chidinma Adeyemi</p>
+            <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-tertiary dark:text-dark-tertiary">Ticket confirmed</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-primary">Add to calendar</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Purchase History & Account Settings -->
+      <section id="settings" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Purchase &amp; Transaction History</h2>
+          <div class="overflow-x-auto border border-light-outline-variant dark:border-dark-outline-variant rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
+                  <th data-design-text-token="label-md" class="py-3 px-4 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Item</th>
+                  <th data-design-text-token="label-md" class="py-3 px-4 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Date</th>
+                  <th data-design-text-token="label-md" class="py-3 px-4 font-label text-label-md text-light-on-surface dark:text-dark-on-surface text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                <tr>
+                  <td data-design-text-token="body-md" class="py-3 px-4 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Annual Patron Membership</td>
+                  <td data-design-text-token="body-sm" class="py-3 px-4 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Nov 14, 2026</td>
+                  <td data-design-text-token="body-md" class="py-3 px-4 font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-right tabular-nums">$85.00</td>
+                </tr>
+                <tr>
+                  <td data-design-text-token="body-md" class="py-3 px-4 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Issue 13 Print Anthology</td>
+                  <td data-design-text-token="body-sm" class="py-3 px-4 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Oct 02, 2026</td>
+                  <td data-design-text-token="body-md" class="py-3 px-4 font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-right tabular-nums">$28.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg rounded-sm flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Account Preferences</h2>
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Display Name</span>
+            <input type="text" value="Amara Nwosu" class="w-full px-gutter-md py-2.5 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+          </label>
+          <div class="flex items-center justify-between pt-2">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Sunday Letter digest</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Subscribed</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="bg-light-surface-container dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-primary dark:text-dark-primary">THE JOURNAL</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Reader Portal · Issue 14</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle-reader');
+      if (btn) btn.addEventListener('click', function () { document.documentElement.classList.toggle('dark'); });
+    })();
+  </script>
+
+
+</body></html>

@@ -43,7 +43,7 @@ describe('Part 4 redesign checks', () => {
     expect(within(footer).queryByRole('heading', { name: /more|follow/i })).not.toBeInTheDocument()
   })
 
-  it('legal pages use the 680px reading column with a contents list and anchor ids', async () => {
+  it('legal pages use the 760px reading column with a contents list and anchor ids', async () => {
     const { container } = render(
       <MemoryRouter>
         <TermsOfServicePage />
@@ -67,7 +67,7 @@ describe('Part 4 redesign checks', () => {
     const foundation = readFileSync(resolve(__dirname, '../styles/layout-foundation.css'), 'utf8')
     const editorial = readFileSync(resolve(__dirname, '../styles/editorial.css'), 'utf8')
     expect(foundation).toMatch(/\.ed-measure[\s\S]*?max-width:\s*var\(--measure\)/)
-    expect(editorial).toMatch(/--measure:\s*680px/)
+    expect(editorial).toMatch(/--measure:\s*760px/)
     expect(foundation).toMatch(/\.ed-reading-column/)
   })
 })

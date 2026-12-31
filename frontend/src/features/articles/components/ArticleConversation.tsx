@@ -192,7 +192,7 @@ function ArticleConversation({ article }: ArticleConversationProps) {
         id="conversation"
       >
         <span className="eyebrow">A thoughtful exchange</span>
-        <h2 id="conversation-title">The conversation</h2>
+        <h2 id="conversation-title">Continue the conversation</h2>
         <p className="article-conversation-signin">
           The discussion is available to readers with full access to this
           article.{' '}
@@ -221,7 +221,7 @@ function ArticleConversation({ article }: ArticleConversationProps) {
       <div className="article-conversation-heading">
         <div>
           <span className="eyebrow">A thoughtful exchange</span>
-          <h2 id="conversation-title">The conversation</h2>
+          <h2 id="conversation-title">Continue the conversation</h2>
           <p>Share a considered response with the publication’s readers.</p>
         </div>
       </div>

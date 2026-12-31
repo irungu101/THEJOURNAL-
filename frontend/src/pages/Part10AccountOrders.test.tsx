@@ -275,7 +275,7 @@ describe('Part 10 Orders and tickets screen', () => {
   it('hides the screen when shop and events are both off', async () => {
     mockAccountData()
     renderPage({ ...defaultSiteSettings, shopEnabled: false, eventsEnabled: false })
-    expect(await screen.findByRole('heading', { name: 'My library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Saved library' })).toBeInTheDocument()
     expect(screen.queryByRole('tablist', { name: 'Orders, tickets and receipts' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Orders and tickets' })).not.toBeInTheDocument()
   })

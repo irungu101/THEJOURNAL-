@@ -203,7 +203,7 @@ function ArticleAccessPanel({
 
   return (
     <section aria-labelledby="article-access-title" className="article-access-panel">
-      <h2 id="article-access-title">Continue reading</h2>
+      <h2 id="article-access-title">Finish this essay with a membership</h2>
       <p className="article-access-intro">
         This story is for readers who have unlocked it.
       </p>

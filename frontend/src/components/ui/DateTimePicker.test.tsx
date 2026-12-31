@@ -96,6 +96,9 @@ describe('DateTimePicker', () => {
   })
 
   it('disables past dates, supports arrow keys and shows clear', () => {
+    // Fix the clock mid-month so past days always exist in the visible month.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T09:00:00Z'))
     const spy = vi.fn()
     render(<Harness onChangeSpy={spy} />)
     fireEvent.click(screen.getByLabelText('Start'))
@@ -118,5 +121,6 @@ describe('DateTimePicker', () => {
     expect(spy).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Clear Start' }))
     expect(spy).toHaveBeenLastCalledWith(null)
+    vi.useRealTimers()
   })
 })
