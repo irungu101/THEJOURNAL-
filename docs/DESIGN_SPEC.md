@@ -178,3 +178,30 @@ Other public pages (`/articles`, `/events`, `/events/:slug`, `/products`,
 - No Tailwind, CDN, new dependency, stock image, fake content or new route was added. All images come from our API or `/images/`.
 - Reference screenshots were rendered locally into the gitignored `e2e/reference/` folder (5 HTML files at 1440 and 390 px in Edge).
 - Browser check (Edge, seeded local server): `/`, `/articles`, `/login`, `/events`, `/membership` at 1440 and 390 px, light and dark, all return 200 with zero horizontal overflow, Cormorant Garamond loaded, and body backgrounds `#FAF7F2` (light) and `#161215` (dark). Anonymous session checks log expected 401 console messages.
+
+## Implementation status (design benchmark pass)
+
+Completed and pushed on `fix/design-benchmark`:
+- Tokens, fonts (Cormorant Garamond, Lato), primitives, public header/footer and homepage (earlier session).
+- Part A: homepage hero removed; section order is lead essay, recent essays, categories, creator/membership card, newsletter, selected work, footer.
+- Part B: reader account desk: eyebrow, serif greeting, horizontal underlined tab row (all existing tabs retained), 12-column grid (main span 8: saved library, orders/tickets; aside span 4: membership card, rewards), ruled transactions table below, bottom bar on phones.
+- Part C: community salon: 12-column layout in the 1320px container: left rail with "Community" H1 and ruled channel list, centre thread panel with composer and mentions, right panel with highlighted messages and house rules; media queries stack it on tablet and phone.
+- Part D (partial): Studio keeps its 256px grouped sidebar and every route; dashboard stat grid is 4 columns with bordered cards and a sticky table header style.
+- Part E (partial): paywall heading "Finish this essay with a membership" and "Continue the conversation" heading; all access rules, prices and login-intent links unchanged.
+
+Deliberate deviations:
+- Studio overview keeps the existing photo banner (owner studio photo) instead of a plain text header row; the reference pipeline table (recent articles) is not added to the dashboard because the overview query does not return article rows.
+- Community right panel has highlighted messages (when pinned exist) and house rules; the members list is not shown; Inbox and Manage stay in the chat header instead of the right panel. Message bubbles keep the bordered 2px panel look but existing avatars/reaction pills remain.
+- Studio dashboard hero and article side rail (contents/share/save) are not rebuilt to the reference yet.
+
+Not done in this pass:
+- Part F: remaining pages (events, shop, tickets, membership, about, contact, legal, payment return, search, 404) still rely on the override layer.
+- Part G: `frontend/src/styles/benchmark.css` and old page stylesheets are not deleted yet.
+- Part H: full nine-width layout audit and token contrast table not run; only spot checks at 1440/390 in light and dark (public pages, article, reader account, studio overview, studio articles, community) were run in Edge with zero horizontal overflow.
+- Part I: full route/nav diff, Playwright crawl, journeys and security scans not run in this pass. Full backend tests ran: 849 tests, OK (3 skipped).
+
+Preview:
+```
+cd backend
+E2E_DB_PATH=C:/Users/irung/creator-platform/backend/preview.sqlite3 DJANGO_SETTINGS_MODULE=config.e2e_settings E2E_FRONTEND_URL=http://127.0.0.1:8000 python manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading
+```
