@@ -12,7 +12,6 @@ import {
   Package,
   Settings,
   Ticket,
-  UsersRound,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -20,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, FormField, Input } from '../components/ui/StudioForm'
-import { Card, CardGrid, PageContainer, PageHeader } from '../components/ui/Layout'
+import { PageContainer, PageHeader } from '../components/ui/Layout'
 import { ApiError } from '../features/auth/apiClient'
 import { changePassword, updateDisplayName } from '../features/auth/authApi'
 import { useAuth } from '../features/auth/useAuth'
@@ -80,13 +79,6 @@ function passProgress(membership: ReaderMembership): number {
   const elapsed = Date.now() - start
   const percent = Math.min(100, Math.max(0, (elapsed / Math.max(total, end - start)) * 100))
   return Math.round(percent)
-}
-
-function initialsFor(name: string): string {
-  const parts = name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean)
-  if (parts.length === 0) return 'R'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
 function QueryError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
@@ -571,7 +563,6 @@ function ReaderAccountPage() {
   }
 
   const displayHandle = user.username ? `@${user.username}` : user.displayName
-  const displayName = user.displayName.trim() || user.username || 'Reader'
 
   const sidebarItems: Array<{ id: string; label: string; icon: LucideIcon }> = [
     { id: 'home', label: 'Home', icon: Home },
@@ -631,10 +622,6 @@ function ReaderAccountPage() {
             }
           : null
 
-  const primaryHomeAction = activeMembership
-    ? { label: 'Renew', to: '/membership' }
-    : { label: 'Become a member', to: '/membership' }
-
   const statusChip = activeMembership
     ? `Member · ${passDaysLeft === null ? 'Active' : passDaysLeft === 0 ? 'Ends today' : `${passDaysLeft} day${passDaysLeft === 1 ? '' : 's'} left`}`
     : 'Reader'
@@ -642,28 +629,36 @@ function ReaderAccountPage() {
   return (
     <section aria-labelledby="reader-account-title" className="account-page reader-account-page">
       <PageContainer className="account-shell">
-        <aside className="account-sidebar">
-          <span className="account-sidebar-label">My account</span>
-          <nav aria-label="Account navigation" className="account-sidebar-nav">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon
-              const isActive =
-                activeTab === item.id || (item.label === 'Orders and tickets' && hasOrdersOrTickets && moreActive)
-              return (
-                <button
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`account-sidebar-item${isActive ? ' is-active' : ''}`}
-                  key={item.id}
-                  onClick={() => selectTab(item.id)}
-                  type="button"
-                >
-                  <Icon aria-hidden="true" size={18} />
-                  <span>{item.label}</span>
-                </button>
-              )
-            })}
-          </nav>
-        </aside>
+        <header className="account-desk-header">
+          <span className="pr-eyebrow">Your desk</span>
+          <h1
+            className="account-home-heading"
+            id="reader-account-title"
+            title={`Welcome back, ${displayHandle}`}
+          >
+            Welcome back, {displayHandle}.
+          </h1>
+          <span className="account-status-chip">{statusChip}</span>
+        </header>
+        <nav aria-label="Account navigation" className="account-tab-row">
+          {sidebarItems.map((item) => {
+            const Icon = item.icon
+            const isActive =
+              activeTab === item.id || (item.label === 'Orders and tickets' && hasOrdersOrTickets && moreActive)
+            return (
+              <button
+                aria-current={isActive ? 'page' : undefined}
+                className={`account-top-tab${isActive ? ' is-active' : ''}`}
+                key={item.id}
+                onClick={() => selectTab(item.id)}
+                type="button"
+              >
+                <Icon aria-hidden="true" size={16} />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </nav>
 
         <div className="account-main">
           {logoutError && (
@@ -680,25 +675,6 @@ function ReaderAccountPage() {
               hidden={activeTab !== 'home'}
               id="account-home"
             >
-              <div className="account-home-hero">
-                <span aria-hidden="true" className="account-avatar">
-                  {initialsFor(displayName)}
-                </span>
-                <div className="account-home-hero-copy">
-                  <h1
-                    className="account-home-heading"
-                    id="reader-account-title"
-                    title={`Welcome back, ${displayHandle}`}
-                  >
-                    Welcome back, {displayHandle}
-                  </h1>
-                  <span className="account-status-chip">{statusChip}</span>
-                </div>
-                <Link className="button button-primary account-home-primary" to={primaryHomeAction.to}>
-                  {primaryHomeAction.label} <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              </div>
-
               {nextStep && (
                 <div className="account-next-step" role="status">
                   <p>{nextStep.text}</p>
@@ -708,177 +684,173 @@ function ReaderAccountPage() {
                 </div>
               )}
 
-              <h2 className="sr-only">Overview</h2>
-              <CardGrid className="account-home-cards">
-                <Card className="account-home-card">
-                  <span className="account-home-icon" aria-hidden="true">
-                    <BookOpen size={22} />
-                  </span>
-                  <h2>My library</h2>
-                  <p className="account-home-stat">
-                    {purchasesQuery.data
-                      ? purchasesQuery.data.count > 0
-                        ? `${purchasesQuery.data.count} article${purchasesQuery.data.count === 1 ? '' : 's'} unlocked.`
-                        : 'Stories you buy will appear here.'
-                      : 'Loading your library…'}
-                  </p>
+              <div className="account-desk-grid">
+                <div className="account-desk-main">
                   {latestUnlocked.length > 0 && (
-                    <ul className="account-mini-thumbs" aria-label="Latest unlocked articles">
-                      {latestUnlocked.map((purchase) => (
-                        <li key={purchase.id} title={purchase.articleTitle}>
-                          <Link to={`/articles/${encodeURIComponent(purchase.articleSlug)}`}>
-                            <BookOpen aria-hidden="true" size={13} />
-                            <span>{purchase.articleTitle}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+                    <section aria-labelledby="desk-continue-title" className="account-desk-section">
+                      <h2 id="desk-continue-title">Continue reading</h2>
+                      <ul className="account-desk-rows">
+                        {latestUnlocked.map((purchase) => (
+                          <li key={purchase.id}>
+                            <Link to={`/articles/${encodeURIComponent(purchase.articleSlug)}`}>
+                              <span className="account-desk-row-title">{purchase.articleTitle}</span>
+                              <span className="pr-eyebrow">Open story</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
                   )}
-                  <button className="button button-outline" onClick={() => selectTab('library')} type="button">
-                    Open library <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </Card>
 
-                <Card className="account-home-card is-pass">
-                  <span className="account-home-icon" aria-hidden="true">
-                    <CreditCard size={22} />
-                  </span>
-                  <h2>My pass</h2>
-                  {activeMembership ? (
-                    <>
-                      <p className="account-home-card-strong">{activeMembership.plan.name} · Active</p>
-                      <p className="account-home-stat">
-                        {passDaysLeft === null
-                          ? 'Your pass is active.'
-                          : passDaysLeft === 0
-                            ? 'Your pass ends today.'
-                            : `${passDaysLeft} day${passDaysLeft === 1 ? '' : 's'} remaining.`}
+                  <section aria-labelledby="desk-saved-title" className="account-desk-section">
+                    <h2 id="desk-saved-title">Saved library</h2>
+                    <SavedArticles />
+                  </section>
+
+                  {hasOrdersOrTickets && (
+                    <section aria-labelledby="desk-orders-title" className="account-desk-section">
+                      <h2 id="desk-orders-title">Orders and tickets</h2>
+                      <p className="account-desk-note">
+                        {[
+                          shopEnabled
+                            ? shopOrders
+                              ? `${shopOrders.length} shop order${shopOrders.length === 1 ? '' : 's'}`
+                              : productOrdersQuery.data
+                                ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}`
+                                : 'Loading orders…'
+                            : '',
+                          eventsEnabled
+                            ? ticketOrdersQuery.data
+                              ? `${ticketOrdersQuery.data.count} event ticket${ticketOrdersQuery.data.count === 1 ? '' : 's'}`
+                              : 'Loading tickets…'
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
-                      {passPercent !== null && (
-                        <div
-                          aria-label={`Pass ${passPercent}% used`}
-                          aria-valuemax={100}
-                          aria-valuemin={0}
-                          aria-valuenow={passPercent}
-                          className="account-progress"
-                          role="progressbar"
-                        >
-                          <span style={{ width: `${passPercent}%` }} />
-                        </div>
-                      )}
                       <div className="account-home-actions">
-                        <Link className="button button-primary" to="/membership">
-                          Renew <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
-                        <button className="button button-outline" onClick={() => selectTab('pass')} type="button">
-                          View pass
-                        </button>
+                        {shopEnabled && (
+                          <button className="button button-outline" onClick={() => selectTab('orders')} type="button">
+                            View orders
+                          </button>
+                        )}
+                        {eventsEnabled && (
+                          <button className="button button-outline" onClick={() => selectTab('tickets')} type="button">
+                            View tickets
+                          </button>
+                        )}
                       </div>
-                    </>
-                  ) : (
-                    <>
-                      <p className="account-home-stat">No active pass yet.</p>
-                      <Link className="button button-primary" to="/membership">
-                        Become a member <ArrowRight size={14} aria-hidden="true" />
-                      </Link>
-                    </>
+                    </section>
                   )}
-                </Card>
+                </div>
 
-                {hasOrdersOrTickets && (
-                  <Card className="account-home-card">
-                    <span className="account-home-icon" aria-hidden="true">
-                      <Package size={22} />
-                    </span>
-                    <h2>My orders and tickets</h2>
-                    <p className="account-home-stat">
-                      {[
-                        shopEnabled
-                          ? shopOrders
-                            ? `${shopOrders.length} shop order${shopOrders.length === 1 ? '' : 's'}`
-                            : productOrdersQuery.data
-                              ? `${productOrdersQuery.data.count} shop order${productOrdersQuery.data.count === 1 ? '' : 's'}`
-                              : 'Loading orders…'
-                          : '',
-                        eventsEnabled
-                          ? ticketOrdersQuery.data
-                            ? `${ticketOrdersQuery.data.count} event ticket${ticketOrdersQuery.data.count === 1 ? '' : 's'}`
-                            : 'Loading tickets…'
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                    <div className="account-home-actions">
-                      {shopEnabled && (
-                        <button
-                          className="button button-outline"
-                          onClick={() => selectTab('orders')}
-                          type="button"
-                        >
-                          View orders
-                        </button>
-                      )}
-                      {eventsEnabled && (
-                        <button
-                          className="button button-outline"
-                          onClick={() => selectTab('tickets')}
-                          type="button"
-                        >
-                          View tickets
-                        </button>
-                      )}
+                <aside aria-label="Membership and notices" className="account-desk-aside">
+                  <div className="account-membership-card">
+                    <span className="pr-eyebrow">Membership</span>
+                    {activeMembership ? (
+                      <>
+                        <p className="account-home-card-strong">{activeMembership.plan.name}</p>
+                        <p className="account-home-stat">
+                          {passDaysLeft === null
+                            ? 'Your pass is active.'
+                            : passDaysLeft === 0
+                              ? 'Your pass ends today.'
+                              : `${passDaysLeft} day${passDaysLeft === 1 ? '' : 's'} left.`}
+                        </p>
+                        {passPercent !== null && (
+                          <div
+                            aria-label={`Pass ${passPercent}% used`}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={passPercent}
+                            className="account-progress"
+                            role="progressbar"
+                          >
+                            <span style={{ width: `${passPercent}%` }} />
+                          </div>
+                        )}
+                        <div className="account-home-actions">
+                          <Link className="button button-primary" to="/membership">
+                            Renew <ArrowRight size={14} aria-hidden="true" />
+                          </Link>
+                          <button className="button button-outline" onClick={() => selectTab('pass')} type="button">
+                            View pass
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="account-home-stat">No active pass yet.</p>
+                        <Link className="button button-primary" to="/membership">
+                          Become a member <ArrowRight size={14} aria-hidden="true" />
+                        </Link>
+                      </>
+                    )}
+                  </div>
+
+                  {rewardsSummary && (
+                    <div className="account-desk-panel">
+                      <span className="pr-eyebrow">Rewards</span>
+                      <p className="account-home-stat">
+                        {rewardsSummary.pass_days_granted} free day{rewardsSummary.pass_days_granted === 1 ? '' : 's'} · {rewardsSummary.credit_balance} credit{rewardsSummary.credit_balance === 1 ? '' : 's'}
+                      </p>
+                      <button className="text-link" onClick={() => selectTab('rewards')} type="button">
+                        Open rewards <ArrowRight size={14} aria-hidden="true" />
+                      </button>
                     </div>
-                  </Card>
-                )}
+                  )}
 
-                <Card className="account-home-card">
-                  <span className="account-home-icon" aria-hidden="true">
-                    <Gift size={22} />
-                  </span>
-                  <h2>My rewards</h2>
-                  <p className="account-home-stat">
-                    {rewardsSummary
-                      ? `${rewardsSummary.pass_days_granted} free day${rewardsSummary.pass_days_granted === 1 ? '' : 's'} · ${rewardsSummary.credit_balance} credit${rewardsSummary.credit_balance === 1 ? '' : 's'}`
-                      : 'Pass days, credits and gift codes.'}
-                  </p>
-                  <button className="button button-outline" onClick={() => selectTab('rewards')} type="button">
-                    Open rewards <ArrowRight size={14} aria-hidden="true" />
+                  {communityUnread !== null && communityUnread > 0 && (
+                    <div className="account-desk-panel">
+                      <span className="pr-eyebrow">Community</span>
+                      <p className="account-home-stat">
+                        {communityUnread} unread message{communityUnread === 1 ? '' : 's'}.
+                      </p>
+                      <Link className="text-link" to="/community">
+                        Open chat <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
+                </aside>
+              </div>
+
+              {transactionsQuery.data && transactionsQuery.data.results.length > 0 && (
+                <section aria-labelledby="desk-transactions-title" className="account-desk-section account-desk-transactions">
+                  <div className="account-desk-section-head">
+                    <h2 id="desk-transactions-title">Purchase and transaction history</h2>
+                    <button className="text-link" onClick={() => selectTab('payments')} type="button">
+                      All payments <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="pr-table-wrap">
+                    <table aria-label="Purchase and transaction history" className="pr-table pr-table--stack">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Item</th>
+                          <th>Status</th>
+                          <th>Amount</th>
+                          <th>Reference</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {transactionsQuery.data.results.slice(0, 6).map((transaction) => (
+                          <tr key={transaction.id}>
+                            <td data-label="Date">{formatMembershipDate(transaction.createdAt)}</td>
+                            <td data-label="Item">{transactionDescription(transaction)}</td>
+                            <td data-label="Status">{transactionStatusLabel(transaction.status)}</td>
+                            <td data-label="Amount">{formatMembershipAmount(transaction.amount, transaction.currency)}</td>
+                            <td data-label="Reference"><code>{transaction.internalReference}</code></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button className="text-link" onClick={() => selectTab('settings')} type="button">
+                    Account settings <ArrowRight size={14} aria-hidden="true" />
                   </button>
-                </Card>
-
-                <Card className="account-home-card">
-                  <span className="account-home-icon" aria-hidden="true">
-                    <UsersRound size={22} />
-                  </span>
-                  <h2>Community</h2>
-                  <p className="account-home-stat">
-                    {communityUnread && communityUnread > 0
-                      ? `${communityUnread} unread message${communityUnread === 1 ? '' : 's'}.`
-                      : 'Talk with the creator and other readers.'}
-                  </p>
-                  <Link className="button button-outline" to="/community">
-                    Open chat <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
-                </Card>
-
-                <Card className="account-home-card">
-                  <span className="account-home-icon" aria-hidden="true">
-                    <CreditCard size={22} />
-                  </span>
-                  <h2>Payments and receipts</h2>
-                  <p className="account-home-stat">
-                    {transactionsQuery.data
-                      ? transactionsQuery.data.count > 0
-                        ? `${transactionsQuery.data.count} payment record${transactionsQuery.data.count === 1 ? '' : 's'}.`
-                        : 'Your receipts will appear here.'
-                      : 'Loading payments…'}
-                  </p>
-                  <button className="button button-outline" onClick={() => selectTab('payments')} type="button">
-                    View payments <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </Card>
-              </CardGrid>
+                </section>
+              )}
             </section>
 
             {/* Library */}

@@ -16,14 +16,14 @@ describe('Part 7 list layout checks', () => {
     expect(tsx).toMatch(/finance-rank-title/)
   })
 
-  it('uses the full-width auto-fit reader card grid with a highlighted pass card', () => {
-    const css = read('pages/AccountNavigation.css')
+  it('uses the benchmark reading desk grid with a highlighted membership card', () => {
+    const css = readFileSync(resolve(__dirname, '../styles/benchmark.css'), 'utf8')
     const tsx = read('pages/ReaderAccountPage.tsx')
-    expect(css).toMatch(/\.account-home-cards\s*\{[^}]*repeat\(auto-fit,\s*minmax\(260px,\s*1fr\)\)/s)
-    expect(css).toMatch(/\.account-home-card\s*\{[^}]*height:\s*100%/s)
-    expect(css).toMatch(/\.reader-account-heading h1\s*\{[^}]*font-size:\s*clamp\(28px,\s*4vw,\s*40px\)/s)
-    expect(tsx).toMatch(/account-home-card is-pass/)
-    expect((tsx.match(/account-home-stat/g) ?? []).length).toBeGreaterThanOrEqual(4)
+    expect(css).toMatch(/\.account-desk-grid\s*\{[^}]*repeat\(12,\s*minmax\(0,\s*1fr\)\)/s)
+    expect(css).toMatch(/\.account-desk-main\s*\{[^}]*grid-column:\s*span 8/s)
+    expect(css).toMatch(/\.account-desk-aside\s*\{[^}]*grid-column:\s*span 4/s)
+    expect(css).toMatch(/\.account-membership-card\s*\{[^}]*background:\s*var\(--color-primary-container\)/s)
+    expect(tsx).toMatch(/account-membership-card/)
   })
 
   it('keeps article card credits hidden and offers Load more', () => {

@@ -368,7 +368,7 @@ describe('Part 1 accessibility checks on remaining pages', () => {
       user: reader,
       initialEntry: '/account',
     })
-    expect(await screen.findByRole('heading', { name: 'My library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Saved library' })).toBeInTheDocument()
     expectNoSeriousViolations(await axe(container, axeOptions))
   })
 
