@@ -3348,7 +3348,9 @@ body[data-pe-scrolled='true'] .page-main {
   .pe-footer a,
   .pe-underlined-link,
   .pe-week-item h3 a,
-  .pe-week-item h3 a:hover {
+  .pe-week-item h3 a:hover,
+  .pe-feature-aside li a,
+  .pe-feature-aside li a:hover {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
