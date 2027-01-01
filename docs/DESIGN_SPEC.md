@@ -200,6 +200,53 @@ Not done in this pass:
 - Part H: full nine-width layout audit and token contrast table not run; only spot checks at 1440/390 in light and dark (public pages, article, reader account, studio overview, studio articles, community) were run in Edge with zero horizontal overflow.
 - Part I: full route/nav diff, Playwright crawl, journeys and security scans not run in this pass. Full backend tests ran: 849 tests, OK (3 skipped).
 
+## Design foundation fix (alignment, modern editorial type, shared shell)
+
+The earlier "creative direction" tokens (Playfair Display, Inter, paper #F6F3ED,
+plum #482447) were replaced. The reference tokens and fonts from section 1-2 of
+this spec are live again: Cormorant Garamond 600 headlines, Lato body, primary
+`#402044`, background `#FAF7F2`, surface-low `#F5F0EB`, secondary `#62408F`.
+
+- One public container: `--container-public: 1200px`, centred, with 16px side
+  padding below 640px, 24px from 640px, 32px from 1024px. Header, every home
+  section and the footer share the same `ed-container` class and the same
+  content edge. Reading column stays 760px. App container stays 1320px for the
+  reader area, community and Studio.
+- `frontend/src/styles/foundation-fix.css` is loaded last (after
+  `benchmark.css`) and holds the shared container, type, case, spacing, image,
+  footer and responsive rules. Per-section max-widths and stray side margins
+  are overridden at the root.
+- Sentence case everywhere except tiny eyebrow labels (12px, Lato 700,
+  0.08em tracking). The wordmark keeps spaced uppercase with 0.12em tracking at
+  15px, the same height as the nav text. Nav and buttons are Lato 15px, weight
+  500-600, no tracking; primary button keeps the plum fill, white text, 4px
+  radius and 44px height.
+- Access labels moved out of the image into the meta row under the title, so
+  they are never clipped. Lead image is 3:2 capped at 520px; cards are 16:10.
+- Footer is a 12-column grid inside the shared container (brand 4 columns,
+  three link columns Read / The site / Legal), compact 10px link gaps, and one
+  hairline above a bottom row with the copyright and inline legal links.
+- Copy changes are listed in `docs/COPY_TO_APPROVE.md`.
+- `e2e/tests/alignment.spec.ts` with helper `e2e/helpers/alignment.ts` checks
+  the shared edge at 1440, 1280, 1024, 768, 390 and 375 px for home, articles,
+  events, shop, membership, about and contact, and checks the centred reading
+  column on an article.
+
+Before / after (1440px, homepage): the brief measured header/footer at x=166,
+lead section at x=291 and category/creator blocks at x=423. After the fix the
+header logo, all five home section containers and the footer inner all have
+content edges at x=152 (right edge 1288) at 1440px, and x=16 (right edge 374)
+at 390px. Playwright alignment spec: 7/7 pass across all six widths.
+
+Deliberate deviations and open items:
+- Reader area, community and Studio keep their 1320px app container and only
+  inherit the type, case and surface rules. Their full structural rebuild is a
+  later task.
+- Events, shop, membership, about, contact and legal pages inherit the shared
+  container and type rules; their own markup and flows are unchanged.
+- Full nine-width layout audit across every route and role was not completed
+  in this pass; see the final report.
+
 Preview:
 ```
 cd backend

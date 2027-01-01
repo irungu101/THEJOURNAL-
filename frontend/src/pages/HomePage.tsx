@@ -73,11 +73,8 @@ function HomePage() {
 
           <div className="ed-section-heading home-rule-heading">
             <div>
-              <h2 id="featured-heading">The lead story</h2>
+              <h2 id="featured-heading">Featured essay</h2>
             </div>
-            <Link className="text-link" to="/articles">
-              All stories <ArrowRight aria-hidden="true" size={15} />
-            </Link>
           </div>
           {articlesQuery.isPending ? (
             <p className="home-articles-state" role="status">
@@ -134,7 +131,7 @@ function HomePage() {
                 <h2 id="latest-heading">Latest stories</h2>
               </div>
               <Link className="text-link" to="/articles">
-                Read everything <ArrowRight aria-hidden="true" size={15} />
+                View all articles <ArrowRight aria-hidden="true" size={15} />
               </Link>
             </div>
             <div className="ed-list">
@@ -151,7 +148,7 @@ function HomePage() {
           <div className="ed-container ed-home-container">
             <div className="ed-section-heading">
               <div>
-                <h2 id="categories-heading">Browse by subject</h2>
+                <h2 id="categories-heading">Categories</h2>
               </div>
             </div>
             <ul className="ed-category-row home-category-grid">
@@ -201,12 +198,9 @@ function HomePage() {
               width={477}
             />
             <div className="home-creator-copy">
-              <h2 id="about-heading">From the editor</h2>
+              <h2 id="about-heading">{showWriter ? creatorName : 'About The Journal'}</h2>
               {showWriter ? (
-                <>
-                  <p className="home-creator-name">{creatorName}</p>
-                  <p>{creatorBio}</p>
-                </>
+                <p>{creatorBio}</p>
               ) : (
                 <p>
                   The Journal is independent writing about politics, culture and
@@ -218,7 +212,7 @@ function HomePage() {
               <div className="home-creator-actions">
                 {showWriter && (
                   <Link className="text-link" to="/about">
-                    About the writer <ArrowRight aria-hidden="true" size={15} />
+                    About the editor <ArrowRight aria-hidden="true" size={15} />
                   </Link>
                 )}
                 {user ? (

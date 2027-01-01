@@ -117,7 +117,7 @@ describe('HomePage', () => {
     const sections = Array.from(document.querySelectorAll('.landing-page > section'))
     expect(sections[0]?.getAttribute('aria-labelledby')).toBe('featured-heading')
     expect(document.querySelector('.ed-home-hero')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'The lead story' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Featured essay' })).toBeInTheDocument()
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
   })
 
@@ -321,8 +321,8 @@ describe('HomePage', () => {
     })
     const { rerender } = renderHomePage()
     expect(screen.queryByText('Amina W.')).toBeNull()
-    expect(screen.queryByRole('link', { name: /About the writer/i })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'From the editor' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /About the editor/i })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'About The Journal' })).toBeInTheDocument()
 
     rerender(
       <MemoryRouter>
@@ -339,7 +339,7 @@ describe('HomePage', () => {
     )
     expect(screen.getByText('Amina W.')).toBeInTheDocument()
     expect(screen.getByText('Writes about power, culture and the lives we share.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /About the writer/i })).toHaveAttribute('href', '/about')
+    expect(screen.getByRole('link', { name: /About the editor/i })).toHaveAttribute('href', '/about')
   })
 
   it('shows selected work when settings provide items', () => {
@@ -391,7 +391,7 @@ describe('HomePage', () => {
     } as PublicSiteSettings)
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Chosen Story')
     expect(screen.getByTestId('article-card')).toHaveTextContent('First Story')
-    expect(screen.getByRole('heading', { name: 'Browse by subject' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Categories' })).toBeInTheDocument()
     const categoryLinks = screen.getAllByRole('link', { name: /Ideas|Culture/ })
     expect(categoryLinks.some((link) => link.getAttribute('href') === '/articles?category=ideas')).toBe(true)
     expect(screen.queryByText('Culture')).toBeNull()

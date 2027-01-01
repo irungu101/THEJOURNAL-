@@ -8,7 +8,7 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f6f3ed" />
+    <meta name="theme-color" content="#faf7f2" />
     <script>
       // Apply the saved theme before paint. Light is always the default.
       (function () {
@@ -21,7 +21,7 @@
           document.documentElement.style.colorScheme = theme;
           if (theme === 'dark') {
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#1b181b');
+            if (meta) meta.setAttribute('content', '#161215');
           }
         } catch (error) {
           document.documentElement.dataset.theme = 'light';
@@ -38,7 +38,7 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Lato:wght@400;700&display=swap"
     />
     <link
       rel="preload"
