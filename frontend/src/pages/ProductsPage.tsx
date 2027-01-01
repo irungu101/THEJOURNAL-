@@ -6,7 +6,6 @@ import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 import Money from '../components/common/Money'
 import Photo from '../components/common/Photo'
-import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
   PHYSICAL: 'Physical product',

@@ -12,7 +12,6 @@ import {
   MONTHS,
   nairobiParts,
 } from '../lib/nairobiTime'
-import './StudioEvents.css'
 
 function eventStatus(event: PublicEvent, now: number) {
   const end = new Date(event.effectiveEndAt ?? event.endAt ?? event.startAt).getTime()

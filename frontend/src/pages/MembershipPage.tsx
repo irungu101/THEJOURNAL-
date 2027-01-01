@@ -16,7 +16,6 @@ import type { MembershipPlan } from '../features/memberships/membershipTypes'
 import Money from '../components/common/Money'
 import * as checkoutNavigation from '../features/memberships/paystackCheckout'
 import { usePageMeta } from '../hooks/usePageMeta'
-import './MembershipExperience.css'
 import { RedeemCodeBox } from '../features/rewards/RewardsPanel'
 
 function billingIntervalLabel(value: MembershipPlan['billingInterval']) {
@@ -74,7 +73,7 @@ function MembershipPage() {
 
   return (
     <div className="membership-page pe-membership-page">
-      <section className="pe-membership-hero ed-container" aria-labelledby="membership-hero-heading">
+      <section className="pe-membership-hero" aria-labelledby="membership-hero-heading">
         <div className="pe-membership-hero-copy">
           <span className="pe-kicker">Membership</span>
           <h1 id="membership-hero-heading">
@@ -124,7 +123,7 @@ function MembershipPage() {
             ? Math.max(0, Math.ceil((validEnd.getTime() - Date.now()) / 86400000))
             : null
           return (
-            <section className="membership-status-banner pe-membership-status ed-container" role="status">
+            <section className="membership-status-banner pe-membership-status" role="status">
               <p>
                 {active.isComplimentary ? 'Complimentary pass · ' : ''}
                 {validEnd
@@ -140,7 +139,7 @@ function MembershipPage() {
         })()}
 
       {sharedBenefits.length > 0 && (
-        <section className="pe-what-you-get ed-container" aria-labelledby="what-you-get-heading">
+        <section className="pe-what-you-get" aria-labelledby="what-you-get-heading">
           <h2 id="what-you-get-heading">What you get</h2>
           <ul>
             {sharedBenefits.map((benefit) => (
@@ -155,7 +154,7 @@ function MembershipPage() {
 
       <section
         aria-labelledby="membership-options-title"
-        className="membership-options section-wrap pe-plans ed-container"
+        className="membership-options section-wrap pe-plans"
         id="membership-options-title"
       >
         <div className="membership-options-heading pe-section-head">

@@ -2154,6 +2154,7 @@ body[data-pe-scrolled='true'] .page-main {
 }
 
 .article-reading-content {
+  grid-column: 1;
   width: 100%;
   max-width: var(--measure);
   min-width: 0;
@@ -2554,7 +2555,9 @@ body[data-pe-scrolled='true'] .page-main {
 
 /* ========================================================== Membership ==== */
 .pe-membership-page {
-  padding-bottom: 72px;
+  max-width: var(--container-public);
+  margin-inline: auto;
+  padding: 0 var(--gutter) 72px;
 }
 
 .pe-membership-hero {
@@ -3088,9 +3091,10 @@ body[data-pe-scrolled='true'] .page-main {
 
 /* ============================================================== Contact === */
 .contact-page .section-wrap.contact-page-inner {
-  max-width: var(--container-public);
-  margin-inline: auto;
-  padding: 48px var(--gutter) 72px;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 48px 0 72px;
 }
 
 .contact-header h1 {
