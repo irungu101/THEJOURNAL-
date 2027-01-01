@@ -365,6 +365,6 @@ main nav and footer; footer columns "The site" -> "The magazine", "Legal" ->
 - E2E alignment spec: 7/7 pass across six widths (1440, 1280, 1024, 768, 390,
   375). Full nine-width layout audit, screenshots and the Playwright crawl were
   not completed before budget ran out (see final report).
-- Tests: frontend 451 tests before, 471 after (all pass). Updated tests that
+- Tests: frontend 437 tests / 87 files before, 466 tests / 91 files after (all pass). Updated tests that
   pinned old visuals: editorial tokens, foundation wording, footer columns,
   header label, fonts, article card hover, homepage section ids/order.

@@ -3332,3 +3332,43 @@ body[data-pe-scrolled='true'] .page-main {
 .article-nav-wrap {
   min-width: 0;
 }
+
+/* Mobile touch targets: logo, navigation and underlined links at 44px */
+@media (max-width: 768px) {
+  .site-header .wordmark,
+  .pe-header .wordmark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .pe-header a,
+  .pe-mobile-strip a,
+  .pe-mobile-nav a,
+  .pe-footer a,
+  .pe-underlined-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .pe-footer .pe-footer-col a {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  .site-footer a,
+  footer a,
+  .pe-auth-wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.contact-page input,
+.contact-page textarea,
+.contact-page select {
+  max-width: 100%;
+  box-sizing: border-box;
+}
