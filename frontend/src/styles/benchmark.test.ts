@@ -58,7 +58,7 @@ describe('Benchmark restyle shell, home and pages', () => {
     expect(home.indexOf('newsletter-heading')).toBeLessThan(home.indexOf('selected-work-heading'))
     expect(home).toContain('useArticles')
     expect(home).toContain('useCategories')
-    expect(home).toContain('One thoughtful letter in your inbox, once a week')
+    expect(home).toContain('Good journalism deserves readers who care.')
     expect(home).not.toMatch(/Kofi Mensah|Tema|Issue 14|Salons & Print|Annual Patron/)
   })
 

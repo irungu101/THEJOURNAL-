@@ -32,17 +32,17 @@ function FeaturedArticle({ article }: FeaturedArticleProps) {
           photo={currentArticle.photo}
           sizes="(min-width: 1200px) 560px, (min-width: 800px) 50vw, 100vw"
         />
-        <AccessPill
-          currency={currentArticle.currency}
-          hasActivePass={hasActivePass}
-          hasUnlocked={unlockedSlugs.has(currentArticle.slug)}
-          price={currentArticle.price}
-          type={currentArticle.access.type}
-        />
       </div>
       <div className="featured-copy">
         <div className="article-card-labels">
           <span className="category-label">{currentArticle.category}</span>
+          <AccessPill
+            currency={currentArticle.currency}
+            hasActivePass={hasActivePass}
+            hasUnlocked={unlockedSlugs.has(currentArticle.slug)}
+            price={currentArticle.price}
+            type={currentArticle.access.type}
+          />
         </div>
         <h3>
           <Link to={`/articles/${currentArticle.slug}`}>{currentArticle.title}</Link>

@@ -1,19 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Lato:wght@400;700&display=swap');
-
 :root {
-  --color-plum: #402044;
-  --color-purple: #7650a8;
-  --color-purple-hover: #62408f;
-  --color-lavender: #e9dff1;
-  --color-lavender-hover: #dccbea;
-  --color-ivory: #f8f5f0;
+  --color-plum: #482447;
+  --color-purple: #76566f;
+  --color-purple-hover: #482447;
+  --color-lavender: #efe7ec;
+  --color-lavender-hover: #e8e2da;
+  --color-ivory: #f6f3ed;
   --color-white: #fff;
-  --color-ink: #242126;
-  --color-ink-soft: #49434c;
-  --color-muted: #68626d;
-  --color-line: #e6e0e6;
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Lato', 'Segoe UI', system-ui, sans-serif;
+  --color-ink: #242124;
+  --color-ink-soft: #5f5855;
+  --color-muted: #6b6461;
+  --color-line: #dcd5cc;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
   font-family: var(--font-sans);
   color: var(--color-ink);
@@ -319,7 +317,7 @@ html body #QALADESK-iframe-container iframe {
   box-sizing: border-box;
   padding: 6px 8px 6px 16px;
   border-radius: 20px 20px 0 0;
-  background: linear-gradient(135deg, #402044 0%, #5b2a86 100%);
+  background: linear-gradient(135deg, #482447 0%, #76566f 100%);
   color: var(--color-white);
   pointer-events: auto;
 }
@@ -389,7 +387,7 @@ html body #QALADESK-iframe-container iframe {
 
 .qaladesk-fallback-title {
   margin: 0;
-  color: #402044;
+  color: #482447;
   font-family: var(--font-display);
   font-size: 1.3rem;
   font-weight: 500;
@@ -420,7 +418,7 @@ html body #QALADESK-iframe-container iframe {
   padding: 0 22px;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: #402044;
+  background: #482447;
   color: #ffffff;
   cursor: pointer;
   font: inherit;
@@ -430,7 +428,7 @@ html body #QALADESK-iframe-container iframe {
 }
 
 .qaladesk-fallback-retry:hover {
-  background: #5b2a86;
+  background: #76566f;
 }
 
 .qaladesk-fallback-retry:focus-visible,

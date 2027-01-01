@@ -30,7 +30,7 @@ describe('Shared benchmark primitives', () => {
     expect(css).toMatch(/\.pr-panel\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
     expect(css).toMatch(/\.pr-panel\s*\{[^}]*box-shadow:\s*none/)
     expect(css).toMatch(/\.pr-stat\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
-    expect(css).toMatch(/\.pr-container\s*\{[^}]*max-width:\s*var\(--container\)/)
+    expect(css).toMatch(/\.pr-container\s*\{[^}]*max-width:\s*var\(--container-public\)/)
     expect(css).toMatch(/\.pr-reading-column\s*\{[^}]*max-width:\s*var\(--measure\)/)
     expect(css).toMatch(/\.pr-avatar\s*\{[^}]*border-radius:\s*9999px/)
     expect(css).toMatch(/\.pr-table\s*\{[^}]*border-collapse:\s*collapse/)

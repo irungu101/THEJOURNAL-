@@ -3,10 +3,10 @@
 
    Palette (light):  warm paper, ink text, one accent (plum), hairline borders.
    Palette (dark):   mirrored values under [data-theme='dark'].
-   Type:             Playfair Display headings, DM Sans UI.
+   Type:             Cormorant Garamond headings, Lato text.
    Spacing:          4 8 12 16 24 32 48 72 only.
-   Layout:           1120px container, 680px reading measure.
-   Shape:            cards/inputs 6px, buttons 4px, chips full radius.
+   Layout:           1200px public container, 1320px app container, 760px reading measure.
+   Shape:            ruled panels, 2px radius, no pills.
    Shadows:          menus and dialogs only.
    Motion:           colour and opacity, 150ms. Reduced motion is honoured.
    ========================================================================== */
@@ -51,9 +51,9 @@
   --paper-soft: var(--color-surface-container);
   --ink: var(--color-on-surface);
   --ink-soft: var(--color-on-surface-variant);
-  --ink-muted: #5c525a;
+  --ink-muted: #6d6664;
   --accent: var(--color-primary);
-  --accent-hover: #2d1430;
+  --accent-hover: #2d1630;
   --accent-soft: var(--color-secondary-container);
   --accent-contrast: var(--color-on-primary);
   --hairline: var(--color-outline-variant);
@@ -61,8 +61,8 @@
   --danger-soft: var(--color-error-container);
   --success: var(--color-tertiary);
   --success-soft: var(--color-tertiary-container);
-  --warning-soft: #fbf1dc;
-  --warning-text: #6f521a;
+  --warning-soft: #f7edd8;
+  --warning-text: #6b4e16;
 
   /* Typography */
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -88,11 +88,11 @@
   --text-small: 14px;
   --text-body: 18px;
   --text-article: 21px;
-  --text-h1: clamp(26px, 4vw, 48px);
-  --text-h1-compact: clamp(24px, 6vw, 32px);
-  --text-h2: clamp(24px, 2.6vw, 36px);
-  --text-h3: clamp(19px, 2vw, 22px);
-  --leading-body: 1.6;
+  --text-h1: clamp(32px, 5vw, 56px);
+  --text-h1-compact: clamp(28px, 6vw, 36px);
+  --text-h2: clamp(28px, 3vw, 36px);
+  --text-h3: clamp(22px, 2vw, 26px);
+  --leading-body: 1.65;
   --leading-article: 34px;
 
   /* Spacing scale */
@@ -109,6 +109,7 @@
 
   /* Layout */
   --container: 1320px;
+  --container-public: 1200px;
   --container-home: 1120px;
   --container-narrow: 960px;
   --measure: 760px;
@@ -120,7 +121,7 @@
   --radius-button: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --radius-chip: 999px;
+  --radius-chip: 2px;
   --shadow-menu: none;
   --shadow-dialog: none;
 
@@ -186,7 +187,7 @@
   --color-on-surface-variant: #d0c3cc;
   --color-outline: #998d96;
   --color-outline-variant: #4d444c;
-  --color-blush: #1e191d;
+  --color-blush: #241f23;
   --color-inverse-surface: #faf7f2;
   --color-inverse-on-surface: #1e1b1d;
   --color-inverse-primary: #402044;
@@ -195,9 +196,9 @@
   --paper-soft: var(--color-surface-container);
   --ink: var(--color-on-surface);
   --ink-soft: var(--color-on-surface-variant);
-  --ink-muted: #b5a9b2;
+  --ink-muted: #a9a0a5;
   --accent: var(--color-primary);
-  --accent-hover: #f3d5f4;
+  --accent-hover: #f0d4f0;
   --accent-soft: var(--color-secondary-container);
   --accent-contrast: var(--color-on-primary);
   --hairline: var(--color-outline-variant);
@@ -205,8 +206,8 @@
   --danger-soft: var(--color-error-container);
   --success: var(--color-tertiary);
   --success-soft: var(--color-tertiary-container);
-  --warning-soft: #3a2f1c;
-  --warning-text: #f0cf8a;
+  --warning-soft: #3a2f1a;
+  --warning-text: #eccb87;
   --shadow-menu: none;
   --shadow-dialog: none;
 }
@@ -244,8 +245,9 @@ body {
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -255,12 +257,12 @@ h4 {
   color: var(--ink);
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.6px;
 }
 
 h1 {
   font-size: var(--text-h1);
-  line-height: 1.15;
+  line-height: 1.06;
 }
 
 h2 {
@@ -406,10 +408,10 @@ a {
 
 .header-inner {
   width: 100%;
-  max-width: var(--container);
+  max-width: var(--container-public);
   min-height: 64px;
   margin: 0 auto;
-  padding: 0 var(--space-5);
+  padding: 0 var(--gutter);
 }
 
 .ed-header-action {
@@ -446,12 +448,12 @@ a {
 
 .ed-footer-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-6);
   width: 100%;
-  max-width: var(--container);
+  max-width: var(--container-public);
   margin: 0 auto;
-  padding: var(--space-7) var(--space-5) var(--space-5);
+  padding: var(--space-7) var(--gutter) var(--space-5);
 }
 
 .ed-footer h2 {
@@ -492,9 +494,9 @@ a {
 }
 
 .ed-footer-bottom {
-  max-width: var(--container);
+  max-width: var(--container-public);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-5) var(--space-6);
+  padding: var(--space-4) var(--gutter) var(--space-6);
   border-top: 1px solid var(--hairline);
 }
 
@@ -509,9 +511,9 @@ a {
 /* --------------------------------------------------------- Page primitives */
 .ed-container {
   width: 100%;
-  max-width: var(--container);
+  max-width: var(--container-public);
   margin: 0 auto;
-  padding: 0 var(--space-5);
+  padding: 0 var(--gutter);
 }
 
 .ed-measure {
@@ -1200,7 +1202,7 @@ dialog {
    ========================================================================== */
 .pr-container {
   width: 100%;
-  max-width: var(--container);
+  max-width: var(--container-public);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }

@@ -32,17 +32,17 @@ function ArticleCard({ article }: ArticleCardProps) {
           photo={article.photo}
           sizes="(min-width: 1200px) 380px, (min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
         />
-        <AccessPill
-          currency={article.currency}
-          hasActivePass={hasActivePass}
-          hasUnlocked={hasUnlocked}
-          price={article.price}
-          type={article.access.type}
-        />
       </div>
       <div className="article-card-copy">
         <div className="article-card-labels">
           <span className="category-label">{article.category}</span>
+          <AccessPill
+            currency={article.currency}
+            hasActivePass={hasActivePass}
+            hasUnlocked={hasUnlocked}
+            price={article.price}
+            type={article.access.type}
+          />
         </div>
         <h3>
           <Link to={`/articles/${article.slug}`}>{article.title}</Link>

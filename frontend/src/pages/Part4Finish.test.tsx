@@ -8,7 +8,7 @@ import SiteFooter from '../components/common/SiteFooter'
 import { TermsOfServicePage } from './LegalPages'
 
 describe('Part 4 redesign checks', () => {
-  it('footer has three columns with only the agreed links and a copyright line', () => {
+  it('footer has a brand block, three link columns and an inline legal row', () => {
     const { container } = render(
       <MemoryRouter>
         <SiteFooter />
@@ -16,29 +16,31 @@ describe('Part 4 redesign checks', () => {
     )
     const footer = container.querySelector('footer.ed-footer') as HTMLElement
     expect(footer).not.toBeNull()
-    const columns = footer.querySelectorAll('.ed-footer-inner > div')
+    const columns = footer.querySelectorAll('.ed-footer-links > div')
     expect(columns).toHaveLength(3)
 
-    const readColumn = within(columns[1] as HTMLElement)
+    const readColumn = within(columns[0] as HTMLElement)
     expect(readColumn.getByRole('heading', { name: 'Read' })).toBeInTheDocument()
     const readHrefs = readColumn.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(readHrefs).toEqual(['/articles', '/articles#categories', '/#newsletter'])
 
-    const siteColumn = within(columns[2] as HTMLElement)
+    const siteColumn = within(columns[1] as HTMLElement)
     expect(siteColumn.getByRole('heading', { name: 'The site' })).toBeInTheDocument()
     const siteHrefs = siteColumn.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(siteHrefs).toEqual([
-      '/about',
-      '/contact',
-      '/membership',
+    expect(siteHrefs).toEqual(['/about', '/contact', '/membership'])
+
+    const legalColumn = within(columns[2] as HTMLElement)
+    expect(legalColumn.getByRole('heading', { name: 'Legal' })).toBeInTheDocument()
+    const legalHrefs = legalColumn.getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(legalHrefs).toEqual([
       '/terms-of-service',
       '/privacy-policy',
       '/refund-policy',
       '/community-guidelines',
     ])
-    expect(siteHrefs).toHaveLength(new Set(siteHrefs).size)
 
     expect(footer.querySelector('.ed-footer-bottom')?.textContent).toMatch(/©\s*\d{4}\s+The Journal\./)
+    expect(footer.querySelectorAll('.ed-footer-legal a')).toHaveLength(4)
     expect(within(footer).queryByRole('link', { name: /Log in|Sign up|Search/i })).not.toBeInTheDocument()
     expect(within(footer).queryByRole('heading', { name: /more|follow/i })).not.toBeInTheDocument()
   })

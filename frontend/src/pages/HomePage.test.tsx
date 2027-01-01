@@ -214,7 +214,7 @@ describe('HomePage', () => {
     expect(screen.getByTestId('featured-article')).toHaveTextContent('Lead Story')
     expect(screen.getAllByTestId('article-card')).toHaveLength(4)
     expect(screen.getAllByTestId('article-card')[0]).toHaveTextContent('Second Story')
-    expect(screen.getByText('Recent essays')).toBeInTheDocument()
+    expect(screen.getByText('Latest stories')).toBeInTheDocument()
   })
 
   it('uses the first article as the lead when none is featured', () => {
@@ -321,8 +321,8 @@ describe('HomePage', () => {
     })
     const { rerender } = renderHomePage()
     expect(screen.queryByText('Amina W.')).toBeNull()
-    expect(screen.queryByRole('link', { name: /About the writer/i })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /About the editor/i })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'About The Journal' })).toBeInTheDocument()
 
     rerender(
       <MemoryRouter>
@@ -339,7 +339,7 @@ describe('HomePage', () => {
     )
     expect(screen.getByText('Amina W.')).toBeInTheDocument()
     expect(screen.getByText('Writes about power, culture and the lives we share.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /About the writer/i })).toHaveAttribute('href', '/about')
+    expect(screen.getByRole('link', { name: /About the editor/i })).toHaveAttribute('href', '/about')
   })
 
   it('shows selected work when settings provide items', () => {

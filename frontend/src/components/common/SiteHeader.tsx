@@ -238,7 +238,7 @@ function SiteHeader() {
 
   return (
     <header className="site-header" data-scrolled={scrolled} ref={headerRef}>
-      <div className="header-inner">
+      <div className="header-inner ed-container">
         <Link className="wordmark" to="/" aria-label="The Journal home">
           <span className="wordmark-mark" aria-hidden="true">
             J
