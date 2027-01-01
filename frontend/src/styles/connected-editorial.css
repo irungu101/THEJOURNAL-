@@ -1,0 +1,420 @@
+/* Connected areas: reader desk, community and Studio in the photo-editorial
+   system. Structure comes from benchmark.css / foundation-fix.css (12-column
+   reader desk with a horizontal tab row, community rail / thread / panel,
+   256px ruled Studio sidebar with stat cards and ruled tables that become
+   cards on phones). This layer applies the v2 palette, type, flat surfaces,
+   hairline rules and 2px/4px radii. No shadows, no gradients. */
+
+.account-page,
+.community-page,
+.studio-shell,
+.notifications-page,
+.checkout-page {
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+}
+
+/* Headings in reader, community and Studio use the editorial serif. */
+.account-page h1,
+.account-page h2,
+.account-page h3,
+.community-page h1,
+.community-page h2,
+.community-page h3,
+.studio-shell h1,
+.studio-shell h2,
+.studio-shell h3,
+.notifications-page h1,
+.notifications-page h2,
+.checkout-page h1,
+.checkout-page h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+}
+
+.account-page .account-home-heading,
+.account-page .account-desk-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3.4vw, 44px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+}
+
+.account-page .pr-eyebrow,
+.community-page .pr-eyebrow,
+.studio-shell .studio-page-eyebrow {
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* Flat surfaces: hairline border, 2px radius, never a shadow. */
+.account-page *,
+.community-page *,
+.studio-shell *,
+.notifications-page *,
+.checkout-page * {
+  box-shadow: none;
+}
+
+.account-page .account-panel,
+.account-page .reader-record-card,
+.account-page .account-home-card,
+.account-page .account-desk-section,
+.account-page .membership-return-panel,
+.notifications-page .notification-card,
+.notifications-page .notification-row,
+.checkout-page .checkout-panel,
+.checkout-page .checkout-summary {
+  background: var(--color-surface-lowest);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+}
+
+.account-page .account-home-stat strong,
+.account-page .account-home-stat .account-home-stat-value {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Reader desk: horizontal tab row, sentence case, underline on the active tab. */
+.account-page .account-tab-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 24px;
+  overflow-x: auto;
+  padding: 0;
+  border-bottom: 1px solid var(--color-outline-variant);
+  scrollbar-width: thin;
+}
+
+.account-page .account-tab-row .account-top-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.account-page .account-tab-row .account-top-tab:hover {
+  color: var(--color-on-surface);
+}
+
+.account-page .account-tab-row .account-top-tab.is-active,
+.account-page .account-tab-row .account-top-tab[aria-current='page'] {
+  background: transparent;
+  border-bottom: 2px solid var(--color-primary);
+  color: var(--color-primary);
+}
+
+.account-page .account-desk-rows li,
+.account-page .reader-record-list li {
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+
+.account-page .account-status-chip {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-low);
+  color: var(--color-on-surface-variant);
+  font-size: 12px;
+}
+
+/* Community: left rail (3 cols), thread (5 cols) and right panel (4 cols). */
+.community-page .community-salon-rail {
+  border-right: 1px solid var(--color-outline-variant);
+  background: transparent;
+}
+
+.community-page .community-channel-item,
+.community-page .community-salon-item {
+  border-radius: 2px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.community-page .community-channel-item.is-active,
+.community-page .community-channel-item[aria-current='page'] {
+  background: var(--color-surface-low);
+  color: var(--color-primary);
+}
+
+.community-page .community-panel {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+}
+
+.community-page .community-salon-panel {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-low);
+}
+
+.community-page .community-bubble {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+  box-shadow: none;
+}
+
+.community-page .community-message.is-own .community-bubble {
+  border-color: var(--color-outline);
+  background: var(--color-surface-low);
+}
+
+.community-page .community-bubble-more,
+.community-page .community-reaction,
+.community-page .community-reaction-add {
+  border-radius: 2px;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.community-page .community-composer,
+.community-page .community-composer-box {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+}
+
+/* Studio: 256px ruled sidebar, sentence-case group labels, flat cards. */
+.studio-shell .studio-sidebar {
+  width: 256px;
+  border-right: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-low);
+}
+
+.studio-shell .studio-nav-group-label {
+  color: var(--color-on-surface-variant);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.studio-shell .studio-nav-link,
+.studio-shell .studio-tab {
+  min-height: 40px;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+  color: var(--color-on-surface-variant);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.studio-shell .studio-nav-link:hover,
+.studio-shell .studio-tab:hover {
+  background: var(--color-surface-container);
+  color: var(--color-on-surface);
+}
+
+.studio-shell .studio-nav-link.active,
+.studio-shell .studio-nav-link[aria-current='page'],
+.studio-shell .studio-tab.active,
+.studio-shell .studio-tab[aria-current='page'] {
+  border-left-color: var(--color-primary);
+  background: var(--color-surface-lowest);
+  color: var(--color-primary);
+}
+
+.studio-shell .studio-topbar {
+  border-bottom: 1px solid var(--color-outline-variant);
+  background: var(--color-background);
+}
+
+.studio-shell .studio-dashboard-metric,
+.studio-shell .studio-dashboard-card,
+.studio-shell .studio-form-section,
+.studio-shell .receipt-card,
+.studio-shell .studio-shop-card {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+  box-shadow: none;
+}
+
+.studio-shell .studio-dashboard-metric strong,
+.studio-shell .studio-dashboard-metric-value {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.studio-shell .studio-data-table-wrap,
+.studio-shell .studio-payment-table-wrap,
+.studio-shell .studio-accounts-log-table-wrap {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+}
+
+.studio-shell .studio-data-table th,
+.studio-shell .studio-table th {
+  color: var(--color-on-surface-variant);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.studio-shell .studio-data-table td {
+  border-bottom: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+/* Shared controls: plum fill, white text, 4px radius, 44px tall. */
+.account-page :is(.button, button.button-primary, button.button-outline),
+.community-page :is(.button, button.button-primary, button.button-outline),
+.studio-shell :is(.button, button.button-primary, button.button-outline),
+.checkout-page :is(.button, button.button-primary, button.button-outline),
+.notifications-page :is(.button, button.button-primary, button.button-outline) {
+  min-height: 44px;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.account-page :is(button.button-primary, .button-primary),
+.community-page :is(button.button-primary, .button-primary),
+.studio-shell :is(button.button-primary, .button-primary),
+.checkout-page :is(button.button-primary, .button-primary),
+.notifications-page :is(button.button-primary, .button-primary) {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.account-page :is(button.button-primary, .button-primary):hover,
+.community-page :is(button.button-primary, .button-primary):hover,
+.studio-shell :is(button.button-primary, .button-primary):hover {
+  background: var(--color-plum-hover);
+}
+
+.account-page :is(button.button-outline, .button-outline),
+.community-page :is(button.button-outline, .button-outline),
+.studio-shell :is(button.button-outline, .button-outline),
+.checkout-page :is(button.button-outline, .button-outline) {
+  border: 1px solid var(--color-primary);
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.account-page input:not([type='checkbox']):not([type='radio']),
+.account-page textarea,
+.account-page select,
+.community-page input:not([type='checkbox']):not([type='radio']),
+.community-page textarea,
+.community-page select,
+.studio-shell input:not([type='checkbox']):not([type='radio']),
+.studio-shell textarea,
+.studio-shell select,
+.checkout-page input:not([type='checkbox']):not([type='radio']),
+.checkout-page textarea,
+.checkout-page select {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 2px;
+  background: var(--color-surface-lowest);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+.account-page input:focus-visible,
+.account-page textarea:focus-visible,
+.account-page select:focus-visible,
+.community-page input:focus-visible,
+.community-page textarea:focus-visible,
+.studio-shell input:focus-visible,
+.studio-shell textarea:focus-visible,
+.studio-shell select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Studio tables become stacked cards on phones. */
+@media (max-width: 639px) {
+  .studio-shell .studio-data-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .studio-shell .studio-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .studio-shell .studio-data-table,
+  .studio-shell .studio-data-table tbody,
+  .studio-shell .studio-data-table tr,
+  .studio-shell .studio-data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .studio-shell .studio-data-table tr {
+    margin-bottom: 12px;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 2px;
+    background: var(--color-surface-lowest);
+  }
+
+  .studio-shell .studio-data-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-outline-variant);
+    text-align: right;
+  }
+
+  .studio-shell .studio-data-table tr td:last-child {
+    border-bottom: 0;
+  }
+
+  .studio-shell .studio-data-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--color-on-surface-variant);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+  }
+}

@@ -3346,7 +3346,9 @@ body[data-pe-scrolled='true'] .page-main {
   .pe-mobile-strip a,
   .pe-mobile-nav a,
   .pe-footer a,
-  .pe-underlined-link {
+  .pe-underlined-link,
+  .pe-week-item h3 a,
+  .pe-week-item h3 a:hover {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
