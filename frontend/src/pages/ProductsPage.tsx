@@ -5,6 +5,7 @@ import type { ProductType } from '../features/products/productTypes'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
 import { usePageMeta } from '../hooks/usePageMeta'
 import Money from '../components/common/Money'
+import Photo from '../components/common/Photo'
 import './StudioProducts.css'
 
 const typeLabels: Record<ProductType, string> = {
@@ -68,14 +69,20 @@ function ProductsPage() {
       ) : (
         <div className="public-products-grid">
           {products.map((product) => (
-            <article className="public-product-card" key={product.id}>
-              {product.coverImageUrl && (
-                <img
-                  alt=""
-                  className="public-product-card-cover"
-                  src={product.coverImageUrl}
+            <article className="public-product-card pe-product-card" key={product.id}>
+              <Link
+                aria-label={product.name}
+                className="pe-product-photo"
+                to={`/products/${encodeURIComponent(product.slug)}`}
+              >
+                <Photo
+                  alt={product.name}
+                  fallbackTitle={product.name}
+                  ratio="portrait"
+                  sizes="(min-width: 1200px) 380px, (min-width: 800px) 33vw, 100vw"
+                  src={product.coverImageUrl ?? undefined}
                 />
-              )}
+              </Link>
               <div className="public-product-card-body">
                 <div className="public-product-badges">
                   <span className="public-product-badge">

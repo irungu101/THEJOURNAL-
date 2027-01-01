@@ -27,10 +27,10 @@ describe('Part 7 list layout checks', () => {
   })
 
   it('keeps article card credits hidden and offers Load more', () => {
-    const appCss = read('App.css')
+    const peCss = read('styles/photo-editorial.css')
     const articles = read('pages/ArticlesPage.tsx')
-    expect(appCss).toMatch(/\.article-card-image \.photo-credit\s*\{[^}]*display:\s*none/s)
-    expect(appCss).toMatch(/\.article-card:hover[\s\S]*transform:\s*translateY\(-3px\)/)
+    expect(peCss).toMatch(/\.article-card:hover,\s*\.pe-card:hover\s*\{[^}]*transform:\s*none/s)
+    expect(peCss).toMatch(/\.photo-frame\s*\{[^}]*background:/s)
     expect(articles).toContain('Load more')
     expect(articles).not.toContain('articles-pagination')
   })

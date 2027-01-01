@@ -2,6 +2,7 @@ import { ArrowRight, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Money from '../components/common/Money'
+import Photo from '../components/common/Photo'
 import { usePublicEvents } from '../features/events/eventQueries'
 import type { PublicEvent } from '../features/events/eventTypes'
 import { useSiteSettings } from '../features/site/SiteSettingsContext'
@@ -51,12 +52,25 @@ function EventCard({ event, now }: { event: PublicEvent; now: number }) {
   const status = eventStatus(event, now)
   const price = fromPrice(event)
   return (
-    <article className="event-list-card">
-      <div className="event-date-block" aria-hidden="true">
-        <span className="event-date-month">{parts ? MONTHS[parts.month - 1] : '—'}</span>
-        <span className="event-date-day">{parts ? parts.day : '—'}</span>
-      </div>
+    <article className="event-list-card pe-event-card">
+      <Link
+        aria-label={event.title}
+        className="pe-event-photo"
+        to={`/events/${encodeURIComponent(event.slug)}`}
+      >
+        <Photo
+          alt={event.title}
+          fallbackTitle={event.title}
+          ratio="card"
+          sizes="(min-width: 1200px) 380px, (min-width: 800px) 33vw, 100vw"
+          src={event.coverImageUrl ?? undefined}
+        />
+      </Link>
       <div className="event-list-card-body">
+        <p className="pe-event-date">
+          <span className="event-date-month">{parts ? MONTHS[parts.month - 1] : '—'}</span>{' '}
+          <span className="event-date-day">{parts ? parts.day : '—'}</span>
+        </p>
         <div className="event-list-card-top">
           <span className={`event-status is-${status.toLowerCase().replace(/\s+/g, '-')}`}>
             {status}
@@ -95,14 +109,6 @@ function EventCard({ event, now }: { event: PublicEvent; now: number }) {
           </Link>
         </div>
       </div>
-      {event.coverImageUrl && (
-        <img
-          alt=""
-          className="event-list-card-cover"
-          loading="lazy"
-          src={event.coverImageUrl}
-        />
-      )}
     </article>
   )
 }
