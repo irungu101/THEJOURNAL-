@@ -337,11 +337,39 @@ a {
   color: var(--ink-muted);
 }
 
+.photo-meta .photo-credit {
+  position: static;
+  z-index: auto;
+  display: inline;
+  padding: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  align-items: baseline;
+  justify-content: flex-start;
+}
+
 /* Dark mode: keep captions readable. */
 [data-theme='dark'] .photo-meta,
 [data-theme='dark'] .photo-caption,
 [data-theme='dark'] .photo-credit {
   color: var(--ink-muted);
+}
+
+.photo-meta .photo-credit {
+  position: static;
+  z-index: auto;
+  display: inline;
+  padding: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  align-items: baseline;
+  justify-content: flex-start;
 }
 
 /* ============================================================= Masthead ==== */
@@ -971,14 +999,19 @@ body[data-pe-scrolled='true'] .page-main {
     gap: 0;
   }
 
-  .site-header .pe-nav {
+  .site-header.pe-header .desktop-nav.pe-nav {
+    display: flex !important;
     justify-content: flex-start;
     gap: 20px;
     width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding: 0;
+    padding: 0 48px 0 52px;
+  }
+
+  .site-header.pe-header .pe-compact-wordmark {
+    display: none;
   }
 
   .site-header .pe-nav::-webkit-scrollbar {
@@ -2594,9 +2627,14 @@ body[data-pe-scrolled='true'] .page-main {
 }
 
 .pe-membership-hero-photo {
-  grid-column: span 6;
-  grid-column-start: 7;
+  grid-column: 7 / span 6;
   min-width: 0;
+}
+
+.pe-membership-hero-photo .photo,
+.pe-membership-hero-photo .photo-frame,
+.pe-membership-hero-photo img {
+  width: 100%;
 }
 
 .pe-membership-status {
@@ -3375,4 +3413,19 @@ body[data-pe-scrolled='true'] .page-main {
 .contact-page select {
   max-width: 100%;
   box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .pe-story-card a,
+  .pe-feature-copy a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .site-header.pe-header .pe-nav .nav-link {
+    flex: 0 0 auto;
+  }
 }
