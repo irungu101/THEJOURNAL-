@@ -374,3 +374,7 @@
     font-size: 30px;
   }
 }
+
+.auth-card {
+  max-width: 440px;
+}

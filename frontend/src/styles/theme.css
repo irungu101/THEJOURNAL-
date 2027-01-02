@@ -1,43 +1,47 @@
-/* Shared light/dark theme tokens for The Journal.
-   Light is always the default. Dark mode is opt-in through [data-theme='dark']. */
+/* Shared light/dark theme aliases for The Journal.
+   Light is always the default. Dark mode is opt-in through [data-theme='dark'].
+   Tokens live in styles/editorial.css; this file only maps legacy names to
+   them so older page stylesheets keep working while they are migrated. */
 :root {
-  --color-page: var(--color-ivory);
-  --color-blush: #f3e6ec;
+  --color-page: var(--color-background);
+  --color-ivory: var(--color-background);
+  --color-blush: #f5f1ea;
   --color-surface: #ffffff;
-  --color-surface-soft: #f6f2fa;
-  --color-heading: var(--color-plum);
-  --color-accent-text: var(--color-purple);
-  --color-accent-soft: var(--color-lavender);
-  --color-danger: #842d35;
-  --color-danger-soft: #fbefef;
+  --color-surface-soft: #f5f1ea;
+  --color-heading: var(--color-on-surface);
+  --color-accent-text: var(--color-primary);
+  --color-accent-soft: #f5f1ea;
+  --color-danger: #8a1c1c;
+  --color-danger-soft: #fbeaea;
   --color-success: #21633d;
   --color-success-soft: #e6f0e8;
   --color-warning-soft: #fff4df;
-  --color-warning-text: #7a5b1e;
-  --color-shadow: 0 18px 48px rgb(48 22 72 / 10%);
+  --color-warning-text: #6b4e16;
+  --color-shadow: none;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --color-page: #141118;
-  --color-blush: #141118;
-  --color-surface: #1d1924;
-  --color-surface-soft: #262030;
-  --color-heading: #f2e9ff;
-  --color-accent-text: #c6aaf0;
-  --color-accent-soft: #2e2238;
-  --color-ink: #ece7f0;
-  --color-ink-soft: #c9c1d3;
-  --color-muted: #a79fb2;
-  --color-line: #382f43;
-  --color-lavender-hover: #3a2b47;
+  --color-page: #151215;
+  --color-ivory: #151215;
+  --color-blush: #1e1a1d;
+  --color-surface: #1e1a1d;
+  --color-surface-soft: #1e1a1d;
+  --color-heading: #f4efea;
+  --color-accent-text: #e5b8e6;
+  --color-accent-soft: #1e1a1d;
+  --color-ink: #f4efea;
+  --color-ink-soft: #b9afb5;
+  --color-muted: #b9afb5;
+  --color-line: #2e282c;
+  --color-lavender-hover: #1e1a1d;
   --color-danger: #ff9aa5;
   --color-danger-soft: #3a2026;
   --color-success: #8fd6a8;
   --color-success-soft: #1f3328;
   --color-warning-soft: #3a2f1c;
   --color-warning-text: #f0cf8a;
-  --color-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+  --color-shadow: none;
 }
 
 html,
@@ -56,22 +60,21 @@ body {
   gap: 7px;
   padding: 0 10px;
   border: 1px solid var(--color-line);
-  border-radius: 999px;
-  background: var(--color-surface);
+  border-radius: 4px;
+  background: transparent;
   color: var(--color-ink-soft);
   cursor: pointer;
   font: inherit;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .theme-toggle:hover {
-  background: var(--color-accent-soft);
   color: var(--color-heading);
 }
 
 .theme-toggle:focus-visible {
-  outline: 2px solid var(--color-purple);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -79,38 +82,12 @@ body {
   padding: 0 14px;
 }
 
-/* Dark mode adjustments for decorative gradients and translucent chrome. */
 [data-theme='dark'] .site-header {
-  background: #211a29;
-  border-top-color: #6f4ea0;
-}
-
-[data-theme='dark'] .site-header[data-scrolled='true'] {
-  box-shadow: 0 9px 24px rgb(0 0 0 / 45%);
-}
-
-[data-theme='dark'] .studio-topbar {
-  background: rgb(29 25 36 / 88%);
+  background: var(--color-background);
 }
 
 [data-theme='dark'] .studio-sidebar {
   background: var(--color-surface);
-}
-
-[data-theme='dark'] .landing-hero {
-  background:
-    radial-gradient(ellipse 58% 62% at 86% 32%, rgb(118 80 168 / 32%) 0%, transparent 70%),
-    linear-gradient(180deg, #1b1424 0%, #17131e 54%, var(--color-page) 100%);
-}
-
-[data-theme='dark'] .auth-screen {
-  background:
-    radial-gradient(circle at top left, rgb(118 80 168 / 20%), transparent 55%),
-    var(--color-page);
-}
-
-[data-theme='dark'] .auth-card {
-  box-shadow: 0 18px 48px rgb(0 0 0 / 45%);
 }
 
 [data-theme='dark'] .auth-error {
@@ -132,39 +109,9 @@ body {
   color: var(--color-danger);
 }
 
-[data-theme='dark'] .landing-hero-visual::before {
-  background: radial-gradient(
-    ellipse 56% 52% at 50% 56%,
-    rgb(150 110 210 / 30%) 0%,
-    rgb(126 92 180 / 14%) 42%,
-    rgb(126 92 180 / 0%) 72%
-  );
-}
-
-[data-theme='dark'] .landing-membership-band {
-  border: 1px solid #3a2b4d;
-}
-
-[data-theme='dark'] .community-skeleton span {
-  background: linear-gradient(90deg, #2a2333 25%, #332b3e 50%, #2a2333 75%);
-}
-
-[data-theme='dark'] .route-loading span {
-  background: linear-gradient(90deg, #2a2333 25%, #332b3e 50%, #2a2333 75%);
-}
-
-[data-theme='dark'] .studio-dashboard-metric:hover {
-  border-color: #5b4472;
-}
-
-[data-theme='dark'] img.article-card-image,
-[data-theme='dark'] .featured-article-image img {
-  filter: brightness(0.92);
-}
-
 [data-theme='dark'] ::selection {
-  background: #4a3566;
-  color: #f2e9ff;
+  background: #4a2146;
+  color: #f4efea;
 }
 
 [data-theme='dark'] input,

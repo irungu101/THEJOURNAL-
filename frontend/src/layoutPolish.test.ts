@@ -18,7 +18,7 @@ function cssFiles(dir: string): string[] {
 describe('layout foundation static checks', () => {
   it('uses one 1320px container and one 760px reading column', () => {
     expect(editorialCss).toMatch(/--container:\s*1320px/)
-    expect(editorialCss).toMatch(/--measure:\s*760px/)
+    expect(editorialCss).toMatch(/--measure:\s*700px/)
     expect(foundationCss).toMatch(
       /\.ed-container,\s*\n\.container,\s*\n\.section-wrap,\s*\n\.page-container,\s*\n\.page-heading-inner,\s*\n\.header-inner\s*\{[^}]*max-width:\s*var\(--container\)/,
     )

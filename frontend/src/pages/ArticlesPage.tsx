@@ -1,11 +1,10 @@
-import { RefreshCw, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import ArticleCard from '../components/common/ArticleCard'
-import Container from '../components/common/Container'
-import FeaturedArticle from '../components/common/FeaturedArticle'
+import Photo from '../components/common/Photo'
 import { useArticles, useCategories } from '../features/articles/articleQueries'
-import { toArticleCardData } from '../features/articles/articleUtils'
+import { formatArticleDate, toArticleCardData } from '../features/articles/articleUtils'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 const SORT_OPTIONS = [
@@ -16,7 +15,7 @@ const SORT_OPTIONS = [
 
 function ArticlesPage() {
   usePageMeta(
-    'Articles — The Journal',
+    'Stories — The Journal',
     'Read essays, criticism and opinion from The Journal.',
   )
   const [searchParams, setSearchParams] = useSearchParams()
@@ -33,6 +32,7 @@ function ArticlesPage() {
   const [searchTerm, setSearchTerm] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
   const [loadedArticles, setLoadedArticles] = useState<ReturnType<typeof toArticleCardData>[]>([])
+  const railRef = useRef<HTMLUListElement>(null)
 
   if (urlQuery !== prevUrlQuery) {
     setPrevUrlQuery(urlQuery)
@@ -56,6 +56,12 @@ function ArticlesPage() {
   }, [searchTerm, urlQuery, searchParams, setSearchParams])
 
   const { data: categories = [] } = useCategories()
+
+  const latestQuery = useArticles({ pageSize: 12, ordering: '-published_at' })
+  const latestCards = useMemo(
+    () => (latestQuery.data?.results ?? []).map(toArticleCardData),
+    [latestQuery.data],
+  )
 
   const matchingCategory = useMemo(() => {
     if (!categoryParam) return null
@@ -121,30 +127,111 @@ function ArticlesPage() {
     })
   }, [articlesResponse, articles, page])
 
-  const featuredStory = loadedArticles.find((article) => article.featured)
-  const remainingArticles = featuredStory
-    ? loadedArticles.filter((article) => article.slug !== featuredStory.slug)
-    : loadedArticles
-  const hasActiveFilters = Boolean(urlQuery || categoryParam || accessParam || sortParam !== '-published_at')
+  const hasActiveFilters = Boolean(
+    urlQuery || categoryParam || accessParam || sortParam !== '-published_at',
+  )
+  const showHeroAndRail = !hasActiveFilters && latestCards.length > 0
+  const heroStory =
+    latestCards.find((article) => article.featured) ?? latestCards[0] ?? null
+  const railStories = latestCards.slice(0, 8)
   const hasMoreArticles = loadedArticles.length < totalCount && page < totalPages
   const showInitialSkeleton = isLoading && loadedArticles.length === 0
 
+  function scrollRail(direction: 1 | -1) {
+    const track = railRef.current
+    if (!track) return
+    track.scrollBy({ left: direction * Math.max(240, track.clientWidth * 0.8), behavior: 'smooth' })
+  }
+
   return (
     <>
-      <section className="page-heading">
-        <Container>
-          <span className="pr-eyebrow">Stories to spend time with</span>
-          <h1>Articles</h1>
-          <p>
-            Independent, opinion-led writing on politics, culture, social life,
-            and the questions we carry between them.
-          </p>
-        </Container>
+      {showHeroAndRail && heroStory && (
+        <>
+          <section className="pe-stories-hero" aria-label="Featured story">
+            <Photo
+              alt={heroStory.title}
+              className="pe-hero-photo"
+              fetchPriority="high"
+              loading="eager"
+              overlayChildren={
+                <>
+                  <span className="photo-overlay-deck">{heroStory.excerpt}</span>
+                  <Link className="photo-overlay-link" to={`/articles/${heroStory.slug}`}>
+                    Read
+                  </Link>
+                </>
+              }
+              overlayKicker={heroStory.category}
+              overlayTitle={heroStory.title}
+              ratio="hero"
+              sizes="100vw"
+              src={heroStory.photo.src}
+              srcSet={heroStory.photo.srcSet}
+            />
+          </section>
+
+          <section className="pe-rail-band" aria-label="Latest stories">
+            <div className="ed-container">
+              <div className="pe-rail-head">
+                <h2>Latest stories</h2>
+                <div className="pe-rail-arrows">
+                  <button
+                    aria-label="Scroll latest stories left"
+                    className="pe-rail-arrow"
+                    onClick={() => scrollRail(-1)}
+                    type="button"
+                  >
+                    <ChevronLeft aria-hidden="true" size={18} />
+                  </button>
+                  <button
+                    aria-label="Scroll latest stories right"
+                    className="pe-rail-arrow"
+                    onClick={() => scrollRail(1)}
+                    type="button"
+                  >
+                    <ChevronRight aria-hidden="true" size={18} />
+                  </button>
+                </div>
+              </div>
+              <ul className="pe-rail-track" ref={railRef}>
+                {railStories.map((article) => (
+                  <li key={article.slug}>
+                    <Link className="pe-rail-card" to={`/articles/${article.slug}`}>
+                      <span className="pe-rail-date">{formatArticleDate(article.publishedAt)}</span>
+                      <Photo
+                        alt={article.title}
+                        ratio="thumbnail"
+                        sizes="180px"
+                        src={article.photo.src}
+                        srcSet={article.photo.srcSet}
+                      />
+                      <span className="pe-rail-title">{article.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section className="pe-stories-head ed-container" aria-labelledby="stories-heading">
+        <h1
+          className={showHeroAndRail && heroStory ? 'pe-stories-kicker' : 'pe-stories-title'}
+          id="stories-heading"
+        >
+          Stories
+        </h1>
+        <p className="pe-stories-intro">
+          Independent, opinion-led writing on politics, culture, social life, and
+          the questions we carry between them.
+        </p>
       </section>
-      <section className="articles-content" id="articles-content">
-        <Container>
-          <div className="article-toolbar">
-            <label className="article-search">
+
+      <section className="articles-content pe-stories-content" id="articles-content">
+        <div className="ed-container">
+          <div className="article-toolbar pe-toolbar">
+            <label className="article-search pe-search-field">
               <Search size={17} aria-hidden="true" />
               <span className="sr-only">Filter articles</span>
               <input
@@ -158,7 +245,12 @@ function ArticlesPage() {
               <span>Sort</span>
               <select
                 id="article-sort"
-                onChange={(event) => updateFilter('sort', event.target.value === '-published_at' ? '' : event.target.value)}
+                onChange={(event) =>
+                  updateFilter(
+                    'sort',
+                    event.target.value === '-published_at' ? '' : event.target.value,
+                  )
+                }
                 value={ordering}
               >
                 {SORT_OPTIONS.map((option) => (
@@ -173,10 +265,14 @@ function ArticlesPage() {
             </span>
           </div>
 
-          <div className="article-category-chips" role="group" aria-label="Filter by category">
+          <div
+            className="pe-tabs"
+            role="group"
+            aria-label="Filter by category"
+          >
             <button
               aria-pressed={!activeCategorySlug}
-              className={`category-chip${!activeCategorySlug ? ' is-active' : ''}`}
+              className={`pe-tab${!activeCategorySlug ? ' is-active' : ''}`}
               onClick={() => updateFilter('category', '')}
               type="button"
             >
@@ -185,7 +281,7 @@ function ArticlesPage() {
             {categories.map((item) => (
               <button
                 aria-pressed={activeCategorySlug === item.slug}
-                className={`category-chip${activeCategorySlug === item.slug ? ' is-active' : ''}`}
+                className={`pe-tab${activeCategorySlug === item.slug ? ' is-active' : ''}`}
                 key={item.slug}
                 onClick={() => updateFilter('category', item.slug)}
                 type="button"
@@ -197,14 +293,15 @@ function ArticlesPage() {
 
           {showInitialSkeleton ? (
             <>
-              <p className="sr-only" role="status">Loading stories from the journal…</p>
-              <div aria-hidden="true" className="article-grid article-grid-home">
+              <p className="sr-only" role="status">
+                Loading stories from the journal…
+              </p>
+              <div aria-hidden="true" className="pe-stories-grid">
                 {Array.from({ length: 6 }).map((_, index) => (
                   <div className="article-card article-card-skeleton" key={index}>
                     <div className="skeleton-block skeleton-image" />
                     <div className="article-card-copy">
                       <div className="skeleton-line skeleton-line-short" />
-                      <div className="skeleton-line" />
                       <div className="skeleton-line" />
                       <div className="skeleton-line skeleton-line-medium" />
                     </div>
@@ -213,7 +310,7 @@ function ArticlesPage() {
               </div>
             </>
           ) : isError ? (
-            <div className="articles-error" role="alert">
+            <div className="articles-error pe-state" role="alert">
               <h2>Unable to load stories.</h2>
               <p>
                 {error instanceof Error
@@ -230,29 +327,15 @@ function ArticlesPage() {
                 Try again
               </button>
             </div>
-          ) : remainingArticles.length > 0 || featuredStory ? (
+          ) : loadedArticles.length > 0 ? (
             <>
-              {featuredStory && (
-                <section aria-label="Featured article" className="articles-featured">
-                  <span className="eyebrow">Featured writing</span>
-                  <FeaturedArticle article={featuredStory} />
-                </section>
-              )}
-              {remainingArticles.length > 0 && (
-                <section aria-label="Latest articles" className="articles-latest">
-                  <div className="articles-latest-heading">
-                    <h2>Latest writing</h2>
-                    <span>Most recent first</span>
-                  </div>
-                  <div className="article-grid article-grid-home">
-                    {remainingArticles.map((article) => (
-                      <ArticleCard article={article} key={article.slug} />
-                    ))}
-                  </div>
-                </section>
-              )}
+              <div className="pe-stories-grid" aria-label="Latest articles">
+                {loadedArticles.map((article) => (
+                  <ArticleCard article={article} key={article.slug} />
+                ))}
+              </div>
               {hasMoreArticles && (
-                <div className="articles-load-more">
+                <div className="articles-load-more pe-load-more">
                   <button
                     className="button button-outline"
                     disabled={isFetching}
@@ -265,7 +348,7 @@ function ArticlesPage() {
               )}
             </>
           ) : (
-            <div className="empty-results">
+            <div className="empty-results pe-empty">
               <h2>No stories found just yet.</h2>
               <p>
                 {hasActiveFilters
@@ -279,7 +362,7 @@ function ArticlesPage() {
               )}
             </div>
           )}
-        </Container>
+        </div>
       </section>
     </>
   )
