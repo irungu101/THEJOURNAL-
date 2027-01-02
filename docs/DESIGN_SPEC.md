@@ -352,10 +352,14 @@ main nav and footer; footer columns "The site" -> "The magazine", "Legal" ->
 
 ### Deliberate deviations and skipped items
 
-- Reader area, community and Studio keep their existing structure and the
-  benchmark override layers (`benchmark.css`, `foundation-fix.css`, old page
-  sheets). Part 9 (structural rebuild and removal of the override layers) was
-  not done in this pass; they inherit the updated tokens only.
+- Reader area, community and Studio: `styles/connected-editorial.css` (loaded
+  last) applies the v2 palette, Newsreader headings, flat hairline panels with
+  2px radius, 4px plum buttons, sentence-case labels and the 44px targets. The
+  existing structural layers (`benchmark.css`, `foundation-fix.css`) hold the
+  12-column reader desk with a horizontal tab row, the community rail / thread /
+  panel columns, the 256px ruled Studio sidebar with grouped navigation, stat
+  cards and ruled tables that become stacked cards on phones (<=639px), so they
+  are still used and were not removed.
 - The homepage cover excerpt is generated from real fields (title, author,
   category) because the list API does not return a separate excerpt field.
 - The membership hero photo uses a featured article cover or the owner cutout
@@ -363,8 +367,15 @@ main nav and footer; footer columns "The site" -> "The magazine", "Legal" ->
 - The Nowness-style dark top bar is the existing announcement banner (shown
   only when an announcement is active), not a new permanent bar.
 - E2E alignment spec: 7/7 pass across six widths (1440, 1280, 1024, 768, 390,
-  375). Full nine-width layout audit, screenshots and the Playwright crawl were
-  not completed before budget ran out (see final report).
-- Tests: frontend 437 tests / 87 files before, 466 tests / 91 files after (all pass). Updated tests that
+  375).
+- Layout audit (`e2e/tests/layout-audit.spec.ts`, 166 route visits, 9 widths,
+  light and dark): page-overflow 0, beyond-viewport 0, clipped-text 0,
+  header-overlap 0, fixed-overlap 0, touch-target budget violations 0 (after
+  fixing week, feature-aside and footer links to 44px and hiding Studio table
+  headers on phones without clipped text). Small-text findings (12 to 13px
+  labels and meta, 16k rows) and touch-inline findings (104 inline prose links)
+  remain outside the budget by design of the audit.
+- `e2e/tests/crawl.spec.ts` journeys test (mobile menu, empty form validation, paid article gate, pass/ticket layout): pass on the threaded local server. Screenshots in `e2e/screenshots/pe-*.png`.
+- Tests: frontend 437 tests / 87 files before, 471 tests / 92 files after (all pass). Updated tests that
   pinned old visuals: editorial tokens, foundation wording, footer columns,
   header label, fonts, article card hover, homepage section ids/order.

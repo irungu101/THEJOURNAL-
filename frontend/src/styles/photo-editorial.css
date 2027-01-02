@@ -963,8 +963,8 @@ body[data-pe-scrolled='true'] .page-main {
   :root {
     --pe-utility-h: 0px;
     --pe-masthead-h: 56px;
-    --pe-navbar-h: 40px;
-    --pe-collapse-delta: 40px;
+    --pe-navbar-h: 44px;
+    --pe-collapse-delta: 44px;
   }
 
   .site-header.pe-header .pe-utility {
@@ -1008,6 +1008,16 @@ body[data-pe-scrolled='true'] .page-main {
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     padding: 0 48px 0 52px;
+  }
+
+  .site-header.pe-header .desktop-nav.pe-nav .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   .site-header.pe-header .pe-compact-wordmark {
@@ -3385,6 +3395,7 @@ body[data-pe-scrolled='true'] .page-main {
   .pe-mobile-nav a,
   .pe-footer a,
   .pe-underlined-link,
+  .pe-cover-title a,
   .pe-week-item h3 a,
   .pe-week-item h3 a:hover,
   .pe-feature-aside li a,
