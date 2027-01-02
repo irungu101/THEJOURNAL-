@@ -25,12 +25,12 @@ describe('Part 4 redesign checks', () => {
     expect(readHrefs).toEqual(['/articles', '/articles#categories', '/#newsletter'])
 
     const siteColumn = within(columns[1] as HTMLElement)
-    expect(siteColumn.getByRole('heading', { name: 'The site' })).toBeInTheDocument()
+    expect(siteColumn.getByRole('heading', { name: 'The magazine' })).toBeInTheDocument()
     const siteHrefs = siteColumn.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(siteHrefs).toEqual(['/about', '/contact', '/membership'])
+    expect(siteHrefs).toEqual(['/about', '/membership', '/community', '/contact'])
 
     const legalColumn = within(columns[2] as HTMLElement)
-    expect(legalColumn.getByRole('heading', { name: 'Legal' })).toBeInTheDocument()
+    expect(legalColumn.getByRole('heading', { name: 'Small print' })).toBeInTheDocument()
     const legalHrefs = legalColumn.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(legalHrefs).toEqual([
       '/terms-of-service',
@@ -69,7 +69,7 @@ describe('Part 4 redesign checks', () => {
     const foundation = readFileSync(resolve(__dirname, '../styles/layout-foundation.css'), 'utf8')
     const editorial = readFileSync(resolve(__dirname, '../styles/editorial.css'), 'utf8')
     expect(foundation).toMatch(/\.ed-measure[\s\S]*?max-width:\s*var\(--measure\)/)
-    expect(editorial).toMatch(/--measure:\s*760px/)
+    expect(editorial).toMatch(/--measure:\s*700px/)
     expect(foundation).toMatch(/\.ed-reading-column/)
   })
 })

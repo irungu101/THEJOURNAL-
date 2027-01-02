@@ -36,9 +36,11 @@ describe('Shared benchmark primitives', () => {
     expect(css).toMatch(/\.pr-table\s*\{[^}]*border-collapse:\s*collapse/)
   })
 
-  it('loads Cormorant Garamond and Lato with display=swap and preconnect', () => {
-    expect(indexHtml).toContain('Cormorant+Garamond')
-    expect(indexHtml).toContain('Lato:wght@400;700')
+  it('loads Bodoni Moda, Newsreader and Inter with display=swap and preconnect', () => {
+    expect(indexHtml).toContain('Bodoni+Moda')
+    expect(indexHtml).toContain('Newsreader')
+    expect(indexHtml).toContain('Inter:wght@400;500;600')
+    expect(indexHtml).toContain('display=swap')
     expect(indexHtml).toContain('display=swap')
     expect(indexHtml).toContain('preconnect')
     expect(indexHtml).toMatch(/rel="preload"[^>]*as="style"/)

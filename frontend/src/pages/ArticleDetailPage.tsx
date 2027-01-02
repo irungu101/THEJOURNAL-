@@ -2,6 +2,7 @@ import { ArrowLeft, Clock3, RefreshCw, Share2 } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EditorialPhoto from '../components/common/EditorialPhoto'
+import NewsletterForm from '../components/common/NewsletterForm'
 import { getArticleAccessBadge, getArticleAccessSummary } from '../features/articles/access'
 import { useReaderAccess } from '../features/articles/ReaderAccessContext'
 import { ApiError } from '../features/auth/apiClient'
@@ -63,7 +64,7 @@ function ArticleDetail({ slug }: { slug?: string }) {
 
   if (isAuthLoading || isLoading) {
     return (
-      <section className="article-not-found" role="status" aria-live="polite">
+      <section className="article-not-found ed-container" role="status" aria-live="polite">
         <span className="eyebrow">Opening the story</span>
         <h1>Loading article…</h1>
       </section>
@@ -73,12 +74,10 @@ function ArticleDetail({ slug }: { slug?: string }) {
   if (isError) {
     if (error instanceof ApiError && error.status === 404) {
       return (
-        <section className="article-not-found">
+        <section className="article-not-found ed-container">
           <span className="eyebrow">Not in this issue</span>
           <h1>We couldn’t find that story.</h1>
-          <p>
-            It may have moved, or it may not be published yet.
-          </p>
+          <p>It may have moved, or it may not be published yet.</p>
           <Link className="button button-primary" to="/articles">
             <ArrowLeft size={15} aria-hidden="true" /> Back to all articles
           </Link>
@@ -87,7 +86,7 @@ function ArticleDetail({ slug }: { slug?: string }) {
     }
 
     return (
-      <section className="article-not-found" role="alert">
+      <section className="article-not-found ed-container" role="alert">
         <span className="eyebrow">The journal is unavailable</span>
         <h1>Unable to load this story.</h1>
         <p>
@@ -113,20 +112,17 @@ function ArticleDetail({ slug }: { slug?: string }) {
 
   if (!article) {
     return (
-      <section className="article-not-found" role="alert">
+      <section className="article-not-found ed-container" role="alert">
         <span className="eyebrow">The journal is unavailable</span>
         <h1>Unable to load this story.</h1>
-        <p>
-          The article service did not return story details. Please try again.
-        </p>
+        <p>The article service did not return story details. Please try again.</p>
         <button
           className="button button-primary"
           disabled={isFetching}
           onClick={() => void refetch()}
           type="button"
         >
-          <RefreshCw size={15} aria-hidden="true" />
-          Try again
+          <RefreshCw size={15} aria-hidden="true" /> Try again
         </button>
         <Link className="text-link article-back-link" to="/articles">
           <ArrowLeft size={15} aria-hidden="true" /> Back to all articles
@@ -162,9 +158,9 @@ function ArticleDetail({ slug }: { slug?: string }) {
     article.slug,
   )
   const showAccessPanel =
-    accessType !== 'FREE'
-    && !article.has_full_content_access
-    && !isAuthLoading
+    accessType !== 'FREE' && !article.has_full_content_access && !isAuthLoading
+  const tocEntries = article.toc ?? []
+  const showContents = tocEntries.length > 0 && (tocEntries.length >= 3 || readingTime >= 8)
   const currentArticle = toArticleCardData({
     id: article.id,
     slug: article.slug,
@@ -192,7 +188,7 @@ function ArticleDetail({ slug }: { slug?: string }) {
         <header className="article-detail-header">
           <div className="article-detail-heading">
             <Link className="article-back-link" to="/articles">
-              <ArrowLeft size={15} aria-hidden="true" /> All writing
+              <ArrowLeft size={15} aria-hidden="true" /> All stories
             </Link>
             <div className="article-badges">
               <span className="category-label">{categoryName}</span>
@@ -219,14 +215,8 @@ function ArticleDetail({ slug }: { slug?: string }) {
             )}
             <div className="article-detail-meta">
               <span>By {authorName}</span>
-              {publishedAt && (
-                <time dateTime={publishedAt}>
-                  {formatArticleDate(publishedAt)}
-                </time>
-              )}
-              {updatedAt && (
-                <span>Updated {formatArticleDate(updatedAt)}</span>
-              )}
+              {publishedAt && <time dateTime={publishedAt}>{formatArticleDate(publishedAt)}</time>}
+              {updatedAt && <span>Updated {formatArticleDate(updatedAt)}</span>}
               <span>
                 <Clock3 size={14} aria-hidden="true" />
                 {readingTime} min read
@@ -258,42 +248,60 @@ function ArticleDetail({ slug }: { slug?: string }) {
               </a>
             </div>
           </div>
+        </header>
 
+        <div className="article-hero">
           <EditorialPhoto
             caption={article.image_caption || photo.alt}
             className="article-feature-photo"
             fetchPriority="high"
             loading="eager"
             photo={photo}
-            sizes="(min-width: 1200px) 1120px, calc(100vw - 48px)"
+            sizes="(min-width: 1200px) 1136px, calc(100vw - 32px)"
           />
-        </header>
+        </div>
 
         <div className="article-reading-layout">
-          <aside className="article-reading-aside">
-            <span>IN THIS STORY</span>
-            <span>{readingTime} minutes, at your pace</span>
-            {article.toc && article.toc.length > 0 && (
+          {showContents && (
+            <aside className="article-reading-aside">
+              <span className="pe-aside-label">In this story</span>
+              <span className="pe-aside-meta">{readingTime} minutes, at your pace</span>
               <nav aria-label="Table of contents" className="article-toc">
-                {article.toc.map((entry) => (
+                {tocEntries.map((entry) => (
                   <a href={`#${entry.id}`} key={entry.id}>
                     {entry.text}
                   </a>
                 ))}
               </nav>
-            )}
-            {tags.map((tag) => (
-              <span className="article-aside-tag" key={tag}>
-                {tag}
-              </span>
-            ))}
-          </aside>
+              {tags.length > 0 && (
+                <div className="article-aside-tags">
+                  {tags.map((tag) => (
+                    <span className="article-aside-tag" key={tag}>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </aside>
+          )}
           <section
             aria-labelledby="article-title"
             className="article-reading-content"
             id="article-content"
             ref={articleBodyRef}
           >
+            {showContents && (
+              <details className="pe-contents-inline">
+                <summary>Contents</summary>
+                <nav aria-label="Contents">
+                  {tocEntries.map((entry) => (
+                    <a href={`#${entry.id}`} key={entry.id}>
+                      {entry.text}
+                    </a>
+                  ))}
+                </nav>
+              </details>
+            )}
             {article.content?.length > 0 ? (
               <ArticleBody content={article.content} />
             ) : (
@@ -309,22 +317,54 @@ function ArticleDetail({ slug }: { slug?: string }) {
                 requiredMembershipPlan={article.required_membership_plan}
               />
             )}
+            <section className="pe-author-box" aria-label="About the author">
+              <span className="pe-author-avatar" aria-hidden="true">
+                {authorName.slice(0, 1).toUpperCase()}
+              </span>
+              <div>
+                <span className="pe-kicker">Written by</span>
+                <h2>{authorName}</h2>
+                <p>
+                  {authorName === 'The Journal'
+                    ? 'Reporting and essays from The Journal.'
+                    : `More writing by ${authorName} on The Journal.`}
+                </p>
+                <Link className="pe-underlined-link" to="/about">
+                  About The Journal
+                </Link>
+              </div>
+            </section>
           </section>
         </div>
 
-        <ArticleConversation article={article} />
+        <div className="article-conversation-wrap">
+          <ArticleConversation article={article} />
+        </div>
+
+        <section
+          className="ed-section pe-newsletter-band"
+          aria-labelledby="article-newsletter-heading"
+        >
+          <div className="pe-newsletter-inner">
+            <h2 id="article-newsletter-heading">The Journal newsletter</h2>
+            <p>New stories, once a week. Nothing else.</p>
+            <NewsletterForm />
+          </div>
+        </section>
       </article>
-      <ArticleNavigation
-        article={currentArticle}
-        articles={relatedArticles}
-        complete={Boolean(
-          !relatedQuery.isFetching
-          && relatedQuery.data
-          && relatedQuery.data.count === relatedQuery.data.results.length
-          && !relatedQuery.data.next
-          && !relatedQuery.data.previous
-        )}
-      />
+      <div className="article-nav-wrap">
+        <ArticleNavigation
+          article={currentArticle}
+          articles={relatedArticles}
+          complete={Boolean(
+            !relatedQuery.isFetching &&
+              relatedQuery.data &&
+              relatedQuery.data.count === relatedQuery.data.results.length &&
+              !relatedQuery.data.next &&
+              !relatedQuery.data.previous,
+          )}
+        />
+      </div>
     </div>
   )
 }

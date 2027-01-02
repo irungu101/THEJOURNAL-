@@ -52,7 +52,7 @@ describe('site settings and feature toggles', () => {
     const mainNav = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(mainNav).not.toHaveTextContent('Events')
     expect(mainNav).not.toHaveTextContent('Shop')
-    expect(mainNav).toHaveTextContent('Articles')
+    expect(mainNav).toHaveTextContent('Stories')
   })
 
   it('shows a friendly pause page for events when switched off', () => {

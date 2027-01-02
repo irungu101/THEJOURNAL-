@@ -35,25 +35,27 @@ describe('Benchmark restyle shell, home and pages', () => {
   it('keeps footer columns and branded copyright', () => {
     expect(footer).toContain('ed-footer')
     expect(footer).toContain('Read')
-    expect(footer).toContain('The site')
+    expect(footer).toContain('The magazine')
     expect(footer).toContain('The Journal')
   })
 
   it('builds the homepage from real data with all sections in order', () => {
     for (const id of [
       'featured-heading',
-      'latest-heading',
-      'categories-heading',
+      'this-week-heading',
+      'membership-heading',
       'about-heading',
       'newsletter-heading',
       'selected-work-heading',
     ]) {
       expect(home).toContain(`id="${id}"`)
     }
+    expect(home).toContain('aria-label="Feature row"')
     expect(home).not.toContain('ed-home-hero')
-    expect(home.indexOf('featured-heading')).toBeLessThan(home.indexOf('latest-heading'))
-    expect(home.indexOf('latest-heading')).toBeLessThan(home.indexOf('categories-heading'))
-    expect(home.indexOf('categories-heading')).toBeLessThan(home.indexOf('about-heading'))
+    expect(home.indexOf('featured-heading')).toBeLessThan(home.indexOf('this-week-heading'))
+    expect(home.indexOf('this-week-heading')).toBeLessThan(home.indexOf('aria-label="Feature row"'))
+    expect(home.indexOf('aria-label="Feature row"')).toBeLessThan(home.indexOf('membership-heading'))
+    expect(home.indexOf('membership-heading')).toBeLessThan(home.indexOf('about-heading'))
     expect(home.indexOf('about-heading')).toBeLessThan(home.indexOf('newsletter-heading'))
     expect(home.indexOf('newsletter-heading')).toBeLessThan(home.indexOf('selected-work-heading'))
     expect(home).toContain('useArticles')
@@ -72,7 +74,8 @@ describe('Benchmark restyle shell, home and pages', () => {
     expect(benchmarkCss).toMatch(/\.article-reading-content\s*\{[^}]*max-width:\s*var\(--measure\)/)
     expect(benchmarkCss).toMatch(/\.article-reading-aside\s*\{[^}]*position:\s*sticky/)
     expect(benchmarkCss).toMatch(/\.article-access-panel\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
-    expect(articles).toContain('<h1>Articles</h1>')
+    expect(articles).toContain('Stories')
+    expect(articles).toContain('Load more')
   })
 
   it('keeps reader tabs, community controls and studio navigation present', () => {

@@ -54,3 +54,22 @@ python manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading
 URL: http://127.0.0.1:8000/
 
 If Windows refuses connections under `--nothreading` when many parallel requests open, use the same command without `--nothreading` (as noted above).
+
+
+## Photo-editorial preview (Windows PowerShell, --nothreading)
+
+```powershell
+$env:E2E_DB_PATH = "$PWDackend\preview.sqlite3"
+$env:DJANGO_SETTINGS_MODULE = "config.e2e_settings"
+$env:E2E_FRONTEND_URL = "http://127.0.0.1:8000"
+
+cd frontend
+npm run build
+cd ..ackend
+python manage.py collectstatic --noinput
+python manage.py migrate --noinput
+python manage.py seed_e2e --yes
+python manage.py runserver 127.0.0.1:8000 --noreload --insecure --nothreading
+```
+
+Stable URL: http://127.0.0.1:8000/

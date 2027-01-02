@@ -28,6 +28,9 @@ export function AuthLayout({
       <div className="auth-theme-toggle">
         <ThemeToggle showLabel />
       </div>
+      <a className="pe-auth-wordmark" href="/" aria-label="The Journal home">
+        THE JOURNAL
+      </a>
       <div className="auth-card">
         <header className="auth-card-head">
           <span className="eyebrow auth-eyebrow">{eyebrow}</span>

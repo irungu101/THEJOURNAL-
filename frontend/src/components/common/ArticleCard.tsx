@@ -1,7 +1,7 @@
 import { Clock3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AccessPill from './AccessPill'
-import EditorialPhoto from './EditorialPhoto'
+import Photo from './Photo'
 import { UsdEstimate } from './Money'
 import { usePrefetchArticle } from '../../features/articles/articleQueries'
 import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
@@ -19,19 +19,21 @@ function ArticleCard({ article }: ArticleCardProps) {
 
   return (
     <article
-      className="article-card"
+      className="article-card pe-card"
       id={article.slug}
       onFocus={() => prefetchArticle(article.slug)}
       onMouseEnter={() => prefetchArticle(article.slug)}
     >
       <div className="article-card-media">
-        <EditorialPhoto
-          className="article-card-image"
-          linkLabel={`Read ${article.title}`}
-          linkTo={`/articles/${article.slug}`}
-          photo={article.photo}
-          sizes="(min-width: 1200px) 380px, (min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
-        />
+        <Link aria-label={`Read ${article.title}`} className="pe-card-photo" to={`/articles/${article.slug}`}>
+          <Photo
+            alt={article.title}
+            ratio="card"
+            sizes="(min-width: 1200px) 380px, (min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
+            src={article.photo.src}
+            srcSet={article.photo.srcSet}
+          />
+        </Link>
       </div>
       <div className="article-card-copy">
         <div className="article-card-labels">

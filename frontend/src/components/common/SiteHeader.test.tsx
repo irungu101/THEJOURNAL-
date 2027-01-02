@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../../features/auth/auth-context'
@@ -7,6 +7,7 @@ import type { AuthContextValue } from '../../features/auth/authTypes'
 import { ApiError } from '../../features/auth/apiClient'
 import { membershipApi } from '../../features/memberships/membershipApi'
 import { notificationsApi } from '../../features/notifications/notificationsApi'
+import { articleApi } from '../../features/articles/articleApi'
 import SiteHeader from './SiteHeader'
 
 const reader: NonNullable<AuthContextValue['user']> = {
@@ -265,7 +266,7 @@ describe('SiteHeader authentication state', () => {
     expect(mainNav).not.toHaveTextContent('Home')
     expect(mainNav).not.toHaveTextContent('Membership')
     expect(mainNav).not.toHaveTextContent('Offers')
-    expect(mainNav).toHaveTextContent('Articles')
+    expect(mainNav).toHaveTextContent('Stories')
     expect(mainNav).toHaveTextContent('Community')
     expect(mainNav).toHaveTextContent('About')
   })
@@ -387,5 +388,54 @@ describe('NotificationBell popover', () => {
     renderHeader(buildAuthValue({ user: reader }))
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }))
     expect(await screen.findByText("You're all caught up.")).toBeInTheDocument()
+  })
+})
+
+describe('SiteHeader photo-editorial masthead', () => {
+  it('shows the Nairobi dateline and the tagline from settings', () => {
+    renderHeader(buildAuthValue({ user: null }))
+    expect(screen.getByText(/^Nairobi · /)).toBeInTheDocument()
+  })
+
+  it('adds top categories with published stories to the main navigation', async () => {
+    vi.spyOn(articleApi, 'getCategories').mockResolvedValue([
+      { id: 1, name: 'Politics', slug: 'politics', description: '', article_count: 9 },
+      { id: 2, name: 'Culture', slug: 'culture', description: '', article_count: 7 },
+      { id: 3, name: 'Ideas', slug: 'ideas', description: '', article_count: 5 },
+      { id: 4, name: 'Womanhood', slug: 'womanhood', description: '', article_count: 3 },
+      { id: 5, name: 'Fifth', slug: 'fifth', description: '', article_count: 2 },
+      { id: 6, name: 'Empty', slug: 'empty', description: '', article_count: 0 },
+    ])
+    renderHeader(buildAuthValue({ user: null }))
+    const mainNav = screen.getByRole('navigation', { name: 'Main navigation' })
+    await waitFor(() => expect(mainNav).toHaveTextContent('Politics'))
+    expect(mainNav).toHaveTextContent('Culture')
+    expect(mainNav).toHaveTextContent('Ideas')
+    expect(mainNav).toHaveTextContent('Womanhood')
+    expect(mainNav).not.toHaveTextContent('Fifth')
+    expect(mainNav).not.toHaveTextContent('Empty')
+  })
+
+  it('collapses the masthead to the compact bar on scroll', () => {
+    const { container } = renderHeader(buildAuthValue({ user: null }))
+    const header = container.querySelector('.site-header') as HTMLElement
+    expect(header).not.toHaveClass('is-collapsed')
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true })
+    fireEvent.scroll(window)
+    expect(header).toHaveClass('is-collapsed')
+    expect(header).toHaveAttribute('data-scrolled', 'true')
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    fireEvent.scroll(window)
+    expect(header).not.toHaveClass('is-collapsed')
+  })
+
+  it('opens the full-height mobile menu with all navigation links', () => {
+    renderHeader(buildAuthValue({ user: null }))
+    openMobileMenu()
+    const menu = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    expect(menu).toHaveClass('pe-mobile-nav')
+    expect(menu).toHaveTextContent('Stories')
+    expect(menu).toHaveTextContent('Community')
+    expect(menu).toHaveTextContent('About')
   })
 })

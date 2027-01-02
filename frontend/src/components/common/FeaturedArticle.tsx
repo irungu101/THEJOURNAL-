@@ -4,7 +4,7 @@ import { usePrefetchArticle } from '../../features/articles/articleQueries'
 import { useReaderAccess } from '../../features/articles/ReaderAccessContext'
 import { formatArticleDate } from '../../features/articles/articleUtils'
 import AccessPill from './AccessPill'
-import EditorialPhoto from './EditorialPhoto'
+import Photo from './Photo'
 import { UsdEstimate } from './Money'
 import type { ArticleCardData } from '../../types/article'
 
@@ -25,13 +25,15 @@ function FeaturedArticle({ article }: FeaturedArticleProps) {
       onMouseEnter={() => prefetchArticle(currentArticle.slug)}
     >
       <div className="article-card-media">
-        <EditorialPhoto
-          className="featured-image"
-          linkLabel={`Read ${currentArticle.title}`}
-          linkTo={`/articles/${currentArticle.slug}`}
-          photo={currentArticle.photo}
-          sizes="(min-width: 1200px) 560px, (min-width: 800px) 50vw, 100vw"
-        />
+        <Link aria-label={`Read ${currentArticle.title}`} to={`/articles/${currentArticle.slug}`}>
+          <Photo
+            alt={currentArticle.title}
+            ratio="cover"
+            sizes="(min-width: 1200px) 560px, (min-width: 800px) 50vw, 100vw"
+            src={currentArticle.photo.src}
+            srcSet={currentArticle.photo.srcSet}
+          />
+        </Link>
       </div>
       <div className="featured-copy">
         <div className="article-card-labels">

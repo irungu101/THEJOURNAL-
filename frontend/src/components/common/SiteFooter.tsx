@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useSiteSettings } from '../../features/site/SiteSettingsContext'
 
 const copyrightYear = new Date().getFullYear()
 
@@ -6,30 +7,26 @@ const legalLinks = [
   { label: 'Terms', to: '/terms-of-service' },
   { label: 'Privacy', to: '/privacy-policy' },
   { label: 'Refund policy', to: '/refund-policy' },
-  { label: 'Community Guidelines', to: '/community-guidelines' },
+  { label: 'Community guidelines', to: '/community-guidelines' },
 ] as const
 
 function SiteFooter() {
+  const { siteName, tagline } = useSiteSettings()
   return (
-    <footer className="ed-footer">
+    <footer className="ed-footer pe-footer">
       <div className="ed-footer-inner ed-container">
         <div className="ed-footer-brand">
-          <Link className="wordmark" to="/" aria-label="The Journal home">
-            <span className="wordmark-mark" aria-hidden="true">
-              J
-            </span>
-            <span className="wordmark-copy">
-              <span className="wordmark-name">The Journal</span>
-            </span>
+          <Link className="wordmark pe-footer-wordmark" to="/" aria-label="The Journal home">
+            <span className="wordmark-name">{siteName}</span>
           </Link>
-          <p>Politics, culture and the ideas shaping everyday life.</p>
+          <p className="pe-footer-tagline">{tagline}</p>
         </div>
         <div className="ed-footer-links">
           <div>
             <h2>Read</h2>
             <ul>
               <li>
-                <Link to="/articles">Articles</Link>
+                <Link to="/articles">Stories</Link>
               </li>
               <li>
                 <Link to="/articles#categories">Categories</Link>
@@ -40,21 +37,24 @@ function SiteFooter() {
             </ul>
           </div>
           <div>
-            <h2>The site</h2>
+            <h2>The magazine</h2>
             <ul>
               <li>
                 <Link to="/about">About</Link>
               </li>
               <li>
-                <Link to="/contact">Contact</Link>
+                <Link to="/membership">Membership</Link>
               </li>
               <li>
-                <Link to="/membership">Membership</Link>
+                <Link to="/community">Community</Link>
+              </li>
+              <li>
+                <Link to="/contact">Contact</Link>
               </li>
             </ul>
           </div>
           <div>
-            <h2>Legal</h2>
+            <h2>Small print</h2>
             <ul>
               {legalLinks.map((link) => (
                 <li key={link.to}>

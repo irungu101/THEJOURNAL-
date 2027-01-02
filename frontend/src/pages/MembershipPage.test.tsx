@@ -82,7 +82,7 @@ describe('MembershipPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Monthly reader' }))
       .toBeInTheDocument()
-    expect(screen.getByText('Members-only essays')).toBeInTheDocument()
+    expect(screen.getAllByText('Members-only essays').length).toBeGreaterThan(0)
     expect(screen.getByText(/12\.50/)).toBeInTheDocument()
     expect(screen.getByText(/automatic recurring renewals are not enabled/i))
       .toBeInTheDocument()
@@ -158,5 +158,37 @@ describe('MembershipPage', () => {
     expect(
       await screen.findByText(/there are no active membership plans/i),
     ).toBeInTheDocument()
+  })
+})
+
+describe('MembershipPage states', () => {
+  it('shows the active pass status for current members', async () => {
+    vi.spyOn(membershipApi, 'getPublicPlans').mockResolvedValue([plan])
+    vi.spyOn(membershipApi, 'getReaderMemberships').mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 1,
+          plan,
+          status: 'ACTIVE',
+          startDate: '2026-12-01T00:00:00Z',
+          periodStart: '2026-12-01T00:00:00Z',
+          periodEnd: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+          cancelledAt: null,
+          isCurrentlyActive: true,
+          isComplimentary: false,
+          grantedAt: null,
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    })
+    renderMembershipPage(reader)
+    expect(await screen.findByRole('heading', { name: 'Monthly reader' })).toBeInTheDocument()
+    expect(await screen.findByText(/Your pass expires/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Renew' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /continue to payment/i })).toBeInTheDocument()
   })
 })

@@ -53,24 +53,25 @@ describe('Editorial design tokens', () => {
       '--measure',
       '--radius-card: 2px',
       '--radius-button: 4px',
-      '--text-body: 18px',
-      '--text-article: 21px',
+      '--text-body: 16px',
+      '--text-article: 20px',
       '--motion-fast: 150ms ease',
     ]) {
       expect(css).toContain(token)
     }
     expect(light['container']).toBe('1320px')
-    expect(light['measure']).toBe('760px')
+    expect(light['measure']).toBe('700px')
     expect(light['space-8']).toBe('72px')
     expect(light['text-small']).toBe('14px')
     expect(light['container-public']).toBe('1200px')
     expect(light['color-primary']).toBe('#402044')
-    expect(light['color-background']).toBe('#faf7f2')
+    expect(light['color-background']).toBe('#fbf9f5')
     expect(light['radius-card']).toBe('2px')
-    expect(light['font-display']).toContain('Cormorant Garamond')
-    expect(light['font-sans']).toContain('Lato')
+    expect(light['font-display']).toContain('Newsreader')
+    expect(light['font-sans']).toContain('Inter')
+    expect(light['font-wordmark']).toContain('Bodoni Moda')
     expect(dark['color-primary']).toBe('#e5b8e6')
-    expect(dark['color-background']).toBe('#161215')
+    expect(dark['color-background']).toBe('#151215')
   })
 
   it('has no pill radius on buttons', () => {
